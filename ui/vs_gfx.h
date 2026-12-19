@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: 8-bit palette framebuffer for the FM-1's 240x240 LCD. */
+ * CUdGEL: 8-bit palette framebuffer for the FM-1's 240x240 LCD. */
 #ifndef VS_GFX_H
 #define VS_GFX_H
 #include <stdint.h>
@@ -22,7 +22,7 @@ enum vs_color {
 extern uint8_t vs_fb[VS_W * VS_H];
 /* One scratch block shared by things that never run at the same time:
  * the boot fire (boot only) and the platform's save/load copy. */
-#define VS_SCRATCH_BYTES 9856
+#define VS_SCRATCH_BYTES 9920
 extern uint8_t vs_scratch[VS_SCRATCH_BYTES];
 
 /* Effects applied while converting rows (scanlines, roll bar, flicker). */
@@ -38,6 +38,8 @@ void vs_gfx_pixel(int x, int y, uint8_t c);
 void vs_gfx_line(int x0, int y0, int x1, int y1, uint8_t c);
 int  vs_gfx_text(int x, int y, const char *s, uint8_t c, int scale);   /* returns end x */
 int  vs_gfx_text_width(const char *s, int scale);
+int  vs_gfx_text_bold(int x, int y, const char *s, uint8_t c, int scale);   /* heavier, wider */
+int  vs_gfx_text_bold_width(const char *s, int scale);
 void vs_gfx_text_center(int cx, int y, const char *s, uint8_t c, int scale);
 uint32_t vs_gfx_rand(void);
 

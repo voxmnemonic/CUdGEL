@@ -1,6 +1,7 @@
-# Builds the Velvet Static firmware (.fwsc) on GitHub's Windows machines and
-# publishes it to GitHub Pages, where the FM-1 emulator can open it:
-#   https://joakimeriksson.github.io/fm1-emu/?package=<pages-url>/velvet-static.fwsc&name=Velvet%20Static
+# Builds the CUdGEL firmware (.fwsc) on GitHub's Windows machines and
+# publishes it to the 'firmware' branch and GitHub Pages, where the FM-1
+# emulator can open it:
+#   https://joakimeriksson.github.io/fm1-emu/?package=<pages-url>/CUdGEL-FM1-v1.fwsc&name=CUdGEL
 #
 # JieLi's 2.5.3 compiler comes from JieLi's own server, checked against a
 # fixed SHA-256 and unpacked with innoextract (the installer is never run).
@@ -12,12 +13,15 @@ name: Build firmware
 on:
   push:
     branches: [main]
+    tags: ['v*']          # a version tag publishes a GitHub Release (see docs/BUILDING.md)
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
+  # The firmware file people download. Bump the number for a new release.
+  FW_NAME: CUdGEL-FM1-v1.fwsc
   JIELI_URL: https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
   JIELI_SHA256: 399bd518a28e47a7a0394506cebd5bf658748a58cd6b7c02512e24b4b88c5a5e
   INNOEXTRACT_URL: https://constexpr.org/innoextract/files/innoextract-1.9-windows.zip
@@ -68,24 +72,19 @@ jobs:
           & (Join-Path $tc 'bin\clang.exe') --version | Select-Object -First 1
           "FM1_PI32_TOOLCHAIN=$tc" >> $env:GITHUB_ENV
 
-      - name: Assemble fm1_open + Velvet Static
+      - name: Assemble fm1_open + CUdGEL
         shell: bash
         run: |
-          tools/assemble_firmware.sh build/fm1-velvet-static normal
-          tools/assemble_firmware.sh build/fm1-velvet-static-noaudio noaudio
+          tools/assemble_firmware.sh build/fm1-velvet-static
 
       - name: Build
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($dir in 'build/fm1-velvet-static','build/fm1-velvet-static-noaudio') {
-            # One PowerShell process per build: Build.ps1 loads a packaging type
-            # with Add-Type, which cannot be loaded twice in one session.
-            Push-Location $dir
-            pwsh -NoProfile -File ./sdk/Build.ps1 -FirmwareOnly
-            if ($LASTEXITCODE) { throw "Build.ps1 failed in $dir ($LASTEXITCODE)" }
-            Pop-Location
-          }
+          Push-Location build/fm1-velvet-static
+          pwsh -NoProfile -File ./sdk/Build.ps1 -FirmwareOnly
+          if ($LASTEXITCODE) { throw "Build.ps1 failed ($LASTEXITCODE)" }
+          Pop-Location
 
       - name: Audio-path cost report
         if: always()
@@ -152,37 +151,32 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $b = 'build/fm1-velvet-static/build/dx7'
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item "$b/generated/FM1_OFFICIAL_OPEN.fwsc" out/velvet-static.fwsc
-          foreach ($v in 'noaudio') {
-            Copy-Item "build/fm1-velvet-static-$v/build/dx7/generated/FM1_OFFICIAL_OPEN.fwsc" "out/velvet-static-$v.fwsc"
-            $r = Get-Content "build/fm1-velvet-static-$v/build/dx7/firmware-report.json" -Raw | ConvertFrom-Json
-            Write-Host "$v heap: $($r.runtime_heap_bytes) bytes"
-          }
+          Copy-Item "$b/generated/FM1_OFFICIAL_OPEN.fwsc" "out/$env:FW_NAME"
           $r = Get-Content "$b/firmware-report.json" -Raw | ConvertFrom-Json
-          Write-Host "normal heap: $($r.runtime_heap_bytes) bytes"
-          Write-Host "normal image: $($r.allocated_image_bytes) bytes"
+          Write-Host "heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes"
           foreach ($f in 'firmware-report.json','build-identity.json','sdk.map') {
             if (Test-Path "$b/$f") { Copy-Item "$b/$f" out/ }
           }
+          # fm1_open's third-party terms must ship with every build
+          if (Test-Path build/fm1-velvet-static/THIRD_PARTY.md) { Copy-Item build/fm1-velvet-static/THIRD_PARTY.md out/ }
           # Audio code must run from RAM. List library calls made from it so a
           # Flash-resident helper (e.g. a soft divide) is easy to spot.
           if (Test-Path "$b/sdk.map") {
             $ram = Select-String -Path "$b/sdk.map" -Pattern 'volatile_ram_code.*vs_render' | Select-Object -First 3
             "vs_render placement: $($ram -join ' | ')" | Tee-Object -FilePath out/ram-check.txt
           }
-          $sha = (Get-FileHash out/velvet-static.fwsc -Algorithm SHA256).Hash.ToLowerInvariant()
-          $size = (Get-Item out/velvet-static.fwsc).Length
-          @("### Velvet Static", "", "| | |", "|---|---|", "| SHA-256 | ``$sha`` |", "| Size | $size bytes |") -join "`n" >> $env:GITHUB_STEP_SUMMARY
+          $sha = (Get-FileHash "out/$env:FW_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item "out/$env:FW_NAME").Length
+          @("### $env:FW_NAME", "", "| | |", "|---|---|", "| SHA-256 | ``$sha`` |", "| Size | $size bytes |") -join "`n" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
         with:
-          name: velvet-static-${{ github.sha }}
+          name: cudgel-${{ github.sha }}
           path: out/
           if-no-files-found: error
 
   # Commit the firmware to the 'firmware' branch. raw.githubusercontent.com
-  # serves it with CORS, so the emulator can load it straight from a link:
-  #   https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/<owner>/<repo>/firmware/velvet-static.fwsc&name=Velvet%20Static&mhz=100
+  # serves it with CORS, so the emulator can load it straight from a link.
   publish:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -192,28 +186,101 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: velvet-static-${{ github.sha }}
+          name: cudgel-${{ github.sha }}
           path: out
       - name: Push to the firmware branch
         run: |
           owner='${{ github.repository_owner }}'
           repo='${{ github.event.repository.name }}'
-          raw="https://raw.githubusercontent.com/${owner}/${repo}/firmware/velvet-static.fwsc"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${raw}&name=Velvet%20Static&mhz=100"
-          sha=$(sha256sum out/velvet-static.fwsc | cut -d' ' -f1)
+          raw="https://raw.githubusercontent.com/${owner}/${repo}/firmware/${FW_NAME}"
+          emu="https://joakimeriksson.github.io/fm1-emu/?package=${raw}&name=CUdGEL&mhz=200"
+          sha=$(sha256sum "out/${FW_NAME}" | cut -d' ' -f1)
           mkdir pub && cd pub && git init -q -b firmware
-          cp ../out/velvet-static*.fwsc .
-          [ -f ../out/firmware-report.json ] && cp ../out/firmware-report.json .
-          printf '# Velvet Static firmware\n\nBuild %s from main. SHA-256 `%s`\n\n[Run it in the FM-1 emulator](%s)\n\nOr download `velvet-static.fwsc` and use the emulator'"'"'s "Open .fwsc..." button.\n' \
-            "${GITHUB_SHA:0:12}" "$sha" "$emu" > README.md
-          for v in noaudio; do
-            printf '\nDiagnostic %s: [run it](%s)\n' "$v" "${emu//velvet-static.fwsc/velvet-static-$v.fwsc}" >> README.md
-          done
+          cp "../out/${FW_NAME}" .
+          printf '# CUdGEL firmware for the M-VAVE FM-1 (development build)\n\n**%s** (build %s from main)\n\nSHA-256 `%s`\n\nThis is the newest build from `main`, untested between releases. For a release build go to https://github.com/%s/%s/releases/latest\n\n[Try it in the FM-1 emulator](%s), or download the file and flash it with M-Flasher: https://github.com/%s/%s/blob/main/docs/INSTALL.md\n\nHow to play it: https://github.com/%s/%s/blob/main/docs/HOW-TO-PLAY.md\n' \
+            "${FW_NAME}" "${GITHUB_SHA:0:12}" "$sha" "$owner" "$repo" "$emu" "$owner" "$repo" "$owner" "$repo" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Firmware build ${GITHUB_SHA:0:12}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" firmware
           echo "Emulator: ${emu}" >> "$GITHUB_STEP_SUMMARY"
+
+  # A manual run on another branch: its firmware goes to 'firmware-preview'
+  # (raw.githubusercontent.com serves it), so a build can be tried before merging.
+  preview:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cudgel-${{ github.sha }}
+          path: out
+      - name: Push to the firmware-preview branch
+        run: |
+          mkdir pub && cd pub && git init -q -b firmware-preview
+          cp "../out/${FW_NAME}" .
+          printf '# CUdGEL preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Preview build ${GITHUB_SHA:0:12} from ${GITHUB_REF_NAME}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" firmware-preview
+
+  # Pushing a tag like v1.0.0 publishes a GitHub Release with the firmware.
+  # The README links to /releases/latest, so nothing else needs editing.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cudgel-${{ github.sha }}
+          path: out
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          mkdir rel
+          fw="CUdGEL-FM1-${TAG}.fwsc"
+          cp "out/${FW_NAME}" "rel/${fw}"
+          cp LICENSE.md rel/
+          if [ -f out/THIRD_PARTY.md ]; then cp out/THIRD_PARTY.md rel/; fi
+          (cd rel && sha256sum "${fw}" > SHA256SUMS.txt)
+          sha=$(cut -d' ' -f1 rel/SHA256SUMS.txt)
+
+          # Notes: this version's CHANGELOG.md section (from "## <tag>" to the next "## "), then how to install
+          awk -v t="## ${TAG}" 'index($0,t)==1{on=1;next} on&&/^## /{exit} on' CHANGELOG.md > notes.md || true
+          [ -s notes.md ] || echo "Firmware build from ${GITHUB_SHA:0:12}." > notes.md
+          {
+            echo
+            echo '### Install'
+            echo
+            echo "1. Download **\`${fw}\`** below."
+            echo '2. Open [M-Flasher](https://jvitkauskas.github.io/m-apps/flasher/), connect the FM-1 and click **DOWNLOAD MODE**.'
+            echo '3. **BACKUP FULL FLASH → SAVE FULL BACKUP** first.'
+            echo '4. **FLASH FIRMWARE → CHOOSE FILE** (the `.fwsc`) **→ REVIEW & FLASH → WRITE … SECTORS**, then power-cycle the FM-1.'
+            echo
+            echo "Full guide and how to go back to stock: [docs/INSTALL.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/INSTALL.md) · How to play: [docs/HOW-TO-PLAY.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/HOW-TO-PLAY.md)"
+            echo
+            echo "SHA-256 \`${sha}\`"
+            echo
+            echo '> Custom firmware, flashed at your own risk. Back up first. Not affiliated with M-VAVE.'
+            echo
+            echo 'GPL-3.0 with the FM1 SDK linking exception: the source is this tag (archives below); LICENSE.md and THIRD_PARTY.md are attached.'
+          } >> notes.md
+
+          pre=''
+          case "$TAG" in *-*) pre='--prerelease' ;; esac
+          gh release create "$TAG" rel/* --title "CUdGEL ${TAG}" --notes-file notes.md --verify-tag $pre
+          echo "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
 
   pages:
     needs: build
@@ -236,14 +303,14 @@ jobs:
           owner='${{ github.repository_owner }}'
           repo='${{ github.event.repository.name }}'
           base="https://${owner,,}.github.io/${repo}"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${base}/velvet-static.fwsc&name=Velvet%20Static&mhz=100"
-          sha=$(sha256sum site/velvet-static.fwsc | cut -d' ' -f1)
+          emu="https://joakimeriksson.github.io/fm1-emu/?package=${base}/${FW_NAME}&name=CUdGEL&mhz=200"
+          sha=$(sha256sum "site/${FW_NAME}" | cut -d' ' -f1)
           cat > site/index.html <<HTML
-          <!doctype html><meta charset="utf-8"><title>Velvet Static</title>
+          <!doctype html><meta charset="utf-8"><title>CUdGEL</title>
           <style>body{background:#070506;color:#e8dcc0;font:16px/1.5 system-ui;max-width:40em;margin:3em auto;padding:0 16px}a{color:#eb1e28}</style>
-          <h1>Velvet Static</h1>
+          <h1>CUdGEL</h1>
           <p><a href="${emu}">Run it in the FM-1 emulator</a></p>
-          <p><a href="velvet-static.fwsc">Download velvet-static.fwsc</a> (build ${GITHUB_SHA:0:12}, SHA-256 <code>${sha}</code>)</p>
+          <p><a href="${FW_NAME}">Download ${FW_NAME}</a> (build ${GITHUB_SHA:0:12}, SHA-256 <code>${sha}</code>)</p>
           HTML
           echo "Emulator: ${emu}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3

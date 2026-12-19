@@ -134,12 +134,34 @@ int main(void)
         if (memcmp(before, vs_state()->param, sizeof before) || memcmp(mb, vs_state()->mparam, sizeof mb)) { printf("FAIL: possession did not restore\n"); return 1; }
         press_button(VS_B_HOME); in.buttons = 1u << VS_B_LFO; step(); tick_ms(300); step(); tick_ms(600); step(); dump("room_possessed");
         in.buttons = 0; step(); }
-    /* LFO tap: SENDS; key 1 routes the KICK to the FX; K3 on HATC routes it too */
-    press_button(VS_B_LFO); dump("sends");
-    {   uint8_t f0 = vs_state()->fx_on;
-        in.keys = 1u << 0; step(); in.keys = 0; step();
-        if (((vs_state()->fx_on ^ f0) & 1u) == 0) { printf("FAIL: SENDS key toggles routing\n"); return 1; } }
+    /* LFO tap: the track's LFOs. K1 picks a destination, K3 gives it depth; it moves the
+     * sound without changing the setting; a second tap goes to LFO 2 */
     press_button(VS_B_LFO);
+    {   uint8_t before[VS_NPARAM]; int t = 0;
+        in.keys = 1u << 1; step(); in.keys = 0; step();               /* KICK */
+        memcpy(before, vs_state()->param[t], sizeof before);
+        in.enc[2] = 2; step(); in.enc[4] = 30; step(); in.enc[5] = 1; step();
+        tick_ms(1200); dump("lfo");
+        const uint8_t *l = vs_state()->lfo[t][0];
+        if (l[0] != 1 || l[2] <= 64 || l[3] != 1) { printf("FAIL: LFO settings (%d %d %d)\n", l[0], l[2], l[3]); return 1; }
+        if (memcmp(before, vs_state()->param[t], sizeof before)) { printf("FAIL: LFO changed the settings\n"); return 1; }
+        int lo = 999, hi = -999;
+        for (int k = 0; k < 60; ++k) { tick_ms(40); vs_ui_update(&in, now); int v = vs_lfo_value(0, 0); if (v < lo) lo = v; if (v > hi) hi = v; }
+        if (hi - lo < 200) { printf("FAIL: LFO does not move (%d..%d)\n", lo, hi); return 1; }
+        press_button(VS_B_LFO); dump("lfo2");
+        vs_state()->lfo[t][0][0] = 0; }
+    press_button(VS_B_SEQ);
+    /* EDIT held on the grid shows its combos; EDIT + OCT- twice clears the track */
+    in.buttons = 1u << VS_B_EDIT; step(); dump("seq_edit");
+    {   int t = vs_state()->current, tr = 0, before = 0;
+        vs_state()->pattern[t].steps[tr][0] = vs_state()->pattern[t].steps[tr][20] = VS_STEP_ON;
+        for (int i = 0; i < VS_MAX_STEPS; ++i) before += vs_state()->pattern[t].steps[tr][i] & VS_STEP_ON;
+        in.buttons |= 1u << VS_B_OCT_DOWN; step(); in.buttons &= ~(1u << VS_B_OCT_DOWN); step();
+        int mid = 0; for (int i = 0; i < VS_MAX_STEPS; ++i) mid += vs_state()->pattern[t].steps[tr][i] & VS_STEP_ON;
+        in.buttons |= 1u << VS_B_OCT_DOWN; step(); in.buttons &= ~(1u << VS_B_OCT_DOWN); step();
+        int after = 0; for (int i = 0; i < VS_MAX_STEPS; ++i) after += vs_state()->pattern[t].steps[tr][i] & VS_STEP_ON;
+        if (!before || mid != before || after) { printf("FAIL: EDIT + OCT- twice clears the track (%d %d %d)\n", before, mid, after); return 1; } }
+    in.buttons = 0; step();
     /* GLO twice: SONG. Add an entry, set its bars, song mode on */
     press_button(VS_B_GLO); press_button(VS_B_GLO);
     {   int before = vs_state()->song_len;
@@ -166,6 +188,30 @@ int main(void)
             }
         }
         if (vs_running() || pk[0] != 0 || pk[1] == 0) { printf("FAIL: audition (grid %ld, sound page %ld)\n", (long)pk[0], (long)pk[1]); return 1; } }
+    /* Hold step 1, tap step 5: step 1 (with its lock) is pasted onto step 5. ARP + black key solos */
+    press_button(VS_B_SEQ);
+    {   struct vs_state *st = vs_state(); int c = st->current, t = 0;
+        for (int i = 0; i < VS_MAX_STEPS; ++i) st->pattern[c].steps[t][i] = 0;
+        vs_lock_clear(c, 0xff, 0);
+        st->pattern[c].steps[t][0] = VS_STEP_ON | VS_STEP_ACCENT | (3u << 4);
+        vs_lock_set(c, 0, 0, VS_DRIVE, 99);
+        in.keys = 1u << 0; step(); dump("step_held");
+        in.keys |= 1u << 7; step(); in.keys = 1u << 0; step(); in.keys = 0; step();
+        if (st->pattern[c].steps[t][4] != st->pattern[c].steps[t][0] || vs_lock_get(c, 4, 0, VS_DRIVE) != 99 || !(st->pattern[c].steps[t][0] & VS_STEP_ON)) {
+            printf("FAIL: copy and paste a step (%d %d)\n", st->pattern[c].steps[t][4], vs_lock_get(c, 4, 0, VS_DRIVE)); return 1; }
+        st->mute = 0;
+        in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); dump("solo"); in.buttons = 0; step();
+        if (st->mute != (uint8_t)~(1u << 2)) { printf("FAIL: solo BASS (%02x)\n", st->mute); return 1; }
+        in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); in.buttons = 0; step();
+        if (st->mute != 0) { printf("FAIL: unsolo (%02x)\n", st->mute); return 1; } }
+    /* FILES key 4 twice: a new, empty project */
+    press_button(VS_B_SAVE);
+    in.keys = 1u << 6; step(); in.keys = 0; step(); in.keys = 1u << 6; step(); in.keys = 0; step();
+    {   int hits = 0;
+        for (int q = 0; q < VS_PATTERNS; ++q) for (int t = 0; t < VS_TRACKS; ++t) for (int i = 0; i < VS_MAX_STEPS; ++i)
+            hits += vs_state()->pattern[q].steps[t][i] & VS_STEP_ON;
+        if (hits || vs_state()->name[0] != 'N' || vs_state()->song_len) { printf("FAIL: NEW PROJECT (%d hits)\n", hits); return 1; } }
+    tick_ms(300); dump("files_new");
     printf("ok\n");
     return 0;
 }

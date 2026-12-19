@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: FM industrial drum engine for the M-VAVE FM-1.
+ * CUdGEL: FM industrial drum engine for the M-VAVE FM-1.
  * Portable C (no libc math): builds for the FM-1, the host test harness
  * and the WebAssembly preview. */
 #ifndef VS_ENGINE_H
@@ -88,9 +88,11 @@ struct vs_state {
     struct vs_lock lock[VS_PATTERNS][VS_LOCKS];   /* parameter locks (added in v7) */
     struct vs_song_step song[VS_SONG_LEN];        /* song (added in v8: keep last) */
     uint8_t song_len, song_on, song_stop;          /* entries; song mode; stop at the end (else loop) */
+    uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE (v11) */
 };
-/* Older saves are this struct cut short: v7 has no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
-#define VS_STATE_V7_BYTES (sizeof(struct vs_state) - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
+/* Older saves are this struct cut short: v8-v10 have no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
+#define VS_STATE_V10_BYTES (sizeof(struct vs_state) - VS_TRACKS * 8)
+#define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
 #define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
 #define VS_STATE_V5_BYTES (VS_STATE_V6_BYTES - 1)
 #define VS_STATE_V4_BYTES (VS_STATE_V5_BYTES - VS_TRACKS)
@@ -98,7 +100,7 @@ struct vs_state {
 #define VS_NAME_LEN 12
 
 /* Performance macros, held from the panel. */
-enum { VS_PERF_FILL = 1, VS_PERF_STUTTER = 2, VS_PERF_BLAST = 4, VS_PERF_GLITCH = 8 };
+enum { VS_PERF_FILL = 1, VS_PERF_STUTTER = 2, VS_PERF_BLAST = 4, VS_PERF_GLITCH = 8, VS_PERF_POSSESS = 16 };
 
 /* --- Lifecycle --- */
 void vs_engine_init(void);                         /* defaults + demo kit */
@@ -127,6 +129,7 @@ void vs_mparam_set(unsigned p, int value);
 void vs_trigger(unsigned track, unsigned velocity);   /* panel task, queued, 1..127 */
 void vs_trigger_midi(unsigned track, unsigned velocity); /* MIDI task, separate queue */
 void vs_trigger_note(unsigned track, unsigned velocity, unsigned note);  /* panel task, note 0..15 */
+void vs_hold(unsigned track_mask);   /* keys down; a synth note played from one sustains until it lifts */
 void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" for a step note */
 void vs_transport(int run);                        /* 1 start, 0 stop */
 int  vs_running(void);
@@ -134,11 +137,12 @@ void vs_perf(unsigned mask);
 void vs_pattern_select(unsigned index);            /* queued to bar end if running */
 unsigned vs_pattern_pending(void);                 /* 0xff when none */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
+void vs_record_note(unsigned track, unsigned accent, unsigned note);   /* with its note */
 
 /* --- Read-back for the UI --- */
 unsigned vs_track_position(unsigned track);        /* current step index */
 unsigned vs_track_activity(unsigned track);        /* 0..255 envelope for meters */
-void vs_scope_read(int8_t out[120]);               /* recent master output */
+unsigned vs_track_hits(unsigned track);            /* counts triggers (wraps at 256): a change = a new hit */
 unsigned vs_output_peak(void);                     /* 0..255 */
 
 /* --- Audio context --- */
@@ -146,12 +150,29 @@ VS_AUDIO_CODE void vs_render(int32_t *out_q23, unsigned frames); /* interleaved 
 
 /* --- Text helpers for the UI --- */
 const char *vs_param_name(unsigned p);
+/* The BASS track's synth pages. sound_param maps a page
+ * entry (page * 4 + k) to its parameter; sound_page is 0 for a drum track. */
+unsigned vs_sound_param(unsigned track, unsigned entry);
+const char *vs_sound_page(unsigned track, unsigned page);
+const char *vs_param_label(unsigned track, unsigned p);
+void vs_synth_migrate(struct vs_state *s, unsigned version);
+void vs_engine_new_project(void);   /* default sounds, every pattern empty, no song */
+/* LFOs: the panel task calls vs_lfo_tick often; it moves each track's sound
+ * around its settings without touching them. */
+void vs_lfo_tick(uint32_t now_ms);
+int vs_lfo_value(unsigned t, unsigned i);          /* -256..256, the LFO's output now */
+const char *vs_lfo_rate_name(unsigned r);          /* r < VS_LFO_RATES */
+const char *vs_lfo_shape_name(unsigned s);         /* s < VS_LFO_SHAPES */
+#define VS_LFO_RATES 8
+#define VS_LFO_SHAPES 5
+unsigned vs_scale_step(int d);
+unsigned vs_key_step(int d);                     /* the key: 0-11 = C-B, 12 = each track's TUNE */
+void vs_octave(unsigned track, int d);           /* TUNE an octave up (d > 0) or down */                   /* the step notes' scale: move it, and/or read it */
+const char *vs_scale_name(unsigned scale);
 const char *vs_mparam_name(unsigned p);
 void vs_param_format(unsigned track, unsigned p, char out[8]);
 void vs_mparam_format(unsigned p, char out[8]);
 const char *vs_track_name(unsigned track);
-const char *vs_dist_name(unsigned type);
-unsigned vs_dist_type(int track);                  /* -1 = master */
 /* Transfer curve of a dirt stage for display (-1 = master). The audio side
  * computes it, so the panel task needs no floating point. read returns the
  * type; out[] holds 64 points, -120..120 (100 = full scale). */
