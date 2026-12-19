@@ -67,6 +67,7 @@ static struct {
     int hold_key, hold_step, hold_track; uint8_t hold_was_on, hold_edit;
     /* LFO: a tap opens the track's LFOs (again: the other one); held on its own, Possession */
     uint32_t lfo_at; uint8_t lfo_used, possessed, lfo_page;
+    uint8_t solo, solo_mute;                          /* ARP + black key: soloed tracks; the mutes from before */
     uint32_t enc_at[7];                               /* when each encoder last moved: fast turns go further */
     int song_cur, song_top; uint8_t song_from;        /* SONG page: cursor, scroll, start entry */
     uint8_t knob_focus;                               /* the last of K1-K4 turned */
@@ -196,6 +197,20 @@ static void step_press(int i, uint32_t held, uint32_t now)
         v = (uint8_t)((v & ~VS_STEP_RATCHET) | VS_STEP_ON | ((r & 3u) << 2));
         char b[16]; scopy(b, "RATCHET X", sizeof b); char n[3]; sint(n, (int)(r & 3u) + 1, 1); scat(b, n, sizeof b);
         vs_ui_notice(b, now, 700);
+    } else if (ui.hold_key >= 0 && ui.hold_track == t && ui.hold_step != s) {
+        /* a step held, another tapped: paste the held one there, locks and all */
+        struct vs_state *st = vs_state();
+        int from = ui.hold_step, full = 0;
+        ui.hold_edit = 1;                     /* the held step stays as it is on release */
+        v = p->steps[t][from];
+        vs_lock_clear(st->current, (unsigned)s, (unsigned)t);
+        for (int k = 0; k < VS_LOCKS; ++k) {
+            const struct vs_lock l = st->lock[st->current][k];
+            if (l.step == from && l.track == t && vs_lock_set(st->current, (unsigned)s, (unsigned)t, l.param, l.value) < 0) full = 1;
+        }
+        char b[28], n[4]; scopy(b, "STEP ", sizeof b); sint(n, from + 1, 1); scat(b, n, sizeof b);
+        scat(b, " PASTED TO ", sizeof b); sint(n, s + 1, 1); scat(b, n, sizeof b);
+        vs_ui_notice(full ? "PASTED: LOCKS FULL (16)" : b, now, 900);
     } else {                                  /* plain: on now; off on release unless a note was set */
         ui.hold_key = i; ui.hold_step = s; ui.hold_track = t;
         ui.hold_was_on = (uint8_t)(v & VS_STEP_ON); ui.hold_edit = 0;
@@ -509,6 +524,15 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (!(kpress >> black_keys[b] & 1u)) continue;
         if (held & (1u << VS_B_EDIT)) {
             st->mute ^= (uint8_t)(1u << b);
+            continue;
+        }
+        if (held & (1u << VS_B_ARP)) {        /* ARP + black key: solo it (again: unsolo; others add) */
+            ui.arp_used = 1;
+            if (!ui.solo) ui.solo_mute = st->mute;
+            ui.solo ^= (uint8_t)(1u << b);
+            st->mute = ui.solo ? (uint8_t)~ui.solo : ui.solo_mute;
+            char n[16]; scopy(n, vs_track_name((unsigned)b), sizeof n); scat(n, ui.solo >> b & 1u ? " SOLO" : " UNSOLO", sizeof n);
+            vs_ui_notice(ui.solo ? n : "SOLO OFF", now, 900);
             continue;
         }
         ui.track = b;

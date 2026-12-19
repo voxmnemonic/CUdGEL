@@ -43,7 +43,9 @@ On the sound, LFO and mixer pages, a black key also plays that track, so you can
 - **Step note:** hold a step and turn K4. This works on any track, but BASS and 2OSC are made for it.
 - **Change one step's sound (a "lock"):** hold a step and turn a knob. On the grid, K1–K3 lock drive, type and decay. On a sound page, K1–K4 lock that page's settings. You get 16 locks per pattern.
 - **Clear a step's locks:** hold EDIT and tap the step.
+- **Copy a step:** hold it and tap other steps. Each one becomes a copy, with its accent, ratchet, note and locks. Use OCT+/− while holding to paste onto another page.
 - **Mute a track:** hold EDIT and tap its black key.
+- **Solo a track:** hold ARP and tap its black key. Tap more black keys to add them to the solo, and tap a soloed one again to take it out. When none are left, the earlier mutes come back.
 - **Clear the track:** hold EDIT and press OCT− twice.
 - **Clear the whole pattern:** EDIT + SEQ, pressed twice.
 - **Copy the pattern to the next slot:** EDIT + OCT+.

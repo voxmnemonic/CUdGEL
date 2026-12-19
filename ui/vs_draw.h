@@ -161,7 +161,8 @@ static void draw_seq(uint32_t now)
     sint(n, t + 1, 1);
     vs_gfx_text_bold(4, 24, n, hit ? BG : INK, 4);
     vs_gfx_text_bold(36, 24, vs_track_name((unsigned)t), hit ? BG : INK, 4);
-    if (muted) chip(VS_W - 4 - vs_gfx_text_bold_width("MUTED", 2) - 6, 26, "MUTED", 1, 2);
+    if (ui.solo >> t & 1u) chip(VS_W - 4 - vs_gfx_text_bold_width("SOLO", 2) - 6, 26, "SOLO", 1, 2);
+    else if (muted) chip(VS_W - 4 - vs_gfx_text_bold_width("MUTED", 2) - 6, 26, "MUTED", 1, 2);
     else {
         scopy(b, "TRACK ", sizeof b); sint(n, t + 1, 1); scat(b, n, sizeof b); scat(b, "/8", sizeof b);
         bold_right(VS_W - 4, 28, b, INK, 1);
@@ -210,10 +211,16 @@ static void draw_seq(uint32_t now)
         else if (used) vs_gfx_rect(x + 2, 213, used * 50 / 16, 3, INK);
     }
     knob_card(now);
-    if (ui.prev_buttons >> VS_B_EDIT & 1u) {          /* EDIT held: what it does with the others */
-        vs_gfx_rect(0, 196, VS_W, 28, INK);
-        vs_gfx_text_center(VS_W / 2, 200, "EDIT +  OCT-: CLEAR TRACK", BG, 1);
-        vs_gfx_text_center(VS_W / 2, 212, "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE", BG, 1);
+    {   /* EDIT, ARP or a step held: what it does with the others */
+        const char *l1 = 0, *l2 = 0;
+        if (ui.prev_buttons >> VS_B_EDIT & 1u) { l1 = "EDIT +  OCT-: CLEAR TRACK"; l2 = "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE"; }
+        else if (ui.prev_buttons >> VS_B_ARP & 1u) { l1 = "ARP +  STEP: RATCHET"; l2 = "BLACK KEY: SOLO (AGAIN: UNSOLO)"; }
+        else if (ui.hold_key >= 0) { l1 = "TAP OTHER STEPS: PASTE THIS ONE"; l2 = "KNOBS: LOCK  K4: NOTE"; }
+        if (l1) {
+            vs_gfx_rect(0, 196, VS_W, 28, INK);
+            vs_gfx_text_center(VS_W / 2, 200, l1, BG, 1);
+            vs_gfx_text_center(VS_W / 2, 212, l2, BG, 1);
+        }
     }
     bottom(now, ui.live ? "THE GRID FOLLOWS THE PLAYHEAD" : "K1 DRV K2 TYP K3 DEC K4 TUNE  HOLD EDIT");
 }

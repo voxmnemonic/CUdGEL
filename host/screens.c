@@ -188,6 +188,22 @@ int main(void)
             }
         }
         if (vs_running() || pk[0] != 0 || pk[1] == 0) { printf("FAIL: audition (grid %ld, sound page %ld)\n", (long)pk[0], (long)pk[1]); return 1; } }
+    /* Hold step 1, tap step 5: step 1 (with its lock) is pasted onto step 5. ARP + black key solos */
+    press_button(VS_B_SEQ);
+    {   struct vs_state *st = vs_state(); int c = st->current, t = 0;
+        for (int i = 0; i < VS_MAX_STEPS; ++i) st->pattern[c].steps[t][i] = 0;
+        vs_lock_clear(c, 0xff, 0);
+        st->pattern[c].steps[t][0] = VS_STEP_ON | VS_STEP_ACCENT | (3u << 4);
+        vs_lock_set(c, 0, 0, VS_DRIVE, 99);
+        in.keys = 1u << 0; step(); dump("step_held");
+        in.keys |= 1u << 7; step(); in.keys = 1u << 0; step(); in.keys = 0; step();
+        if (st->pattern[c].steps[t][4] != st->pattern[c].steps[t][0] || vs_lock_get(c, 4, 0, VS_DRIVE) != 99 || !(st->pattern[c].steps[t][0] & VS_STEP_ON)) {
+            printf("FAIL: copy and paste a step (%d %d)\n", st->pattern[c].steps[t][4], vs_lock_get(c, 4, 0, VS_DRIVE)); return 1; }
+        st->mute = 0;
+        in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); dump("solo"); in.buttons = 0; step();
+        if (st->mute != (uint8_t)~(1u << 2)) { printf("FAIL: solo BASS (%02x)\n", st->mute); return 1; }
+        in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); in.buttons = 0; step();
+        if (st->mute != 0) { printf("FAIL: unsolo (%02x)\n", st->mute); return 1; } }
     /* FILES key 4 twice: a new, empty project */
     press_button(VS_B_SAVE);
     in.keys = 1u << 6; step(); in.keys = 0; step(); in.keys = 1u << 6; step(); in.keys = 0; step();
