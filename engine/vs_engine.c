@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: FM industrial drum engine.
- * Copyright (c) 2026 Velvet Static contributors.
+ * CUdGEL: FM industrial drum engine.
+ * Copyright (c) 2026 CUdGEL contributors.
  *
  * Fixed-point throughout: the FM-1's audio interrupt must not touch the FPU
  * (the stock DSP is integer-only, and float there hangs the device), so no

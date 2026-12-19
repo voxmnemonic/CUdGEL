@@ -1,7 +1,7 @@
-# Builds the Velvet Static firmware (.fwsc) on GitHub's Windows machines and
+# Builds the CUdGEL firmware (.fwsc) on GitHub's Windows machines and
 # publishes it to the 'firmware' branch and GitHub Pages, where the FM-1
 # emulator can open it:
-#   https://joakimeriksson.github.io/fm1-emu/?package=<pages-url>/Velvet-Static-FM1-v1.fwsc&name=Velvet%20Static
+#   https://joakimeriksson.github.io/fm1-emu/?package=<pages-url>/CUdGEL-FM1-v1.fwsc&name=CUdGEL
 #
 # JieLi's 2.5.3 compiler comes from JieLi's own server, checked against a
 # fixed SHA-256 and unpacked with innoextract (the installer is never run).
@@ -20,7 +20,7 @@ permissions:
 
 env:
   # The firmware file people download. Bump the number for a new release.
-  FW_NAME: Velvet-Static-FM1-v1.fwsc
+  FW_NAME: CUdGEL-FM1-v1.fwsc
   JIELI_URL: https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
   JIELI_SHA256: 399bd518a28e47a7a0394506cebd5bf658748a58cd6b7c02512e24b4b88c5a5e
   INNOEXTRACT_URL: https://constexpr.org/innoextract/files/innoextract-1.9-windows.zip
@@ -71,7 +71,7 @@ jobs:
           & (Join-Path $tc 'bin\clang.exe') --version | Select-Object -First 1
           "FM1_PI32_TOOLCHAIN=$tc" >> $env:GITHUB_ENV
 
-      - name: Assemble fm1_open + Velvet Static
+      - name: Assemble fm1_open + CUdGEL
         shell: bash
         run: |
           tools/assemble_firmware.sh build/fm1-velvet-static
@@ -168,7 +168,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: velvet-static-${{ github.sha }}
+          name: cudgel-${{ github.sha }}
           path: out/
           if-no-files-found: error
 
@@ -183,18 +183,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: velvet-static-${{ github.sha }}
+          name: cudgel-${{ github.sha }}
           path: out
       - name: Push to the firmware branch
         run: |
           owner='${{ github.repository_owner }}'
           repo='${{ github.event.repository.name }}'
           raw="https://raw.githubusercontent.com/${owner}/${repo}/firmware/${FW_NAME}"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${raw}&name=Velvet%20Static&mhz=200"
+          emu="https://joakimeriksson.github.io/fm1-emu/?package=${raw}&name=CUdGEL&mhz=200"
           sha=$(sha256sum "out/${FW_NAME}" | cut -d' ' -f1)
           mkdir pub && cd pub && git init -q -b firmware
           cp "../out/${FW_NAME}" .
-          printf '# Velvet Static firmware for the M-VAVE FM-1\n\n**%s** (build %s from main)\n\nSHA-256 `%s`\n\n[Try it in the FM-1 emulator](%s), or download the file and flash it.\n\nHow to play it: https://github.com/%s/%s/blob/main/docs/HOW-TO-PLAY.md\n' \
+          printf '# CUdGEL firmware for the M-VAVE FM-1\n\n**%s** (build %s from main)\n\nSHA-256 `%s`\n\n[Try it in the FM-1 emulator](%s), or download the file and flash it.\n\nHow to play it: https://github.com/%s/%s/blob/main/docs/HOW-TO-PLAY.md\n' \
             "${FW_NAME}" "${GITHUB_SHA:0:12}" "$sha" "$emu" "$owner" "$repo" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
@@ -213,13 +213,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: velvet-static-${{ github.sha }}
+          name: cudgel-${{ github.sha }}
           path: out
       - name: Push to the firmware-preview branch
         run: |
           mkdir pub && cd pub && git init -q -b firmware-preview
           cp "../out/${FW_NAME}" .
-          printf '# Velvet Static preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
+          printf '# CUdGEL preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Preview build ${GITHUB_SHA:0:12} from ${GITHUB_REF_NAME}"
@@ -246,12 +246,12 @@ jobs:
           owner='${{ github.repository_owner }}'
           repo='${{ github.event.repository.name }}'
           base="https://${owner,,}.github.io/${repo}"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${base}/${FW_NAME}&name=Velvet%20Static&mhz=200"
+          emu="https://joakimeriksson.github.io/fm1-emu/?package=${base}/${FW_NAME}&name=CUdGEL&mhz=200"
           sha=$(sha256sum "site/${FW_NAME}" | cut -d' ' -f1)
           cat > site/index.html <<HTML
-          <!doctype html><meta charset="utf-8"><title>Velvet Static</title>
+          <!doctype html><meta charset="utf-8"><title>CUdGEL</title>
           <style>body{background:#070506;color:#e8dcc0;font:16px/1.5 system-ui;max-width:40em;margin:3em auto;padding:0 16px}a{color:#eb1e28}</style>
-          <h1>Velvet Static</h1>
+          <h1>CUdGEL</h1>
           <p><a href="${emu}">Run it in the FM-1 emulator</a></p>
           <p><a href="${FW_NAME}">Download ${FW_NAME}</a> (build ${GITHUB_SHA:0:12}, SHA-256 <code>${sha}</code>)</p>
           HTML

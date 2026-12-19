@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: 8-bit palette framebuffer for the FM-1's 240x240 LCD. */
+ * CUdGEL: 8-bit palette framebuffer for the FM-1's 240x240 LCD. */
 #ifndef VS_GFX_H
 #define VS_GFX_H
 #include <stdint.h>

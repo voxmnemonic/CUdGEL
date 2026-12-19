@@ -1,10 +1,12 @@
-# Velvet Static
+# CUdGEL
+
+*by VoXTECH*
 
 Industrial drum machine and synth firmware for the M-VAVE FM-1, built on
 M-VAVE's official open SDK (fm1_open V14). Black type on flat red, one thing
 per screen, in big letters you can read on the FM-1's small display.
 
-**Download:** the latest firmware is `Velvet-Static-FM1-v1.fwsc` on the
+**Download:** the latest firmware is `CUdGEL-FM1-v1.fwsc` on the
 [`firmware` branch](../../tree/firmware). That branch's README also has a
 link to try it in the FM-1 emulator first.
 
@@ -25,11 +27,11 @@ link to try it in the FM-1 emulator first.
 
 ## Before you flash
 
-Velvet Static runs in the FM-1 emulator. It has not been confirmed on real hardware yet, so keep a way back:
+CUdGEL runs in the FM-1 emulator. It has not been confirmed on real hardware yet, so keep a way back:
 
 - Download M-VAVE's stock firmware (V16 from m-vave.com/download; V15 is on the Internet Archive).
 - The M-VAVE workbench (open.m-vave.com/fm1-workbench) can restore the original V15.
-- Saves live in the stock sample area. Uploading samples with the workbench while Velvet Static is installed wipes them.
+- Saves live in the stock sample area. Uploading samples with the workbench while CUdGEL is installed wipes them.
 
 ## Layout
 
@@ -65,7 +67,7 @@ cd build/fm1-velvet-static
 
 `assemble_firmware.sh` clones fm1_open at commit `4c7496d` (V14), adds the
 engine and UI under `app/velvet/`, replaces `app/screen.c`, routes audio
-and MIDI to Velvet Static, trims the unused DX7 factory bank to one voice,
+and MIDI to CUdGEL, trims the unused DX7 factory bank to one voice,
 and sets the version string to `V01`. The stock update protocol stays, so
 the M-VAVE workbench can still flash the FM-1 back.
 

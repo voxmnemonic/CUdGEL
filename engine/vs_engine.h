@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: FM industrial drum engine for the M-VAVE FM-1.
+ * CUdGEL: FM industrial drum engine for the M-VAVE FM-1.
  * Portable C (no libc math): builds for the FM-1, the host test harness
  * and the WebAssembly preview. */
 #ifndef VS_ENGINE_H

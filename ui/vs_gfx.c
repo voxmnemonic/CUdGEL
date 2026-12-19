@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: framebuffer, drawing primitives and bitmap font. */
+ * CUdGEL: framebuffer, drawing primitives and bitmap font. */
 #include "vs_gfx.h"
 
 uint8_t vs_fb[VS_W * VS_H] __attribute__((aligned(4)));
@@ -21,6 +21,19 @@ static const uint8_t palette_rgb[VS_NCOLORS][3] = {
 };
 
 /* 5x8 glyphs for ASCII 0x20..0x5F, column-major, bit 0 at the top. */
+static const uint8_t font[64][5];
+/* the few lowercase letters the name uses: b d o y */
+static const uint8_t font_lower[4][5] = { {0x7F,0x48,0x44,0x44,0x38}, {0x38,0x44,0x44,0x48,0x7F}, {0x38,0x44,0x44,0x44,0x38}, {0x0C,0x50,0x50,0x50,0x3C} };
+static const uint8_t *glyph(int ch)
+{
+    if (ch == 'b') return font_lower[0];
+    if (ch == 'd') return font_lower[1];
+    if (ch == 'o') return font_lower[2];
+    if (ch == 'y') return font_lower[3];
+    if (ch >= 'a' && ch <= 'z') ch -= 32;
+    if (ch < 0x20 || ch > 0x5f) ch = '?';
+    return font[ch - 0x20];
+}
 static const uint8_t font[64][5] = {
     {0x00,0x00,0x00,0x00,0x00},{0x00,0x00,0x5F,0x00,0x00},{0x00,0x07,0x00,0x07,0x00},{0x14,0x7F,0x14,0x7F,0x14},
     {0x24,0x2A,0x7F,0x2A,0x12},{0x23,0x13,0x08,0x64,0x62},{0x36,0x49,0x56,0x20,0x50},{0x00,0x08,0x07,0x03,0x00},
@@ -104,10 +117,7 @@ void vs_gfx_line(int x0, int y0, int x1, int y1, uint8_t c)
 int vs_gfx_text(int x, int y, const char *s, uint8_t c, int scale)
 {
     for (; *s; ++s) {
-        int ch = (unsigned char)*s;
-        if (ch >= 'a' && ch <= 'z') ch -= 32;
-        if (ch < 0x20 || ch > 0x5f) ch = '?';
-        const uint8_t *g = font[ch - 0x20];
+        const uint8_t *g = glyph((unsigned char)*s);
         for (int col = 0; col < 5; ++col)
             for (int row = 0; row < 8; ++row)
                 if (g[col] >> row & 1)
@@ -120,10 +130,7 @@ int vs_gfx_text(int x, int y, const char *s, uint8_t c, int scale)
 int vs_gfx_text_bold(int x, int y, const char *s, uint8_t c, int scale)
 {
     for (; *s; ++s) {
-        int ch = (unsigned char)*s;
-        if (ch >= 'a' && ch <= 'z') ch -= 32;
-        if (ch < 0x20 || ch > 0x5f) ch = '?';
-        const uint8_t *g = font[ch - 0x20];
+        const uint8_t *g = glyph((unsigned char)*s);
         for (int col = 0; col < 5; ++col)
             for (int row = 0; row < 8; ++row)
                 if (g[col] >> row & 1)

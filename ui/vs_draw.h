@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static screens: every page is drawn here, included by vs_ui.c.
+ * CUdGEL screens: every page is drawn here, included by vs_ui.c.
  * Only drawing lives here: the panel logic, pages and controls are in vs_ui.c.
  *
  * Two colors, flat: black type on red. Each screen shows one thing: the
@@ -622,19 +622,6 @@ static void draw_song(uint32_t now)
 }
 
 /* --- HOME: red on black, the one inverted screen --- */
-static void brackets(int x0, int y0, int x1, int y1, int len, uint8_t c)
-{
-    vs_gfx_rect(x0, y0, len, 2, c); vs_gfx_rect(x0, y0, 2, len, c);
-    vs_gfx_rect(x1 - len, y0, len, 2, c); vs_gfx_rect(x1 - 2, y0, 2, len, c);
-    vs_gfx_rect(x0, y1 - 2, len, 2, c); vs_gfx_rect(x0, y1 - len, 2, len, c);
-    vs_gfx_rect(x1 - len, y1 - 2, len, 2, c); vs_gfx_rect(x1 - 2, y1 - len, 2, len, c);
-}
-static void title_block(int y, int jitter, uint8_t c)
-{
-    int w = vs_gfx_text_bold_width("VELVET", 3);
-    vs_gfx_text_bold(VS_W / 2 - w / 2 + jitter, y, "VELVET", c, 3);
-    vs_gfx_text_bold(VS_W / 2 - w / 2 - jitter, y + 28, "STATIC", c, 3);
-}
 
 /* What he says on HOME: the moment first (saves, keys, Possession), then
  * his lines, a new one every few seconds whether or not the beat runs. */
@@ -823,48 +810,60 @@ static void draw_home(uint32_t now)
     vs_crt_state.shake = kick > 220 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
 }
 
-/* --- Boot: the title, then it burns away (two colors: no glow, just char) --- */
+/* --- Boot: CUdGEL in blood. The drips run down, drops fall, then the
+ * whole name bleeds away down the screen, each column at its own speed. --- */
+static uint32_t boot_rs;
+static unsigned brnd(void) { uint32_t x = boot_rs; x ^= x << 13; x ^= x >> 17; x ^= x << 5; boot_rs = x; return x; }
+static void splat(int cx, int cy, int r, int n)
+{
+    for (int i = 0; i < n; ++i) {
+        int dx = (int)(brnd() % (2u * (unsigned)r)) - r, dy = (int)(brnd() % (2u * (unsigned)r)) - r / 2, sz = 1 + (int)(brnd() % 3u);
+        if (dx * dx + dy * dy * 4 < r * r) vs_gfx_rect(cx + dx, cy + dy, sz, sz, BG);
+    }
+}
 static void draw_boot(uint32_t now)
 {
     uint32_t t = now - ui.boot_start;
+    const int ty = 76, y1 = ty + 42;
     vs_gfx_clear(INK);
-    int burn = t > 1700u;
-    uint32_t bt = burn ? t - 1700u : 0;
-    if (bt < 1400u) {
-        int open = t < 300u ? (int)t * 100 / 300 : 100;           /* brackets close in on the title */
-        int dx = (100 - open) * 30 / 100;
-        brackets(28 - dx, 76 - dx, VS_W - 28 + dx, 160 + dx, 12, BG);
-        title_block(86, (vs_gfx_rand() % (burn ? 3u : 9u) == 0) ? (int)(vs_gfx_rand() % 5u) - 2 : 0, BG);
-        if (!burn) vs_gfx_text_center(VS_W / 2, 146, "INDUSTRIAL FM DRUMS", BG, 1);
-    }
-    if (!fire_ready) {   /* first boot frame: the scratch may hold the loaded save */
-        for (int i = 0; i < FIRE_W * FIRE_H; ++i) fire[i] = 0;
-        fire_step_at = now; fire_ready = 1;
-    }
-    while ((int32_t)(now - fire_step_at) >= 30) {
-        fire_step_at += 30u;
-        if (burn && bt < 1500u) {
-            uint32_t chance = bt * 255u / 900u; if (chance > 255u) chance = 255u;
-            for (int y = 27; y < 50; ++y)
-                for (int x = 0; x < FIRE_W; ++x)
-                    if (vs_fb[(y * FIRE_S + 1) * VS_W + x * FIRE_S + 1] == BG && (vs_gfx_rand() & 255u) < chance)
-                        fire[y * FIRE_W + x] = 15;
-            for (int x = 0; x < FIRE_W; ++x) fire[(FIRE_H - 1) * FIRE_W + x] = (uint8_t)(bt > 300u ? 15 : bt / 20u);
-        } else if (burn) {
-            for (int x = 0; x < FIRE_W; ++x)
-                if (fire[(FIRE_H - 1) * FIRE_W + x]) --fire[(FIRE_H - 1) * FIRE_W + x];
+    vs_gfx_text_bold(VS_W / 2 - vs_gfx_text_bold_width("CUdGEL", 5) / 2, ty, "CUdGEL", BG, 5);
+    boot_rs = 99;                                            /* the same wounds every frame */
+    for (int y = ty - 2; y < y1; ++y)                        /* chewed edges */
+        for (int x = 1; x < VS_W - 1; ++x) {
+            uint8_t *q = &vs_fb[y * VS_W + x];
+            if (*q == BG && (q[-1] == INK || q[1] == INK || q[-VS_W] == INK) && brnd() % 4u == 0) *q = INK;
+            else if (*q == INK && (q[-1] == BG || q[1] == BG) && brnd() % 7u == 0) *q = BG;
         }
-        fire_step();
+    int grow = t < 1500u ? (int)t * 256 / 1500 : 256;        /* the runs lengthen */
+    for (int x = 1; x < VS_W - 3; ++x) {
+        int low = -1;
+        for (int y = ty; y < y1; ++y) if (vs_fb[y * VS_W + x] == BG && vs_fb[(y + 1) * VS_W + x] == INK) low = y;
+        if (low < 0 || (int)(brnd() % 100u) >= 55) continue;
+        int len = (4 + (int)(brnd() % 22u)) * grow / 256, w = 2 + (int)(brnd() % 2u);
+        vs_gfx_rect(x, low + 1, w, len, BG);
+        vs_gfx_rect(x - 1, low + len, w + 2, 4, BG);
+        if (brnd() % 3u == 0 && grow == 256)                  /* a drop falling off it */
+            vs_gfx_rect(x, low + len + 6 + (int)((t / 18u + (unsigned)x * 7u) % 40u), w, 3, BG);
+        x += 4;
     }
-    for (int y = 0; y < FIRE_H; ++y)                               /* hot: solid; warm: a checker */
-        for (int x = 0; x < FIRE_W; ++x) {
-            int h = fire[y * FIRE_W + x];
-            if (h >= 9 || (h >= 5 && ((x + y) & 1))) vs_gfx_rect(x * FIRE_S, y * FIRE_S, FIRE_S, FIRE_S, BG);
+    splat(60, 70, 40, 60); splat(190, 120, 40, 50);
+    vs_gfx_text_center(VS_W / 2, 176, "by VoXTECH", BG, 1);
+    if (t > 1900u) {                                         /* bleeding away */
+        uint32_t bt = t - 1900u;
+        uint8_t col[VS_H];
+        for (int x = 0; x < VS_W; ++x) {
+            unsigned h = (unsigned)(x / 3) * 2654435761u >> 28;
+            int sft = (int)(bt * bt * (1u + (h & 3u)) / 12000u), top = -1;
+            for (int y = 0; y < VS_H; ++y) { col[y] = vs_fb[y * VS_W + x]; if (top < 0 && col[y] == BG) top = y; }
+            for (int y = 0; y < VS_H; ++y) {
+                int src = y - sft;
+                vs_fb[y * VS_W + x] = src >= 0 ? col[src] : INK;
+            }
+            if (top >= 0 && (h & 12u) == 12u && x % 3 == 0 && bt < 1100u)   /* a thin run left behind */
+                for (int y = top + sft - 36; y < top + sft && y < VS_H; ++y) if (y >= top && (y & 7) != 0) vs_fb[y * VS_W + x] = BG;
         }
-    if (t > 3300u) {
-        vs_gfx_rect(0, 196, VS_W, 14, INK);
-        vs_gfx_text_center(VS_W / 2, 199, "ALL GRIDS LEAD BACK HERE", BG, 1);
     }
+    if (t > 3500u) vs_gfx_text_center(VS_W / 2, 199, "ALL GRIDS LEAD BACK HERE", BG, 1);
 }
 
 /* --- The whole-mix performance moves take the screen: a black bar across it

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: panel logic and screens.
+ * CUdGEL: panel logic and screens.
  * Look: black type on flat red, one thing per screen (drawn in vs_draw.h). */
 #include "vs_ui.h"
 #include "vs_gfx.h"
@@ -74,14 +74,6 @@ static struct {
     uint8_t pick;                                     /* the entry K1 has picked */
     uint32_t knob_at;                                 /* when a knob last turned */
 } ui;
-
-/* Boot fire: third-resolution heat field (3x3 screen pixels per cell), 0..15 */
-#define FIRE_W 80
-#define FIRE_H 80
-#define FIRE_S 3
-#define fire vs_scratch      /* shared scratch: only the boot uses it */
-_Static_assert(FIRE_W * FIRE_H <= VS_SCRATCH_BYTES, "fire grid exceeds scratch");
-static uint32_t fire_step_at; static uint8_t fire_ready;
 
 /* ------------------------------------------------------------------ */
 static void scopy(char *d, const char *s, int max) { int i = 0; while (s[i] && i < max - 1) { d[i] = s[i]; ++i; } d[i] = 0; }
@@ -761,21 +753,6 @@ static const char *usher_say(uint32_t now, int *speaking)
         ui.line_at = now;
     }
     return ui.line;
-}
-
-/* Boot fire: heat rises and cools; shared by both looks. */
-static void fire_step(void)
-{
-    for (int y = 0; y < FIRE_H - 1; ++y)
-        for (int x = 0; x < FIRE_W; ++x) {
-            uint32_t r = vs_gfx_rand();
-            int src = fire[(y + 1) * FIRE_W + x];
-            int dx = x + (int)(r % 3u) - 1;   /* symmetric flicker */
-            if (dx < 0) dx = 0;
-            if (dx >= FIRE_W) dx = FIRE_W - 1;
-            int v = src - (int)((r >> 4) & 1u) - ((r >> 5 & 7u) == 0);
-            fire[y * FIRE_W + dx] = (uint8_t)(v < 0 ? 0 : v);
-        }
 }
 
 /* All drawing: black and red, big type (vs_draw.h). */

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: WebAssembly bindings for the browser preview.
+ * CUdGEL: WebAssembly bindings for the browser preview.
  * The engine and UI are the exact sources the firmware uses. */
 #include <stdint.h>
 #include <stddef.h>

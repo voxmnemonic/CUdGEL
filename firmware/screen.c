@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static: FM-1 device glue. Replaces fm1_open's app/screen.c.
+ * CUdGEL: FM-1 device glue. Replaces fm1_open's app/screen.c.
  *
  * The SDK's main loop calls groove_screen_init() once and
  * groove_screen_control() repeatedly from the control task. This file:
@@ -19,7 +19,7 @@
 #include "velvet/vs_gfx.h"
 
 /* ---------------- Flash storage ----------------
- * Velvet Static has no use for the stock sample bank, so its first sectors
+ * CUdGEL has no use for the stock sample bank, so its first sectors
  * hold two save slots. Uploading samples with the M-VAVE workbench while this
  * firmware is installed overwrites them (the CRC then rejects the slot and the
  * default kit loads). */

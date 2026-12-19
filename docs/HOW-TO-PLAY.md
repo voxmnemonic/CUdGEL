@@ -1,6 +1,6 @@
-# Velvet Static: how to play it
+# CUdGEL: how to play it
 
-Velvet Static is a drum machine and synth firmware for the M-VAVE FM-1.
+CUdGEL is a drum machine and synth firmware for the M-VAVE FM-1.
 The screen is black text on red, and it shows one thing at a time.
 
 ## The basics
@@ -93,7 +93,7 @@ SAVE opens Files, which has 16 project slots.
 - If an action needs confirming, the screen asks you to press it again.
 
 Nothing saves by itself: changes you haven't saved are gone when you power off. After a save or a load, the FM-1 starts up with that project next time.
-Note: uploading samples with the M-VAVE workbench overwrites Velvet Static's saves.
+Note: uploading samples with the M-VAVE workbench overwrites CUdGEL's saves.
 
 ## Secrets
 
