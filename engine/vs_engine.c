@@ -200,6 +200,7 @@ struct vs_voice {
 #if VS_SYNTH
     int32_t fenv, fbump;                                           /* filter env Q30, accent bump Q16 */
     int astage, fstage;                                            /* 0 off, 1 attack, 2 decay/sustain, 3 release */
+    int live;                                                      /* played from a key: held while it is down */
 #endif
 };
 
@@ -999,6 +1000,10 @@ void vs_song_status(unsigned *e, unsigned *b)
 }
 int vs_running(void) { return running; }
 void vs_perf(unsigned mask) { perf_mask = mask; }
+#if VS_SYNTH
+static volatile unsigned hold_mask;                 /* tracks whose key is down (KEYS mode) */
+void vs_hold(unsigned mask) { hold_mask = mask; }
+#endif
 void vs_pattern_select(unsigned i)
 {
     if (i >= VS_PATTERNS) return;
@@ -1094,7 +1099,7 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
             if (o != t && coef[o].choke == c->choke) voice[o].fade = FADE_Q30;
     }
 #if VS_SYNTH
-    v->astage = 0;
+    v->astage = 0; v->live = 0;
     if (c->syn) {           /* attack from where it is, phases running on: no click */
         v->amp = was_amp < 0 ? 0 : was_amp;
         v->car = was_car; v->mod = was_mod; v->sub_ph = was_sub;
@@ -1197,6 +1202,9 @@ VS_RARE void drain_ring(struct vs_ring *r)
         unsigned t = r->track[i] & 7u, vel = r->vel[i];
         voice_trigger(t, vel, vel >= 120, r->track[i] >> 3);
         voice[t].ratchet_left = 0;
+#if VS_SYNTH
+        voice[t].live = r == &ring_ui && (hold_mask >> t & 1u);
+#endif
         r->tail = (uint8_t)((i + 1) & 63);
     }
 }
@@ -1305,6 +1313,10 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
             int as = v->astage, fs = v->fstage;
             int32_t fe = v->fenv;
             const uint32_t fmmul = c->fmmul;
+            if (v->live) {      /* a held key: the gate stays open until it lets go */
+                if (hold_mask >> t & 1u) { if (as && as != 3) gate_left = 1 << 30; }
+                else { v->live = 0; if (gate_left > 1) gate_left = 1; }
+            }
             for (unsigned k = 0; k < len; ++k) {
                 if (gate_left > 0 && --gate_left == 0) as = fs = 3;
                 if (as == 1) { if (amp >= Q30 - c->a_inc) { amp = Q30; as = 2; } else amp += c->a_inc; }

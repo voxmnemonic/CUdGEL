@@ -127,6 +127,7 @@ void vs_mparam_set(unsigned p, int value);
 void vs_trigger(unsigned track, unsigned velocity);   /* panel task, queued, 1..127 */
 void vs_trigger_midi(unsigned track, unsigned velocity); /* MIDI task, separate queue */
 void vs_trigger_note(unsigned track, unsigned velocity, unsigned note);  /* panel task, note 0..15 */
+void vs_hold(unsigned track_mask);   /* clean build: keys down; a synth note played from one sustains until it lifts */
 void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" for a step note */
 void vs_transport(int run);                        /* 1 start, 0 stop */
 int  vs_running(void);

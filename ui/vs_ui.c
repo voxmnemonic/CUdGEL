@@ -528,6 +528,13 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             vs_trigger((unsigned)b, 100);             /* audition: hear the shaping, stopped or not */
         }
     }
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    {   /* KEYS: a white key held keeps the synth's note open */
+        unsigned down = 0;
+        for (int i = 0; i < 16; ++i) down |= in->keys >> white_keys[i] & 1u;
+        vs_hold(ui.keys && down ? 1u << ui.track : 0u);
+    }
+#endif
     unsigned perf = 0;
     if (in->keys >> black_keys[8] & 1u) perf |= VS_PERF_FILL;
     if (in->keys >> black_keys[9] & 1u) perf |= VS_PERF_STUTTER;

@@ -60,7 +60,17 @@ int main(void)
     double open = bright_ms(30); peak_ms(150);
     double shut = bright_ms(30);
     if (open <= shut * 2) fail("the filter envelope does not sweep", open, shut);
-    printf("synth: sustain %.3f/%.3f, release to %.5f, attack %.3f of %.3f, brightness %.3f -> %.3f\n",
-           a, b, d, e, f, open, shut);
+    /* a held key: the note sustains past LENGTH until it lets go, then releases */
+    vs_param_set(B, VS_PAMT, 64); vs_param_set(B, VS_TONE, 100);
+    peak_ms(1500);
+    vs_hold(1u << B); vs_trigger_note(B, 100, 0);
+    peak_ms(1000);                            /* well past LENGTH's 382 ms */
+    double h = peak_ms(100);
+    vs_hold(0);
+    peak_ms(800);
+    double r = peak_ms(100);
+    if (h < 0.02 || r > 0.0005) fail("a held key does not sustain, then release", h, r);
+    printf("synth: sustain %.3f/%.3f, release to %.5f, attack %.3f of %.3f, brightness %.3f -> %.3f, held %.3f then %.5f\n",
+           a, b, d, e, f, open, shut, h, r);
     return 0;
 }
