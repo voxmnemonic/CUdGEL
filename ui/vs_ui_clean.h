@@ -656,19 +656,30 @@ static void other_face(int form, int cx, int fy, int top_y, uint32_t now)
         }
         fangs(cx - 18, cx + 18, fy - 6, 18, 1);
         fangs(cx - 15, cx + 15, fy + 40, 14, -1);
-    } else if (form == 1) {                /* horns and a grimace */
-        for (int e = -1; e <= 1; e += 2)
-            for (int k = 0; k < 34; ++k) {
-                int x = cx + e * (24 + k * k / 26), y = top_y + 30 - k, w = 7 - k / 5;
-                vs_gfx_rect(x - w, y, 2 * w + 1, 2, BG); if (w > 2) vs_gfx_rect(x - w + 2, y, 2 * w - 3, 2, INK);
-            }
-        for (int e = -1; e <= 1; e += 2) {
-            thick(cx + e * 6, fy - 16, cx + e * 28, fy - 26, BG);                  /* brows down */
-            vs_gfx_rect(e < 0 ? cx - 24 : cx + 10, fy - 14, 14, 5, BG);
+    } else if (form == 1) {                /* white light, the one time the red breaks, and two slits in it */
+        for (int i = 0; i < 16; ++i) {     /* light spilling into the hood */
+            int ang = i * 16 + (int)(now / 40u % 16u), r = 60 + (int)((vs_gfx_rand() & 15u));
+            int dx = vs_gfx_isin(ang + 64), dy = vs_gfx_isin(ang);
+            vs_gfx_line(cx + dx * 46 / 127, fy + dy * 52 / 127, cx + dx * r / 127, fy + dy * (r + 6) / 127, C_B4);
         }
-        vs_gfx_rect(cx - 24, fy + 14, 48, 14, BG);                                  /* clenched */
-        for (int x = cx - 20; x < cx + 24; x += 6) vs_gfx_rect(x, fy + 14, 2, 14, INK);
-        vs_gfx_rect(cx - 24, fy + 20, 48, 2, INK);
+        for (int y = -52; y <= 52; ++y) {  /* a halo, then the face burning white */
+            int w = 0, r2 = 2116 - 2116 * y * y / 2704;
+            while ((w + 1) * (w + 1) <= r2) ++w;
+            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, C_B3);
+        }
+        for (int y = -46; y <= 46; ++y) {
+            int w = 0, r2 = 1600 - 1600 * y * y / 2116;
+            while ((w + 1) * (w + 1) <= r2) ++w;
+            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, C_B4);
+            if (w > 3 && y > -42 && y < 42) vs_gfx_rect(cx - w + 3, fy + y, 2 * w - 5, 1, C_FLASH);
+        }
+        for (int e = -1; e <= 1; e += 2)   /* slim, slanted down to the nose, thickest in the middle */
+            for (int k = 0; k <= 30; ++k) {
+                int x = cx + e * (5 + k), y = fy - 8 - k * 2 / 5, h = 6 - (k - 15) * (k - 15) / 38;
+                if (h > 0) vs_gfx_rect(x, y - h / 2, 1, h, INK);
+            }
+        int look = (int)((now / 500u) % 3u) - 1;   /* a needle of red in each, sliding */
+        for (int e = -1; e <= 1; e += 2) vs_gfx_rect(cx + e * 20 + look * 3, fy - 17 + (e > 0 ? 0 : 0), 1, 5, BG);
     } else if (form == 2) {                /* the sigil, where his face was */
         for (int y = -46; y <= 46; ++y) {
             int w = 0, r2 = 1600 - 1600 * y * y / 2116;
