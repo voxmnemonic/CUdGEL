@@ -234,6 +234,21 @@ static void bottom_mm(uint32_t now, int hint_k)
     vs_gfx_text(x, 229, line, INK, 1);
 }
 
+/* The Magic Maker's crying eyes, at the right end of a black banner from y0
+ * to y1: they look about, shake when shaken, and their tears stay inside. */
+static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
+{
+    for (int e = 0; e < 2; ++e) {
+        int ex = x0 + e * 24 + (shake ? (int)(vs_gfx_rand() % 3u) - 1 : 0), ey = y0 + 6;
+        vs_gfx_rect(ex, ey, 18, 9, BG);
+        int px = ex + 6 + (int)((now / 900u + (unsigned)e) % 5u) - 1;
+        if ((now % 4700u) < 120u) vs_gfx_rect(ex, ey, 18, 9, INK), vs_gfx_rect(ex, ey + 4, 18, 2, BG);   /* a blink */
+        else vs_gfx_rect(px, ey + 2, 5, 5, INK);
+        int room = y1 - (ey + 9), tear = 4 + (int)((now / 60u + (unsigned)e * 7u) % (unsigned)(room > 6 ? room - 3 : 3));
+        vs_gfx_rect(ex + 8, ey + 9, 2, tear < room ? tear : room, BG);
+    }
+}
+
 /* --- the category pages: sound, FX and GLOBAL ---
  * One category at a time, named big; only its four parameters, one row per
  * knob (K1-K4 turn them directly); the row turned last is inverted. ENV (FX)
@@ -245,9 +260,10 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     top(head, now);
     int bw = curve != -2 ? 184 : VS_W;                     /* the category, as a solid band */
     vs_gfx_rect(0, 18, bw, 30, INK);
-    vs_gfx_text_bold(6, 22, group, BG, 3);
+    vs_gfx_text_bold(6, 22, group, BG, vs_gfx_text_bold_width(group, 3) > bw - 60 ? 2 : 3);
+    banner_eyes(bw - 48, 18, 48, 0, now);
     if (gn > 1) {                                           /* where it sits among the categories */
-        int dx = bw - 6 - gn * 7;
+        int dx = bw - 52 - gn * 7;
         for (int i = 0; i < gn; ++i) {
             if (i == gi) vs_gfx_rect(dx + i * 7, 29, 5, 9, BG);
             else vs_gfx_rect(dx + i * 7 + 1, 36, 3, 2, BG);
@@ -345,13 +361,7 @@ static void draw_corrupt(uint32_t now)
     vs_gfx_rect(0, 18, VS_W, 38, INK);
     vs_gfx_text_bold(8, 23, "CORRUPT", BG, 4);
     for (int i = 0; i < 40 + fresh / 4; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % VS_W), 18 + (int)(vs_gfx_rand() % 38u), BG);
-    for (int e = 0; e < 2; ++e) {                            /* his eyes, watching it rot */
-        int ex = 190 + e * 24 + (fresh ? (int)(vs_gfx_rand() % 3u) - 1 : 0), ey = 26;
-        vs_gfx_rect(ex, ey, 18, 9, BG);
-        int px = ex + 6 + (int)(ui.cr_rng >> (8 + e) & 3u);
-        vs_gfx_rect(px, ey + 2, 5, 5, INK);
-        vs_gfx_rect(ex + 8, ey + 9, 2, 8 + (int)((now / 60u + (unsigned)e * 7u) % 12u), BG);   /* the tears */
-    }
+    banner_eyes(190, 20, 56, fresh, now);                    /* his eyes, watching it rot */
     glitch_rows(18, 56, 1 + fresh / 100, 3 + fresh / 60);
     /* the track and how far gone it is */
     int rot = 0, on = 0;
@@ -625,6 +635,65 @@ static const char *home_line(uint32_t now)
  * its folds sway; the static in his face thickens with the volume; his eyes
  * flare on hard hits and the drops run faster down the tears. His lines
  * flip in underneath like a departures board. */
+/* His other faces: every 11 s one glitches in over the static for a
+ * moment, then out again. The hood and the oval stay where they are. */
+static void thick(int x0, int y0, int x1, int y1, uint8_t c)
+{
+    vs_gfx_line(x0, y0, x1, y1, c); vs_gfx_line(x0 + 1, y0, x1 + 1, y1, c); vs_gfx_line(x0, y0 + 1, x1, y1 + 1, c);
+}
+static void fangs(int x0, int x1, int y, int len, int dir)     /* a row of long teeth, down (1) or up (-1) */
+{
+    for (int x = x0; x < x1; x += 7)
+        for (int k = 0; k < len; ++k) { int w = 3 - k * 4 / len; if (w >= 0) vs_gfx_rect(x + 3 - w, y + dir * k, 2 * w + 1, 1, BG); }
+}
+static void other_face(int form, int cx, int fy, int top_y, uint32_t now)
+{
+    if (form == 0) {                       /* the maw: head thrown back, the jaw hanging open */
+        thick(cx - 26, fy - 30, cx - 12, fy - 34, BG); thick(cx + 12, fy - 34, cx + 26, fy - 30, BG);   /* eyes rolled up */
+        for (int y = -8; y <= 40; ++y) {
+            int w = 22 - (y - 16) * (y - 16) / 30; if (w < 4) w = 4;
+            vs_gfx_rect(cx - w, fy + y, 2 * w, 1, INK);
+        }
+        fangs(cx - 18, cx + 18, fy - 6, 18, 1);
+        fangs(cx - 15, cx + 15, fy + 40, 14, -1);
+    } else if (form == 1) {                /* horns and a grimace */
+        for (int e = -1; e <= 1; e += 2)
+            for (int k = 0; k < 34; ++k) {
+                int x = cx + e * (24 + k * k / 26), y = top_y + 30 - k, w = 7 - k / 5;
+                vs_gfx_rect(x - w, y, 2 * w + 1, 2, BG); if (w > 2) vs_gfx_rect(x - w + 2, y, 2 * w - 3, 2, INK);
+            }
+        for (int e = -1; e <= 1; e += 2) {
+            thick(cx + e * 6, fy - 16, cx + e * 28, fy - 26, BG);                  /* brows down */
+            vs_gfx_rect(e < 0 ? cx - 24 : cx + 10, fy - 14, 14, 5, BG);
+        }
+        vs_gfx_rect(cx - 24, fy + 14, 48, 14, BG);                                  /* clenched */
+        for (int x = cx - 20; x < cx + 24; x += 6) vs_gfx_rect(x, fy + 14, 2, 14, INK);
+        vs_gfx_rect(cx - 24, fy + 20, 48, 2, INK);
+    } else if (form == 2) {                /* the sigil, where his face was */
+        for (int y = -46; y <= 46; ++y) {
+            int w = 0, r2 = 1600 - 1600 * y * y / 2116;
+            while ((w + 1) * (w + 1) <= r2) ++w;
+            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, INK);
+        }
+        int t = fy - 36;
+        thick(cx - 22, t, cx + 22, t, BG); thick(cx - 22, t, cx, t + 26, BG); thick(cx + 22, t, cx, t + 26, BG);   /* the chalice */
+        thick(cx - 22, t, cx - 26, t - 5, BG); thick(cx + 22, t, cx + 26, t - 5, BG);
+        thick(cx, t + 26, cx, t + 74, BG);                                          /* the staff */
+        thick(cx - 14, t + 34, cx + 14, t + 56, BG); thick(cx + 14, t + 34, cx - 14, t + 56, BG);   /* the cross */
+        thick(cx - 20, t + 64, cx + 20, t + 64, BG);
+        thick(cx - 20, t + 64, cx - 20, t + 58, BG); thick(cx + 20, t + 64, cx + 20, t + 58, BG);
+        thick(cx - 8, t + 74, cx, t + 66, BG); thick(cx + 8, t + 74, cx, t + 66, BG);
+    } else {                               /* every part of him looking */
+        static const int8_t at[8][2] = { { -24, -24 }, { 10, -26 }, { -8, -8 }, { 18, -4 }, { -28, 4 }, { 2, 12 }, { -16, 24 }, { 14, 26 } };
+        for (int i = 0; i < 8; ++i) {
+            int ex = cx + at[i][0], ey = fy + at[i][1];
+            if ((now / 140u + (unsigned)i * 5u) % 23u == 0) { vs_gfx_rect(ex, ey + 3, 14, 2, BG); continue; }
+            vs_gfx_rect(ex, ey, 14, 7, BG);
+            vs_gfx_rect(ex + 4 + (int)((now / 300u + (unsigned)i) % 5u), ey + 2, 3, 3, INK);
+        }
+    }
+}
+
 static void draw_home(uint32_t now)
 {
     vs_gfx_clear(INK);
@@ -647,9 +716,19 @@ static void draw_home(uint32_t now)
         uint8_t *row = &vs_fb[(fy + y) * VS_W + cx];
         for (int x = -w; x <= w; ++x) row[x] = (int)(vs_gfx_rand() & 63u) < dens ? BG : INK;
     }
+    /* now and then, another face: glitching in, held a moment, glitching out */
+    uint32_t ph = now % 11000u;
+    int form = -1, edge = 0;
+    if (ph >= 9300u && vs_state()->current != 12) {
+        uint32_t t = ph - 9300u;
+        form = (int)((now / 11000u * 7u + 1u) % 4u);
+        edge = t < 280u ? 280 - (int)t : (t > 1420u ? (int)t - 1420 : 0);
+        if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = -1;   /* flickering between */
+    }
+    if (form >= 0) other_face(form, cx, fy, top_y, now);
     /* his eyes */
     int asleep = !vs_running() && now - ui.stopped_at > 120000u;
-    if (vs_state()->current != 12) {                               /* pattern 13: turned away */
+    if (form < 0 && vs_state()->current != 12) {                   /* pattern 13: turned away */
         int ey = top_y + 64;
         for (int e = 0; e < 2; ++e) {
             int ex = e ? cx + 10 : cx - 26;
@@ -664,6 +743,7 @@ static void draw_home(uint32_t now)
             vs_gfx_rect(ex + 5, ey + 12 + pos, 6, 3, BG);          /* the drop */
         }
     }
+    if (edge || (form >= 0 && (vs_gfx_rand() & 7u) == 0)) glitch_rows(0, 166, 2 + edge / 40, 4 + edge / 14);
     /* his words, flipping in */
     vs_gfx_rect(0, 166, VS_W, VS_H - 166, BG);
     static const char *shown; static uint32_t shown_at;
