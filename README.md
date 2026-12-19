@@ -74,6 +74,7 @@ reach it.
 - **Sequencer:** 16 patterns, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
 - **Effects:** chorus, ping-pong delay, gated reverb, master distortion.
 - **Two tempo-synced LFOs per track**, on any sound setting, five shapes.
+- **BLuDGEON** on the HOME screen: three knobs (drive, crush, snarl) that distort the whole mix while the Magic Maker tears apart.
 - **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat); a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
 - **Song mode** (up to 64 entries) and **16 named project slots**.
 - **MIDI in:** notes 36–43 play tracks 1–8; Start / Stop drive the transport.

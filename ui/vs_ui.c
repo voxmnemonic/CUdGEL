@@ -26,7 +26,6 @@ static const char *const usher_lines[] = {
     "THE MACHINE DREAMS\nIN SQUARE WAVES.",
     "SOMETHING IN THE\nREVERB IS LISTENING.",
     "THE FEEDBACK IS HUNGRY.\nDO NOT FEED IT.",
-    "VELVET HIDES\nTHE WIRING.",
     "THE BASS ALREADY\nKNOWS HOW THIS ENDS.",
     "TURN IT UP UNTIL\nTHE ROOM ANSWERS.",
     "SWING IS A RUMOR THE\nGRID TELLS ABOUT\nITSELF.",
@@ -67,6 +66,7 @@ static struct {
     int hold_key, hold_step, hold_track; uint8_t hold_was_on, hold_edit;
     /* LFO: a tap opens the track's LFOs (again: the other one); held on its own, Possession */
     uint32_t lfo_at; uint8_t lfo_used, possessed, lfo_page;
+    uint16_t bat16;                                     /* battery ADC x16, smoothed (0: no reading) */
     uint8_t solo, solo_mute;                          /* ARP + black key: soloed tracks; the mutes from before */
     uint32_t enc_at[7];                               /* when each encoder last moved: fast turns go further */
     int song_cur, song_top; uint8_t song_from;        /* SONG page: cursor, scroll, start entry */
@@ -392,12 +392,16 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     struct vs_state *st = vs_state();
     if (ui.boot_start == 0xffffffffu) ui.boot_start = now;
     uint32_t held = in->buttons, press = in->buttons & ~ui.prev_buttons;
+    if (in->battery) {                                  /* the battery: smoothed hard, it is a noisy divider */
+        int b = in->battery * 16;
+        ui.bat16 = (uint16_t)(ui.bat16 ? ui.bat16 + (b - ui.bat16) / 32 : b);
+    }
     uint32_t kpress = in->keys & ~ui.prev_keys;
     uint32_t release = ui.prev_buttons & ~in->buttons;
     ui.prev_buttons = in->buttons; ui.prev_keys = in->keys;
 
     if (ui.view == VIEW_BOOT) {
-        if (now - ui.boot_start > 4200u || press || kpress) ui.view = VIEW_SEQ;
+        if (now - ui.boot_start > 9500u || press || kpress) ui.view = VIEW_SEQ;   /* any key skips it */
         if (!press && !kpress) return;
     }
 
@@ -598,6 +602,12 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (in->enc[4]) ui.cr_mode = (uint8_t)((ui.cr_mode + (in->enc[4] > 0 ? 1 : 6)) % 7);
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
+    } else
+    if (ui.view == VIEW_USHER) {                  /* BLuDGEON: K1 DRIVE, K2 CRUSH, K3 SNARL, on the whole mix */
+        static const uint8_t bl[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
+        for (int k = 0; k < 3; ++k)
+            if (in->enc[2 + k]) { vs_mparam_set(bl[k], st->mparam[bl[k]] + accel(2 + k, in->enc[2 + k], now)); ui.knob_focus = (uint8_t)k; ui.knob_at = now; }
+        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
     } else
     if (ui.view == VIEW_MIX) {
         int pick = in->enc[2], d = in->enc[3];

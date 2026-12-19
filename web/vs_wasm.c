@@ -68,7 +68,7 @@ EXPORT void vsw_update(uint32_t keys, uint32_t buttons, int e0, int e1, int e2, 
                        int e4, int e5, int e6, int knob, uint32_t now)
 {
     struct vs_input in = { keys, buttons, { (int16_t)e0, (int16_t)e1, (int16_t)e2, (int16_t)e3,
-                           (int16_t)e4, (int16_t)e5, (int16_t)e6 }, (uint16_t)knob };
+                           (int16_t)e4, (int16_t)e5, (int16_t)e6 }, (uint16_t)knob, 900 };
     vs_ui_update(&in, now);
 }
 EXPORT uint8_t *vsw_draw(uint32_t now)

@@ -10,6 +10,7 @@ struct vs_input {
     uint32_t buttons;     /* bits 0..13, order below */
     int16_t enc[7];       /* detents since last read */
     uint16_t knob;        /* 0..1023 */
+    uint16_t battery;     /* battery ADC, 0..1023 (0: none, the icon stays hidden) */
 };
 
 /* FM-1 button order (from the stock firmware's panel enum). */

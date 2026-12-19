@@ -15,6 +15,9 @@ The first public release.
 - Performance moves: SWARM, RELAPSE, RUPTURE, POSSESSED. A KEYS page to play and record in a scale. CORRUPT to mangle a track one key at a time.
 - Song mode (64 entries), 16 named project slots, MIDI note and Start/Stop input.
 - Black-on-red screens, one thing at a time, in big type.
+- BLuDGEON on the HOME screen: drive, crush and snarl for the whole mix, and the Magic Maker reacts as they rise.
+- A battery icon on every page.
+- The boot: CUdGEL bleeds away, then types out the creed.
 - Demo project IRON LITURGY: industrial EBM at 90 BPM in E phrygian, 8 patterns, LFOs and a song. NEW PROJECT starts empty.
 
 Known limits: no external MIDI clock sync yet. Uploading samples with the

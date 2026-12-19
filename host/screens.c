@@ -48,17 +48,17 @@ int main(void)
     fake_used[7] = 1; fake_slot[7] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[7].name[k] = "RUST CHAPEL "[k];
     struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info };
     vs_ui_init(&h);
-    in.knob = 600;
+    in.knob = 600; in.battery = 600;     /* about 3 of 4 bars */
     step();
     /* boot sequence: draw every frame so the fire evolves as on hardware */
     const struct { uint32_t at; const char *name; } boots[] = {
-        { 1000, "boot_a" }, { 1600, "boot_b" }, { 2150, "boot_c" }, { 2600, "boot_d" }, { 3500, "boot_e" } };
+        { 1000, "boot_a" }, { 1600, "boot_b" }, { 2150, "boot_c" }, { 2600, "boot_d" }, { 3500, "boot_e" }, { 5200, "boot_f" }, { 8000, "boot_g" } };
     unsigned bi = 0;
-    for (now = 0; now <= 3600; now += 33) {
+    for (now = 0; now <= 8100; now += 33) {
         vs_ui_draw(now);
-        if (bi < 5 && now >= boots[bi].at) { dump(boots[bi].name); ++bi; }
+        if (bi < 7 && now >= boots[bi].at) { dump(boots[bi].name); ++bi; }
     }
-    now = 4300; step();
+    now = 8200; step();
     press_button(VS_B_PLAY);
     tick_ms(1800);
     dump("seq");
@@ -101,6 +101,15 @@ int main(void)
     tick_ms(410); dump("room_c");
     tick_ms(2200); dump("room_d");             /* the man in the well is up */
     tick_ms(5200); dump("room_e");
+    /* BLuDGEON on HOME: K1 drive, K2 crush, K3 snarl on the whole mix */
+    {   struct vs_state *s = vs_state();
+        int d0 = s->mparam[VS_M_DRIVE];
+        in.enc[2] = 3; step(); in.enc[3] = 3; step(); in.enc[4] = 3; step();
+        if (s->mparam[VS_M_DRIVE] <= d0 || !s->mparam[VS_M_BITS] || !s->mparam[VS_M_SHAPE]) { printf("FAIL: BLuDGEON knobs\n"); return 1; }
+        for (int i = 0; i < 12; ++i) { in.enc[2] = 4; in.enc[3] = 4; in.enc[4] = 4; step(); }
+        tick_ms(200); dump("room_bludgeon");
+        s->mparam[VS_M_DRIVE] = (uint8_t)d0; s->mparam[VS_M_BITS] = 0; s->mparam[VS_M_SHAPE] = 0; vs_engine_apply_all();
+    }
     /* SCL tap: BASS; ARP tap: MIXER (K1 nudges the kick) */
     press_button(VS_B_HOME); press_button(VS_B_SCL);
     in.enc[2] = 20; step(); tick_ms(300); dump("bass");

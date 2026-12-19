@@ -43,6 +43,19 @@ static void bar(int x, int y, int w, int h, int v, int max, uint8_t c)
     if (f > 0) vs_gfx_rect(x, y, f, h, c);
 }
 
+/* Battery ADC readings for an empty and a full cell (a guess until it is
+ * measured: about 3.5 V and 4.15 V through a 1:2 divider on a 3.3 V ADC).
+ * The GLOBAL page shows the live reading. */
+#define VS_BAT_EMPTY 540
+#define VS_BAT_FULL  645
+/* A black banner, rotting a little: static specks and a row or two shoved
+ * sideways now and then, as on CORRUPT (which shoves harder). */
+static void glitch_rows(int y0, int y1, int n, int amp);
+static void banner_rot(int y0, int y1, int x1)
+{
+    for (int i = 0; i < 24; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % (unsigned)x1), y0 + (int)(vs_gfx_rand() % (unsigned)(y1 - y0)), BG);
+    if ((vs_gfx_rand() & 3u) == 0) glitch_rows(y0, y1, 1, 3);
+}
 /* Header: small heavy type on the left, the eye and the tempo on the right. */
 static void top(const char *left, uint32_t now)
 {
@@ -51,6 +64,14 @@ static void top(const char *left, uint32_t now)
     int w = vs_gfx_text_bold_width(b, 1);
     vs_gfx_text_bold(VS_W - 4 - w, 4, b, INK, 1);
     int ex = VS_W - 4 - w - 10, ey = 7;          /* the eye: open and blinking while running */
+    if (ui.bat16) {                              /* the battery: four bars, the last one blinks when low */
+        int lv = (ui.bat16 / 16 - VS_BAT_EMPTY) * 4 / (VS_BAT_FULL - VS_BAT_EMPTY) + 1;
+        lv = lv < 0 ? 0 : (lv > 4 ? 4 : lv);
+        int bx = ex - 5 - 23;
+        vs_gfx_frame(bx, 3, 17, 9, INK); vs_gfx_rect(bx + 17, 5, 2, 5, INK);
+        if (lv > 1 || (now / 400) & 1)
+            for (int i = 0; i < (lv ? lv : 1); ++i) vs_gfx_rect(bx + 2 + i * 4, 5, 3, 5, INK);
+    }
     vs_gfx_hline(ex - 5, ey, 11, INK);
     if (vs_running() && (now / 120) % 16 != 0) {
         vs_gfx_rect(ex - 2, ey - 2, 5, 5, INK); vs_gfx_rect(ex - 1, ey - 1, 3, 3, BG); vs_gfx_pixel(ex, ey, INK);
@@ -161,6 +182,7 @@ static void draw_seq(uint32_t now)
     sint(n, t + 1, 1);
     vs_gfx_text_bold(4, 24, n, hit ? BG : INK, 4);
     vs_gfx_text_bold(36, 24, vs_track_name((unsigned)t), hit ? BG : INK, 4);
+    if (hit) banner_rot(18, 58, 146);
     if (ui.solo >> t & 1u) chip(VS_W - 4 - vs_gfx_text_bold_width("SOLO", 2) - 6, 26, "SOLO", 1, 2);
     else if (muted) chip(VS_W - 4 - vs_gfx_text_bold_width("MUTED", 2) - 6, 26, "MUTED", 1, 2);
     else {
@@ -271,6 +293,7 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     vs_gfx_rect(0, 18, bw, 30, INK);
     vs_gfx_text_bold(6, 22, group, BG, vs_gfx_text_bold_width(group, 3) > bw - 60 ? 2 : 3);
     banner_eyes(bw - 48, 18, 48, 0, now);
+    banner_rot(18, 48, bw);
     if (gn > 1) {                                           /* where it sits among the categories */
         int dx = bw - 52 - gn * 7;
         for (int i = 0; i < gn; ++i) {
@@ -343,7 +366,9 @@ static void draw_glo(uint32_t now)
     int pv = vs_pattern_pending() != 0xff ? (int)vs_pattern_pending() : s->current;
     sint(r[3].value, pv + 1, 2); r[3].v = pv; r[3].max = 15;
     if (vs_pattern_pending() != 0xff && ((now / 200) & 1)) scopy(r[3].value, "--", sizeof r[3].value);
-    category("GLOBAL", "GLOBAL", 0, 1, r, -2, now);
+    char hd[20] = "GLOBAL";                      /* the raw battery reading, for calibrating the icon */
+    if (ui.bat16) { char n[6]; scopy(hd, "GLOBAL  BATT ", sizeof hd); sint(n, ui.bat16 / 16, 1); scat(hd, n, sizeof hd); }
+    category(hd, "GLOBAL", 0, 1, r, -2, now);
 }
 
 /* --- CORRUPT (SCL): the selected track, rotting a key at a time --- */
@@ -640,6 +665,32 @@ static const char *home_line(uint32_t now)
     return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
 
+/* Words, wrapped at 19 letters a line and centred between y0 and y1, big if
+ * they fit; only the first n letters (n < -9999: all), the rest kept as
+ * room so the lines do not move as they are typed. While flip < 260 the
+ * letters spin before they settle, like a departures board. */
+static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
+{
+    char ln[8][24]; int len[8] = { 0 }, nl = 0;
+    for (const char *p = say; *p && nl < 8;) {
+        if (*p == ' ' || *p == '\n') { ++p; continue; }
+        int wl = 0;
+        while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
+        if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 8) break; }
+        else if (len[nl]) ln[nl][len[nl]++] = ' ';
+        for (int k = 0; k < wl && len[nl] < 23; ++k, --n) ln[nl][len[nl]++] = n > 0 || n < -9999 ? p[k] : ' ';   /* not typed yet: room kept */
+        p += wl;
+    }
+    int lines = nl < 8 ? nl + 1 : 8, scale = lines * 20 <= y1 - y0 ? 2 : 1, lh = scale == 2 ? 20 : 12;
+    int y = y0 + (y1 - y0 - lines * lh) / 2 + 1;
+    for (int i = 0; i < lines; ++i, y += lh) {
+        ln[i][len[i]] = 0;
+        for (int k = 0; k < len[i] && flip < 260; ++k)
+            if (ln[i][k] != ' ' && (int)(vs_gfx_rand() % 260u) > flip) ln[i][k] = (char)('A' + vs_gfx_rand() % 26u);
+        vs_gfx_text_center(VS_W / 2, y, ln[i], c, scale);
+    }
+}
+
 /* HOME: the Magic Maker, the whole screen. The hood swells on the kick and
  * its folds sway; the static in his face thickens with the volume; his eyes
  * flare on hard hits and the drops run faster down the tears. His lines
@@ -729,6 +780,9 @@ static void draw_home(uint32_t now)
 {
     vs_gfx_clear(INK);
     int kick = (int)vs_track_activity(0), peak = (int)vs_output_peak();
+    const uint8_t *mp = vs_state()->mparam;
+    int rage = mp[VS_M_DRIVE] + mp[VS_M_BITS] + mp[VS_M_SHAPE];   /* BLuDGEON: 0..381, he takes it badly */
+    peak += rage / 2;
     const int cx = VS_W / 2, top_y = 8;
     int g = kick / 64;                                             /* 0..3: the hood swells */
     int sway = (int)(now / 8u) + (hit_flash(1, now) ? 40 : 0);    /* snares jolt the folds */
@@ -756,6 +810,9 @@ static void draw_home(uint32_t now)
         edge = t < 280u ? 280 - (int)t : (t > 1420u ? (int)t - 1420 : 0);
         if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = -1;   /* flickering between */
     }
+    if (form < 0 && rage > 40 && (int)(vs_gfx_rand() % 900u) < rage - 40) {   /* BLuDGEON: the other faces break through */
+        form = (int)(vs_gfx_rand() & 3u); edge = rage / 2;
+    }
     if (ui.possessed) { form = 1; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
     if (form >= 0) other_face(form, cx, fy, top_y, now);
     /* his eyes */
@@ -775,6 +832,7 @@ static void draw_home(uint32_t now)
             vs_gfx_rect(ex + 5, ey + 12 + pos, 6, 3, BG);          /* the drop */
         }
     }
+    if (rage > 24) glitch_rows(0, 166, rage / 24, rage / 12);      /* BLuDGEON: he tears more the harder it is pushed */
     if (edge || (form >= 0 && (vs_gfx_rand() & 3u) == 0)) {          /* tearing: slices thrown wide, a few blocks flipped */
         glitch_rows(0, 166, 4 + edge / 20, 10 + edge / 6);
         for (int k = 0; k < 1 + edge / 70; ++k) {
@@ -787,27 +845,21 @@ static void draw_home(uint32_t now)
     static const char *shown; static uint32_t shown_at;
     const char *say = home_line(now);
     if (say != shown) { shown = say; shown_at = now; }
-    int flipping = now - shown_at < 260u;
-    char ln[4][24]; int len[4] = { 0, 0, 0, 0 }, nl = 0;
-    for (const char *p = say; *p && nl < 4;) {
-        if (*p == ' ' || *p == '\n') { ++p; continue; }
-        int wl = 0;
-        while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
-        if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 4) break; }
-        else if (len[nl]) ln[nl][len[nl]++] = ' ';
-        for (int k = 0; k < wl && len[nl] < 23; ++k) ln[nl][len[nl]++] = p[k];
-        p += wl;
+    words(say, 166, 216, -99999, now - shown_at < 260u ? (int)(now - shown_at) : 260, INK);
+    {   /* BLuDGEON along the bottom: the knob turned last is inverted */
+        static const char *const nm[3] = { "DRV", "CRSH", "SNRL" };
+        static const uint8_t bp[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
+        vs_gfx_rect(0, 218, VS_W, 22, INK);
+        vs_gfx_text_bold(4, 221, "BLuDGEON", BG, 2);
+        for (int k = 0; k < 3; ++k) {
+            char n[4]; sint(n, mp[bp[k]], 1);
+            int x = 122 + k * 40, on = ui.knob_focus == k && now - ui.knob_at < 1500u;
+            if (on) vs_gfx_rect(x - 3, 219, 39, 20, BG);
+            vs_gfx_text_bold(x, 220, nm[k], on ? INK : BG, 1);
+            vs_gfx_text_bold(x, 230, n, on ? INK : BG, 1);
+        }
     }
-    int lines = nl < 4 ? nl + 1 : 4, scale = lines > 3 ? 1 : 2, lh = scale == 2 ? 21 : 12;
-    int y0 = 166 + (VS_H - 166 - lines * lh) / 2 + 2;
-    for (int i = 0; i < lines; ++i) {
-        ln[i][len[i]] = 0;
-        if (flipping)                                               /* the letters spin before they settle */
-            for (int c = 0; c < len[i]; ++c)
-                if (ln[i][c] != ' ' && (int)(vs_gfx_rand() % 260u) > (int)(now - shown_at)) ln[i][c] = (char)('A' + vs_gfx_rand() % 26u);
-        vs_gfx_text_center(VS_W / 2, y0 + i * lh, ln[i], INK, scale);
-    }
-    vs_crt_state.shake = kick > 220 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
+    vs_crt_state.shake = kick > 220 || rage > 300 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
 }
 
 /* --- Boot: CUdGEL in blood. The drips run down, drops fall, then the
@@ -863,7 +915,9 @@ static void draw_boot(uint32_t now)
                 for (int y = top + sft - 36; y < top + sft && y < VS_H; ++y) if (y >= top && (y & 7) != 0) vs_fb[y * VS_W + x] = BG;
         }
     }
-    if (t > 3500u) vs_gfx_text_center(VS_W / 2, 199, "ALL GRIDS LEAD BACK HERE", BG, 1);
+    if (t > 3000u)                                           /* then the creed, typed out of the dark */
+        words("I SEEK THE MAGIC MAKER SO I MAY KNOW HIS NAME AND EVADE HIS BEWITCHMENT. HE SPEAKS THROUGH THE TERROR OF OUR BARENESS.",
+              24, 216, (int)(t - 3000u) / 30, 260, BG);
 }
 
 /* --- The whole-mix performance moves take the screen: a black bar across it

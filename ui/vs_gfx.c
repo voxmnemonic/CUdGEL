@@ -23,13 +23,11 @@ static const uint8_t palette_rgb[VS_NCOLORS][3] = {
 /* 5x8 glyphs for ASCII 0x20..0x5F, column-major, bit 0 at the top. */
 static const uint8_t font[64][5];
 /* the few lowercase letters the name uses: b d o y */
-static const uint8_t font_lower[4][5] = { {0x7F,0x48,0x44,0x44,0x38}, {0x38,0x44,0x44,0x48,0x7F}, {0x38,0x44,0x44,0x44,0x38}, {0x0C,0x50,0x50,0x50,0x3C} };
+static const uint8_t font_lower[5][5] = { {0x7F,0x48,0x44,0x44,0x38}, {0x38,0x44,0x44,0x48,0x7F}, {0x38,0x44,0x44,0x44,0x38}, {0x0C,0x50,0x50,0x50,0x3C}, {0x3C,0x40,0x40,0x20,0x7C} };
 static const uint8_t *glyph(int ch)
 {
-    if (ch == 'b') return font_lower[0];
-    if (ch == 'd') return font_lower[1];
-    if (ch == 'o') return font_lower[2];
-    if (ch == 'y') return font_lower[3];
+    static const char lower[] = "bdoyu";
+    for (int i = 0; i < 5; ++i) if (ch == lower[i]) return font_lower[i];
     if (ch >= 'a' && ch <= 'z') ch -= 32;
     if (ch < 0x20 || ch > 0x5f) ch = '?';
     return font[ch - 0x20];
