@@ -79,13 +79,13 @@ FX pages (FX button):
 - HOME: the Magic Maker's room, full screen and audio-reactive (he stays silent in here). Floor flames rise with the kick, the Magic Maker's eyes flare and the picture shakes on big hits. Blue birds cross the room, flapping harder with the hats. While the pattern plays, every 22 seconds a man hauls himself out of the well, recites the next verse of his song (seven verses, in turn), and sinks back down; stop and he sinks out of sight; kicks jolt him upward. HOME or SEQ goes back to the grid.
 - BASS (tap SCL): a low-end boost per track, flat to about +12 dB below 120 Hz. K1–K4 move four tracks at a time, the bank of the selected track (pick the other four with a track key). Tap SCL again for the grid.
 - MIXER (tap ARP): a level fader and live meter per track, K1–K4 as on BASS.
-- Sequencer (SEQ): the grid on top. Below it sits the Magic Maker, an original hooded figure who weeps blue light and whose eyes flare with the kick and who types out cryptic one-liners while the pattern runs.
+- Sequencer (SEQ): the grid fills the screen in big type; a track's name flashes red when it hits. Under it the Magic Maker, an original hooded figure who weeps blue light, watches with eyes that flare with the kick and types out cryptic one-liners while the pattern runs (his full portrait is in the room). The bottom line shows the four knobs' values.
+- Sound and FX pages: one knob per row, name and value in big type over a bar. A value turns blue while you hold a step that locks it. DIRT, GRIT and M.DIRT add a small live transfer curve and what SHAPE is doing.
 - Easter eggs (spoilers):
   - Hold all three performance keys to find the seam.
   - Pattern 13 is not the one; the Magic Maker turns away.
   - Set the tempo to 66 and the room changes.
   - Leave it stopped for two minutes and the Magic Maker sleeps.
-  - A moth crosses the panel now and then.
   - SAVE gets a reply.
 
 ## Song mode

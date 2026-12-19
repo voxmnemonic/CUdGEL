@@ -50,7 +50,7 @@ static struct {
     struct vs_ui_hooks hooks;
     /* home-screen flavor */
     const char *line; uint32_t line_at; int line_next;
-    uint32_t saved_at, loaded_at, stopped_at, seam_until, moth_at;
+    uint32_t saved_at, loaded_at, stopped_at, seam_until;
     unsigned perf; int was_running, ever_played;
     /* FILES page */
     int file_cur, name_pos;
@@ -647,15 +647,21 @@ static void footer(uint32_t now, const char *hint)
     if (ui.live) { vs_gfx_rect(4, 227, 9, 9, C_RED); vs_gfx_text(16, 228, "LIVE", C_RED, 1); }
 }
 
-static void frame_base(uint32_t now)
+/* The editing screens (grid, sound, FX) get a wide, quiet stage: the curtains
+ * shrink to a thin edge and no static sits behind the text, so the type can
+ * be big enough to read on the FM-1's small panel. */
+#define WX0 5
+#define WX1 235
+static void frame_base(uint32_t now, int wide)
 {
+    int x0 = wide ? WX0 : CX0, x1 = wide ? WX1 : CX1;
     vs_gfx_clear(C_VOID);
-    static_noise(CX0, 20, CX1 - CX0, 200, 260);
+    if (!wide) static_noise(CX0, 20, CX1 - CX0, 200, 260);
     int sway = (int)(now / 30);
-    curtain(0, CX0, 0, 222, sway, 0);
-    curtain(CX1, VS_W - CX1, 0, 222, sway + 90, 7);
+    curtain(0, x0, 0, 222, sway, 0);
+    curtain(x1, VS_W - x1, 0, 222, sway + 90, 7);
     /* inner shadow at the curtain edges */
-    vs_gfx_vline(CX0, 18, 204, C_BLACK); vs_gfx_vline(CX1 - 1, 18, 204, C_BLACK);
+    vs_gfx_vline(x0, 18, 204, C_BLACK); vs_gfx_vline(x1 - 1, 18, 204, C_BLACK);
     header(now);
 }
 
@@ -679,60 +685,6 @@ static void tears(int ex_l, int ex_r, int ey, int len, int S, uint32_t now)
                        vs_gfx_rect(x + wob * S, ey + pos * S, S, S * 2, glow ? C_FLASH : C_TEAR3);
         }
     }
-}
-
-static void usher_portrait(int x0, int y0, uint32_t now, int turned, int asleep, int speaking)
-{
-    const int W = 44, H = 48, cx = x0 + W / 2;
-    vs_gfx_rect(x0, y0, W, H, C_BLACK);
-    static_noise(x0, y0, W, H, 40);
-    for (int y = 0; y < H; ++y) {
-        int hw = y < 22 ? 18 * vs_gfx_isin(y * 64 / 22) / 127 + 2 : 20 + (y - 22) / 4;
-        if (hw > W / 2) hw = W / 2;
-        for (int x = -hw; x < hw; ++x) {
-            int f = vs_gfx_isin((x + 40) * 22 + y * 2) / 42;   /* fold shading */
-            int shade = 4 + f - (y < 3 ? 2 : 0) + (y > H - 8 ? -1 : 0);
-            if (shade < 1) shade = 1;
-            if (shade > 8) shade = 8;
-            vs_gfx_pixel(cx + x, y0 + y, (uint8_t)(C_V1 + shade - 1));
-        }
-    }
-    if (turned) {                       /* the back of the hood: a seam, no face */
-        vs_gfx_vline(cx, y0 + 4, H - 10, C_V1);
-        return;
-    }
-    /* face opening: black oval full of static */
-    for (int y = -13; y <= 13; ++y)
-        for (int x = -9; x <= 9; ++x)
-            if (x * x * 169 + y * y * 81 <= 169 * 81 && y0 + 25 + y < y0 + H) {
-                uint32_t r = vs_gfx_rand();
-                uint8_t c = C_BLACK;
-                if ((r & 15u) < (speaking ? 4u : 1u)) c = (r >> 8 & 1u) ? C_S1 : C_S2;
-                vs_gfx_pixel(cx + x, y0 + 25 + y, c);
-            }
-    int kick = (int)vs_track_activity(0);
-    int blink = (now % 5200u) < 130u;
-    int ey = y0 + 22;
-    tears(cx - 5, cx + 4, ey + 2, 16, 1, now);
-    if (asleep || blink) {
-        vs_gfx_hline(cx - 6, ey + 1, 3, C_V5); vs_gfx_hline(cx + 3, ey + 1, 3, C_V5);
-    } else {
-        uint8_t eye = kick > 190 || ui.possessed ? C_FLASH : (kick > 90 ? C_RED : C_V8);
-        if (kick > 190) { vs_gfx_rect(cx - 7, ey - 1, 5, 4, C_V10); vs_gfx_rect(cx + 2, ey - 1, 5, 4, C_V10); }
-        vs_gfx_rect(cx - 6, ey, 3, 2, eye); vs_gfx_rect(cx + 3, ey, 3, 2, eye);
-    }
-}
-
-static void moth(int x0, int y0, int w, int h, uint32_t now)
-{
-    uint32_t t = now - ui.moth_at;
-    if (t > 7000u) return;
-    int x = x0 + w - (int)(t * (uint32_t)w / 7000u);
-    int y = y0 + h / 2 + vs_gfx_isin((int)(t / 9u)) * (h / 3) / 127;
-    int flap = (t / 70u) & 1u;
-    vs_gfx_rect(x, y, 2, 3, C_B2);
-    vs_gfx_rect(x - 3, y - (flap ? 2 : 0), 3, flap ? 3 : 2, C_B1);
-    vs_gfx_rect(x + 2, y - (flap ? 2 : 0), 3, flap ? 3 : 2, C_B1);
 }
 
 static const char *usher_say(uint32_t now, int *speaking)
@@ -761,21 +713,31 @@ static const char *usher_say(uint32_t now, int *speaking)
     return ui.line;
 }
 
-static void usher_panel(uint32_t now, int y0)
+/* The Magic Maker on the grid: his eyes and his words, two lines under the
+ * steps (his portrait lives in the room, HOME). */
+static void usher_strip(uint32_t now, int y0)
 {
-    const int x0 = CX0 + 2, w = CX1 - CX0 - 4, h = 218 - y0;
-    vs_gfx_rect(x0, y0, w, h, C_BLACK);
-    vs_gfx_frame(x0, y0, w, h, C_V3);
     int speaking;
     const char *say = usher_say(now, &speaking);
     static const char *shown; static uint32_t shown_at;
     if (say != shown) { shown = say; shown_at = now; }
     int asleep = !vs_running() && now - ui.stopped_at > 120000u;
-    usher_portrait(x0 + 3, y0 + 3, now, vs_state()->current == 12, asleep, speaking);
+    int kick = (int)vs_track_activity(0), ex = WX0 + 4, ey = y0 + 6;
+    if (vs_state()->current == 12) {
+        /* turned away: no eyes */
+    } else if (asleep || (now % 5200u) < 130u) {
+        vs_gfx_hline(ex, ey + 1, 4, C_V5); vs_gfx_hline(ex + 7, ey + 1, 4, C_V5);
+    } else {
+        uint8_t eye = kick > 190 || ui.possessed ? C_FLASH : (kick > 90 ? C_RED : C_V8);
+        int drop = (int)(now / 90u % 7u);
+        vs_gfx_rect(ex, ey, 4, 3, eye); vs_gfx_rect(ex + 7, ey, 4, 3, eye);
+        vs_gfx_vline(ex + 1, ey + 3, 9, C_TEAR1); vs_gfx_vline(ex + 9, ey + 3, 9, C_TEAR1);
+        vs_gfx_vline(ex + 1, ey + 3 + drop, 2, C_TEAR3); vs_gfx_vline(ex + 9, ey + 3 + (drop + 3) % 7, 2, C_TEAR3);
+    }
     /* typewriter */
     int reveal = (int)((now - shown_at) / 40u);
     int typing = reveal < slen(say);
-    int tx = x0 + 52, ty = y0 + 7, n = 0;
+    int tx = WX0 + 20, ty = y0 + 1, n = 0;
     char line[26]; int li = 0;
     for (const char *c = say;; ++c) {
         if (*c == '\n' || *c == 0 || li == 24) {
@@ -789,45 +751,35 @@ static void usher_panel(uint32_t now, int y0)
         line[li++] = *c;
     }
     if (typing && ty >= 0 && ((now / 120u) & 1u)) vs_gfx_rect(tx, ty + 7, 5, 1, C_B3);
-    vs_gfx_text(x0 + w - 4 - vs_gfx_text_width("THE MAGIC MAKER", 1), y0 + h - 11, "THE MAGIC MAKER", C_V6, 1);
-    if (now - ui.moth_at > 45000u) ui.moth_at = now;
-    moth(x0 + 50, y0 + 2, w - 52, h - 16, now);
 }
 
 /* --- Dirt transfer curve --- */
+/* --- Dirt transfer curve: a small live plot and what SHAPE is doing (the
+ * TYPE row above already names the type) --- */
 static void curve_box(int track, int y0, int h)
 {
-    int x0 = CX0 + 5, w = CX1 - CX0 - 10;
-    vs_gfx_rect(x0, y0, w, h, C_BLACK);
-    static_noise(x0, y0, w, h, 50);
-    vs_gfx_frame(x0, y0, w, h, C_V3);
-    int pw = h - 8, px0 = x0 + 6, py0 = y0 + 4, mid = py0 + pw / 2;
+    int x0 = WX0 + 4, pw = h - 4, px0 = x0 + 2, py0 = y0 + 2, mid = py0 + pw / 2;
+    vs_gfx_rect(x0, y0, pw + 4, h, C_BLACK);
+    vs_gfx_frame(x0, y0, pw + 4, h, C_V3);
     vs_gfx_hline(px0, mid, pw, C_V2); vs_gfx_vline(px0 + pw / 2, py0, pw, C_V2);
     vs_gfx_line(px0, py0 + pw - 1, px0 + pw - 1, py0, C_V3);               /* unity */
     /* 64 points computed by the audio side (integers here: no FPU in this task) */
     vs_curve_request(track);
     int8_t pts[64];
-    vs_curve_read(pts);
+    unsigned type = vs_curve_read(pts);
     int lx = -1, ly = 0;
     for (int i = 0; i < 64; ++i) {
         int x = px0 + i * (pw - 1) / 63;
         int sy = mid - pts[i] * (pw / 2 - 1) / 100;
-        if (lx >= 0) { vs_gfx_line(lx, ly + 1, x, sy + 1, C_V6); vs_gfx_line(lx, ly, x, sy, C_B4); }
+        if (lx >= 0) vs_gfx_line(lx, ly, x, sy, C_B4);
         lx = x; ly = sy;
     }
     static const char *const shape_text[VS_NDIST] = {
         "KNEE", "DEAD ZONE", "FOLDS", "HALF>FULL", "SPUTTER", "ROOT"
     };
-    unsigned type = vs_curve_read(pts);
-    /* every type listed, the active one lit: turn TYPE to walk the list */
-    int tx = px0 + pw + 8;
-    for (unsigned i = 0; i < VS_NDIST; ++i) {
-        int y = y0 + 5 + (int)i * 11;
-        if (i == type) { vs_gfx_rect(tx - 3, y - 2, 50, 11, C_V3); vs_gfx_text(tx, y, vs_dist_name(i), C_FLASH, 1); }
-        else vs_gfx_text(tx, y, vs_dist_name(i), C_V6, 1);
-    }
-    vs_gfx_text(tx + 52, y0 + 5, "SHAPE:", C_V7, 1);
-    vs_gfx_text(tx + 52, y0 + 16, shape_text[type], C_B3, 1);
+    int tx = x0 + pw + 12;
+    vs_gfx_text(tx, y0 + 3, "SHAPE", C_V7, 1);
+    vs_gfx_text(tx, y0 + 15, shape_text[type < VS_NDIST ? type : 0], C_B4, 2);
 }
 
 /* --- Boot: curtains part, the title burns away --- */
@@ -1076,27 +1028,26 @@ static void draw_seq(uint32_t now)
     struct vs_pattern *p = pat();
     char b[40], n[8];
     scopy(b, "PAT ", sizeof b); sint(n, s->current + 1, 2); scat(b, n, sizeof b);
-    {   unsigned se, sb; vs_song_status(&se, &sb);
-        if (se != 0xffu) { scat(b, "  SONG ", sizeof b); sint(n, (int)se + 1, 1); scat(b, n, sizeof b);
-                           scat(b, ".", sizeof b); sint(n, (int)sb + 1, 1); scat(b, n, sizeof b); } }
     if (vs_pattern_pending() != 0xff && ((now / 200) & 1)) {
         scat(b, ">", sizeof b); sint(n, (int)vs_pattern_pending() + 1, 2); scat(b, n, sizeof b);
     }
-    vs_gfx_text(CX0 + 4, 24, b, C_B3, 1);
-    scopy(b, "STEPS ", sizeof b); sint(n, ui.step_page * 16 + 1, 1); scat(b, n, sizeof b);
-    scat(b, "-", sizeof b); sint(n, ui.step_page * 16 + 16, 1); scat(b, n, sizeof b);
-    vs_gfx_text(CX1 - 4 - vs_gfx_text_width(b, 1), 24, b, C_B3, 1);
+    int ex = vs_gfx_text(WX0 + 4, 24, b, C_B4, 2);
+    {   unsigned se, sb; vs_song_status(&se, &sb);
+        if (se != 0xffu) { scopy(b, "S", sizeof b); sint(n, (int)se + 1, 1); scat(b, n, sizeof b);
+                           scat(b, ".", sizeof b); sint(n, (int)sb + 1, 1); scat(b, n, sizeof b);
+                           vs_gfx_text(ex + 4, 29, b, C_RED, 1); } }
+    sint(b, ui.step_page * 16 + 1, 1); scat(b, "-", sizeof b); sint(n, ui.step_page * 16 + 16, 1); scat(b, n, sizeof b);
+    vs_gfx_text(WX1 - 4 - vs_gfx_text_width(b, 2), 24, b, C_B3, 2);
 
-    const int gx = 45, gy = 33, cw = 11, rh = 14;
+    /* eight rows: big track names (they light up red on a hit), 16 steps */
+    const int gx = 57, gy = 44, cw = 11, rh = 18;
     for (int t = 0; t < VS_TRACKS; ++t) {
         int y = gy + t * rh, len = track_len(t);
         int muted = s->mute >> t & 1;
-        if (t == ui.track) vs_gfx_rect(CX0 + 1, y - 2, CX1 - CX0 - 2, rh, C_V2);
-        uint8_t nc = muted ? C_V5 : (t == ui.track ? C_B4 : C_B2);
-        vs_gfx_text(CX0 + 4, y + 1, vs_track_name(t), nc, 1);
-        if (muted) vs_gfx_hline(CX0 + 3, y + 4, 26, C_V7);
-        int a = (int)vs_track_activity(t) * 10 / 255;
-        if (a) vs_gfx_rect(gx - 5, y + 10 - a, 2, a, t == ui.track ? C_RED : C_V7);
+        if (t == ui.track) vs_gfx_rect(WX0 + 1, y - 2, WX1 - WX0 - 2, rh, C_V2);
+        uint8_t nc = muted ? C_V5 : (vs_track_activity(t) > 120 ? C_RED : (t == ui.track ? C_B4 : C_B2));
+        vs_gfx_text(WX0 + 3, y - 1, vs_track_name(t), nc, 2);
+        if (muted) vs_gfx_rect(WX0 + 2, y + 6, 49, 2, C_V7);
         unsigned pos = vs_track_position(t);
         uint64_t locked = 0;
         for (int k = 0; k < VS_LOCKS; ++k) {
@@ -1105,7 +1056,7 @@ static void draw_seq(uint32_t now)
         }
         for (int i = 0; i < 16; ++i) {
             int st = ui.step_page * 16 + i, x = gx + i * cw;
-            if (st >= len) { vs_gfx_pixel(x + 4, y + 5, C_V2); continue; }
+            if (st >= len) { vs_gfx_rect(x + 3, y + 6, 2, 2, C_V3); continue; }
             uint8_t v = p->steps[t][st];
             int head = vs_running() && (int)pos == st;
             if (v & VS_STEP_ON) {
@@ -1114,11 +1065,11 @@ static void draw_seq(uint32_t now)
                 if (head) c = C_FLASH;
                 vs_gfx_rect(x, y, cw - 2, rh - 4, c);
                 int r = (int)((v >> 2) & 3u);
-                for (int k = 0; k < r; ++k) vs_gfx_hline(x + 2, y + 2 + k * 2, cw - 6, C_BLACK);
-                if (v >> 4) vs_gfx_rect(x + cw - 4, y + 8 - (v >> 5), 2, 1 + (v >> 5), C_BLACK);   /* note height */
-                if (locked >> st & 1u) vs_gfx_rect(x + 1, y + rh - 8, 3, 3, C_TEAR2);             /* locks */
+                for (int k = 0; k < r; ++k) vs_gfx_hline(x + 2, y + 2 + k * 3, cw - 6, C_BLACK);
+                if (v >> 4) vs_gfx_rect(x + cw - 4, y + 12 - (v >> 4) / 2, 2, 1 + (v >> 4) / 2, C_BLACK);   /* note height */
+                if (locked >> st & 1u) vs_gfx_rect(x + 1, y + rh - 8, 3, 3, C_TEAR2);                 /* locks */
             } else {
-                vs_gfx_frame(x, y, cw - 2, rh - 4, (i & 3) == 0 ? C_V5 : C_V3);
+                vs_gfx_frame(x, y, cw - 2, rh - 4, (i & 3) == 0 ? C_V6 : C_V4);
                 if (head) vs_gfx_rect(x + 1, y + 1, cw - 4, rh - 6, C_V7);
             }
         }
@@ -1130,19 +1081,17 @@ static void draw_seq(uint32_t now)
         vs_gfx_rect(x, ry, 40, 3, C_V2);
         if (used) vs_gfx_rect(x, ry, used * 40 / 16, 3, pg == ui.step_page ? C_RED : C_V6);
     }
-    {   /* quick sound strip: what the four knobs do on this page */
-        static const uint8_t quick[4] = { VS_DRIVE, VS_DTYPE, VS_DECAY, VS_TUNE };
-        static const char *const tag[4] = { "DRV", "", "DEC", "" };
-        int qy = ry + 6;
-        for (int k = 0; k < 4; ++k) {
-            char v[8], b[16]; vs_param_format((unsigned)ui.track, quick[k], v);
-            scopy(b, tag[k], sizeof b); if (tag[k][0]) scat(b, " ", sizeof b); scat(b, v, sizeof b);
-            static const int qx[4] = { 0, 50, 90, 162 };
-            vs_gfx_text(CX0 + 4 + qx[k], qy, b, k == 1 ? C_RED : C_B3, 1);
-        }
+    usher_strip(now, ry + 7);
+    /* the footer shows what the four knobs do here, with their values */
+    static const uint8_t quick[4] = { VS_DRIVE, VS_DTYPE, VS_DECAY, VS_TUNE };
+    static const char *const tag[4] = { "DRV ", "", "DEC ", "" };
+    b[0] = 0;
+    for (int k = 0; k < 4; ++k) {
+        char v[8]; vs_param_format((unsigned)ui.track, quick[k], v);
+        if (k) scat(b, "  ", sizeof b);
+        scat(b, tag[k], sizeof b); scat(b, v, sizeof b);
     }
-    usher_panel(now, ry + 17);
-    footer(now, "K1-K4: DRIVE TYPE DECAY TUNE");
+    footer(now, b);
 }
 
 /* --- dials --- */
@@ -1164,21 +1113,22 @@ static void dial(int cx, int cy, const char *label, const char *value, int v, in
     vs_gfx_text_center(cx, cy + r + 4, label, C_B2, 1);
 }
 
-static void scope_box(int y0, int h)
+
+/* Sound and FX pages: one knob per row in big type (knob number, name and
+ * value), with a segmented bar under it. */
+static void knob_row(int k, int y0, int h, const char *label, const char *value, int v, int max, int locked)
 {
-    int x0 = CX0 + 5, w = CX1 - CX0 - 10;
-    vs_gfx_rect(x0, y0, w, h, C_BLACK);
-    static_noise(x0, y0, w, h, 90);
-    vs_gfx_frame(x0, y0, w, h, C_V3);
-    int mid = y0 + h / 2;
-    vs_gfx_hline(x0 + 1, mid, w - 2, C_V2);
-    int8_t sc[120]; vs_scope_read(sc);
-    int px = -1, py = 0;
-    for (int i = 0; i < 120; ++i) {
-        int x = x0 + 2 + i * (w - 4) / 120;
-        int y = mid - sc[i] * (h / 2 - 3) / 127;
-        if (px >= 0) { vs_gfx_line(px, py + 1, x, y + 1, C_V6); vs_gfx_line(px, py, x, y, C_B4); }
-        px = x; py = y;
+    const int x0 = WX0 + 4, w = WX1 - WX0 - 8;
+    int bh = h >= 40 ? 9 : 6, ly = y0 + (h - 20 - bh) / 2, by = ly + 19;
+    char kt[2] = { (char)('1' + k), 0 };
+    vs_gfx_text(x0, ly + 5, kt, C_V7, 1);
+    vs_gfx_text(x0 + 10, ly, label, C_B3, 2);
+    vs_gfx_text(x0 + w - vs_gfx_text_width(value, 2), ly, value, locked ? C_TEAR3 : C_B4, 2);
+    int lit = max ? v * w / max : 0;
+    for (int x = 0; x < w; x += 6) {
+        uint8_t c = C_V2;
+        if (x < lit) c = x < w * 2 / 5 ? C_V9 : (x < w * 3 / 4 ? C_RED : C_B3);
+        vs_gfx_rect(x0 + x, by, x + 5 <= w ? 5 : w - x, bh, c);
     }
 }
 
@@ -1187,42 +1137,49 @@ static void page_dots(int x, int y, int n, int cur)
     for (int i = 0; i < n; ++i) vs_gfx_rect(x + i * 7, y, 5, 5, i == cur ? C_RED : C_V4);
 }
 
+/* Title row, page dots, four knob rows; DIRT-type pages make room for the curve. */
+static void knob_page(const char *title, const char *page, int npages, int cur, int curve_track, int curve,
+                      const char *const label[4], char value[4][8], const int v[4], unsigned locked)
+{
+    vs_gfx_text(WX0 + 4, 24, title, C_B4, 2);
+    vs_gfx_text(WX1 - 4 - vs_gfx_text_width(page, 2), 24, page, C_RED, 2);
+    page_dots(VS_W / 2 - npages * 7 / 2, 30, npages, cur);
+    int h = curve ? 33 : 44;
+    for (int k = 0; k < 4; ++k) knob_row(k, 42 + k * h, h, label[k], value[k], v[k], 127, locked >> k & 1u);
+    if (curve) curve_box(curve_track, 178, 40);
+}
+
 static void draw_sound(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    vs_gfx_text(CX0 + 4, 24, vs_track_name(ui.track), C_B4, 2);
-    const char *pg = sound_pages[ui.sound_page];
-    vs_gfx_text(CX1 - 4 - vs_gfx_text_width(pg, 2), 24, pg, C_RED, 2);
-    page_dots(CX1 - 4 - N_SOUND * 7, 44, N_SOUND, ui.sound_page);
+    const char *label[4]; char value[4][8]; int v[4]; unsigned locked = 0;
     for (int k = 0; k < 4; ++k) {
         int p = ui.sound_page * 4 + k;
         int val = s->param[ui.track][p];
         if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
             int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
-            if (lv >= 0) val = lv;
+            if (lv >= 0) { val = lv; locked |= 1u << k; }
         }
-        char v[8]; vs_value_format((unsigned)ui.track, (unsigned)p, val, v);
-        dial(CX0 + 27 + k * 53, 88, vs_param_name((unsigned)p), v, val, 127);
+        label[k] = vs_param_name((unsigned)p);
+        vs_value_format((unsigned)ui.track, (unsigned)p, val, value[k]);
+        v[k] = val;
     }
-    if (ui.sound_page == 5 || ui.sound_page == 6) curve_box(ui.track, 138, 78);
-    else scope_box(138, 78);
+    knob_page(vs_track_name(ui.track), sound_pages[ui.sound_page], N_SOUND, ui.sound_page,
+              ui.track, ui.sound_page == 5 || ui.sound_page == 6, label, value, v, locked);
     footer(now, ui.hold_key >= 0 ? "K1-K4: LOCK THIS STEP" : "ENV: NEXT PAGE  K1-K4 EDIT");
 }
 
 static void draw_fx(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    vs_gfx_text(CX0 + 4, 24, "FX", C_B4, 2);
-    const char *pg = fx_pages[ui.fx_page];
-    vs_gfx_text(CX1 - 4 - vs_gfx_text_width(pg, 2), 24, pg, C_RED, 2);
-    page_dots(CX1 - 4 - N_FX * 7, 44, N_FX, ui.fx_page);
+    const char *label[4]; char value[4][8]; int v[4];
     for (int k = 0; k < 4; ++k) {
         int p = ui.fx_page * 4 + k;
-        char v[8]; vs_mparam_format((unsigned)p, v);
-        dial(CX0 + 27 + k * 53, 88, vs_mparam_name((unsigned)p), v, s->mparam[p], 127);
+        label[k] = vs_mparam_name((unsigned)p);
+        vs_mparam_format((unsigned)p, value[k]);
+        v[k] = s->mparam[p];
     }
-    if (ui.fx_page >= 3) curve_box(-1, 138, 78);
-    else scope_box(138, 78);
+    knob_page("FX", fx_pages[ui.fx_page], N_FX, ui.fx_page, -1, ui.fx_page >= 3, label, value, v, 0);
     footer(now, "FX: NEXT PAGE  K1-K4 EDIT");
 }
 
@@ -1467,7 +1424,7 @@ void vs_ui_draw(uint32_t now)
     ui.was_running = run;
     if (run) ui.ever_played = 1;
     if (ui.view == VIEW_BOOT) { draw_boot(now); return; }
-    frame_base(now);
+    frame_base(now, ui.view == VIEW_SEQ || ui.view == VIEW_SOUND || ui.view == VIEW_FX);
     switch (ui.view) {
     case VIEW_SEQ: draw_seq(now); break;
     case VIEW_SOUND: draw_sound(now); break;
