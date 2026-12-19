@@ -408,6 +408,8 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             if (acc) ui.lfo_used = 1;
             vs_trigger((unsigned)b, acc ? 127 : 100);
             if (vs_running()) vs_record_hit((unsigned)b, (unsigned)acc);
+        } else if (ui.view == VIEW_SOUND || ui.view == VIEW_SENDS || ui.view == VIEW_BASS || ui.view == VIEW_MIX) {
+            vs_trigger((unsigned)b, 100);             /* audition: hear the shaping, stopped or not */
         }
     }
     unsigned perf = 0;

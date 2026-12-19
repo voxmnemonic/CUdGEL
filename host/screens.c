@@ -149,6 +149,23 @@ int main(void)
         if (vs_state()->song_len != before + 1 || !vs_state()->song_on) { printf("FAIL: SONG page add / mode\n"); return 1; } }
     tick_ms(300); dump("song");
     press_button(VS_B_GLO);
+    /* Audition: stopped, a track key on a sound page plays the track; on the grid it only selects */
+    {   uint8_t led[41]; vs_ui_leds(led); if (led[VS_B_REC]) press_button(VS_B_REC);
+        if (vs_running()) press_button(VS_B_PLAY);
+        vs_state()->mute = 0;
+        tick_ms(3000);
+        int32_t pk[2];
+        for (int view = 0; view < 2; ++view) {
+            press_button(view ? VS_B_ENV : VS_B_SEQ);
+            tick_ms(1500);
+            in.keys = 1u << 1; vs_ui_update(&in, now); in.keys = 0; vs_ui_update(&in, now);   /* black key 1: KICK */
+            pk[view] = 0;
+            for (int blk = 0; blk < 100; ++blk) {
+                vs_render(audio, 128);
+                for (int i = 0; i < 256; ++i) { int32_t a = audio[i] < 0 ? -audio[i] : audio[i]; if (a > pk[view]) pk[view] = a; }
+            }
+        }
+        if (vs_running() || pk[0] != 0 || pk[1] == 0) { printf("FAIL: audition (grid %ld, sound page %ld)\n", (long)pk[0], (long)pk[1]); return 1; } }
     printf("ok\n");
     return 0;
 }

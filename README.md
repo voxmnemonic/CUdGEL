@@ -111,7 +111,7 @@ White keys are the 16 steps of the current page; OCT-/OCT+ page through 1–64.
 
 | Control | Action |
 |---|---|
-| Black keys 1–8 | Select track (in LIVE mode: play and record) |
+| Black keys 1–8 | Select track (in LIVE mode: play and record). On a sound page, SENDS, BASS or MIXER the key also plays the track, so you can hear the shaping with the sequencer stopped |
 | Black keys 9–11 (hold) | FILL (ratchet all hits) · STUTTER (loop the step) · BLAST (slam all drive) |
 | PLAY | Start / stop (stop fades everything out in ~0.1 s, effect tails included; stop again = panic) |
 | REC | LIVE mode on/off |
