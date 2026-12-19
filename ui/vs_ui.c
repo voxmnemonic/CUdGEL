@@ -70,6 +70,7 @@ static struct {
     /* the man in the well keeps his own clock, which runs only while the pattern plays */
     uint32_t well_t, well_last; uint8_t well_verse;
     int song_cur, song_top; uint8_t song_from;        /* SONG page: cursor, scroll, start entry */
+    uint8_t knob_focus;                               /* the last of K1-K4 turned */
 } ui;
 
 /* Boot fire: third-resolution heat field (3x3 screen pixels per cell), 0..15 */
@@ -450,6 +451,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         ui.prev_buttons = in->buttons;
         return;
     }
+    for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     if (in->enc[0]) {
         ui.track = (ui.track + (in->enc[0] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
     }
@@ -600,9 +602,11 @@ static void fire_step(void)
             fire[y * FIRE_W + dx] = (uint8_t)(v < 0 ? 0 : v);
         }
 }
+#if !(defined(VS_UI_CLEAN) && VS_UI_CLEAN)   /* the clean look draws its fire in two colors */
 static const uint8_t fire_color[16] = {
     C_BLACK, C_V1, C_V2, C_V3, C_V5, C_V6, C_V7, C_V8, C_V9, C_V10, C_RED, C_RED, C_EMBER, C_EMBER, C_FLAME, C_FLASH
 };
+#endif
 
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
 /* The readability look: black and red, big type, no curtains. */

@@ -10,18 +10,15 @@ uint8_t vs_scratch[VS_SCRATCH_BYTES] __attribute__((aligned(4)));
 struct vs_crt vs_crt_state = { -40, 0, 0, 0 };
 
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
-/* The readability look: every color is black, red, or a tint of red. The
- * names keep their jobs (bone = type, flash = the brightest highlight). */
+/* The readability look is two colors: black, and one flat red that every
+ * other color index also shows as. */
+#define VS_CLEAN_RED {214, 0, 6}
 static const uint8_t palette_rgb[VS_NCOLORS][3] = {
     {0, 0, 0},
-    {16, 1, 2}, {30, 3, 4}, {46, 5, 6}, {64, 7, 8}, {84, 9, 10},
-    {106, 11, 12}, {130, 14, 15}, {156, 18, 18}, {184, 22, 22}, {212, 28, 28},
-    {238, 34, 34},
-    {96, 22, 20}, {178, 48, 42}, {236, 84, 72}, {255, 128, 112},
-    {28, 4, 5}, {58, 9, 10}, {100, 16, 17}, {150, 26, 26},
-    {255, 200, 188}, {6, 0, 1},
-    {226, 24, 24}, {255, 118, 96},
-    {78, 4, 10}, {200, 26, 40}, {255, 158, 148}
+    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED,
+    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED,
+    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED,
+    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED
 };
 #else
 static const uint8_t palette_rgb[VS_NCOLORS][3] = {
@@ -174,7 +171,7 @@ static void row_rgb(int y, int idx, int *r, int *g, int *b)
     int k = 256;
     int d = y - vs_crt_state.roll_y; if (d < 0) d = -d;
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
-    if (d < 10) k += (10 - d) * 3;   /* no scanlines or flicker: only the slow band */
+    (void)d;                         /* flat: no scanlines, flicker or rolling band */
 #else
     if (y & 1) k = 190;
     if (d < 10) k += (10 - d) * 5;
@@ -183,7 +180,11 @@ static void row_rgb(int y, int idx, int *r, int *g, int *b)
     int R = p[0] * k >> 8, G = p[1] * k >> 8, B = p[2] * k >> 8;
     *r = R > 255 ? 255 : R; *g = G > 255 ? 255 : G; *b = B > 255 ? 255 : B;
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
-    if (vs_crt_state.invert) { *r = 255 - *r; *g = *b = *r / 10; }   /* a negative, still in red */
+    if (vs_crt_state.invert) {       /* a negative: red and black swap */
+        static const uint8_t red[3] = VS_CLEAN_RED;
+        int black = !*r;
+        *r = black ? red[0] : 0; *g = black ? red[1] : 0; *b = black ? red[2] : 0;
+    }
 #else
     if (vs_crt_state.invert) { *r = 255 - *r; *g = 255 - *g; *b = 255 - *b; }
 #endif
