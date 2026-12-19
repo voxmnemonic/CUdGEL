@@ -525,13 +525,19 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
      * Map that onto the four-knob logic below, as if that track's knob turned.
      * (Sound, FX and GLOBAL show one category of four: K1-K4 turn them.) */
     struct vs_input mapped = *in;
+    if (held & (1u << VS_B_EDIT)) {               /* EDIT held: any knob picks the scale */
+        int d = in->enc[2] + in->enc[3] + in->enc[4] + in->enc[5];
+        if (d) { vs_scale_step(d); ui.edit_used = 1; }
+        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
+        in = &mapped;
+    } else
     if (ui.view == VIEW_MIX || ui.view == VIEW_BASS) {
         int pick = in->enc[2], d = in->enc[3];
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         if (pick) ui.track = (ui.track + (pick > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
         if (d) mapped.enc[2 + (ui.track & 3)] = (int16_t)d;
     }
-    for (int k = 2; k < 6; ++k) if (in->enc[k]) ui.knob_at = now;
+    for (int k = 2; k < 6; ++k) if (mapped.enc[k]) ui.knob_at = now;
     in = &mapped;
 #endif
     for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;

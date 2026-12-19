@@ -321,6 +321,19 @@ static void draw_glo(uint32_t now)
     category("GLOBAL", "GLOBAL", 0, 1, r, -2, now);
 }
 
+/* --- EDIT held: the scale card (turn any knob; a tap of EDIT is KEYS) --- */
+static void scale_card(uint32_t now)
+{
+    if (!(ui.prev_buttons & (1u << VS_B_EDIT)) || now - ui.edit_at < 250u) return;
+    vs_gfx_rect(14, 64, 212, 108, INK);
+    vs_gfx_frame(18, 68, 204, 100, BG);
+    vs_gfx_text_bold(26, 76, "SCALE", BG, 1);
+    bold_right(214, 76, ui.keys ? "KEYS ON" : "KEYS OFF", BG, 1);
+    const char *n = vs_scale_name(vs_scale_step(0));
+    vs_gfx_text_bold(VS_W / 2 - vs_gfx_text_bold_width(n, 3) / 2, 102, n, BG, 3);
+    vs_gfx_text_center(VS_W / 2, 150, "TURN A KNOB: SCALE", BG, 1);
+}
+
 /* --- the grid's knob card: what K1-K4 just changed, big, for a moment --- */
 static void knob_card(uint32_t now)
 {
@@ -665,6 +678,7 @@ void vs_ui_draw(uint32_t now)
     case VIEW_USHER: draw_home(now); break;
     default: draw_glo(now); break;
     }
+    scale_card(now);
     if (ui.possessed) {
         vs_crt_state.shake = (vs_gfx_rand() & 3u) ? 0 : (int)(vs_gfx_rand() % 5u) - 2;
         if ((vs_gfx_rand() & 31u) == 0) vs_crt_state.invert ^= 1;

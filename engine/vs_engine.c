@@ -415,11 +415,45 @@ VS_CTRL static __attribute__((noinline)) void dirt_setup(struct vs_dirt *d, int 
 /* ------------------------------------------------------------------ */
 /* TUNE: semitones from E0 (20.6 Hz), 0..84; step notes: a minor scale above it */
 static const uint16_t semi_q15[12] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858 };
+#if !VS_SYNTH
 static const uint8_t scale_semis[16] = { 0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19, 20, 22, 24, 26 };
 static const uint32_t note_q16[16] VS_AUDIO_DATA = {
     65536, 73562, 77936, 87480, 98193, 104032, 116772, 131072,
     147123, 155872, 174960, 196386, 208064, 233544, 262144, 294247 };
+#endif
 static int tune_semi(int v) { return (v * 84 + 63) / 127; }
+#if VS_SYNTH
+/* The step notes' scale (clean build), kept in the unused GLOBAL "pattern"
+ * byte of the master parameters: 0 = natural minor, as before. */
+#define VS_NSCALES 9
+static const uint16_t scale_mask[VS_NSCALES] = {     /* bit n: semitone n above the root */
+    0x5ad, 0x5ab, 0x56b, 0x6ad, 0x9ad, 0x5b3, 0xab5, 0x4a9, 0xfff };
+static const char *const scale_names[VS_NSCALES] = {
+    "MINOR", "PHRYGIAN", "LOCRIAN", "DORIAN", "HARM MIN", "PHRYG DOM", "MAJOR", "MIN PENTA", "CHROMATIC" };
+static uint8_t scale_now[16];                        /* semitones of the 16 step notes */
+static uint32_t scale_mul[16];                       /* their pitch, Q16 (in RAM for the audio side) */
+VS_CTRL static void scale_build(void)
+{
+    unsigned m = scale_mask[st.mparam[VS_M_PATTERN] < VS_NSCALES ? st.mparam[VS_M_PATTERN] : 0], s = 0;
+    for (unsigned i = 0; i < 16; ++i, ++s) {
+        while (!(m >> (s % 12) & 1u)) ++s;
+        scale_now[i] = (uint8_t)s;
+        scale_mul[i] = ((uint32_t)semi_q15[s % 12] * 2u) << (s / 12);
+    }
+}
+VS_CTRL unsigned vs_scale_step(int d)
+{
+    int sc = st.mparam[VS_M_PATTERN] < VS_NSCALES ? st.mparam[VS_M_PATTERN] : 0;
+    if (d) { sc = (sc + (d > 0 ? 1 : -1) + VS_NSCALES) % VS_NSCALES; st.mparam[VS_M_PATTERN] = (uint8_t)sc; scale_build(); }
+    return (unsigned)sc;
+}
+const char *vs_scale_name(unsigned sc) { return scale_names[sc < VS_NSCALES ? sc : 0]; }
+#define STEP_SEMIS scale_now
+#define STEP_MUL scale_mul
+#else
+#define STEP_SEMIS scale_semis
+#define STEP_MUL note_q16
+#endif
 
 VS_CTRL static uint32_t powseg_q30(uint32_t x)
 {
@@ -823,6 +857,9 @@ VS_CTRL void vs_engine_load_defaults(void)
 
 void vs_engine_apply_all(void)
 {
+#if VS_SYNTH
+    scale_build();
+#endif
     for (unsigned t = 0; t < VS_TRACKS; ++t) recompute_track(t);
     recompute_master();
 }
@@ -906,7 +943,7 @@ void vs_trigger_note(unsigned t, unsigned v, unsigned note) { if (t < VS_TRACKS)
 VS_CTRL void vs_note_name(unsigned t, unsigned note, char out[5])
 {
     static const char nm[] = "C C#D D#E F F#G G#A A#B ";
-    int c = tune_semi(t < VS_TRACKS ? st.param[t][VS_TUNE] : 0) + scale_semis[note & 15u] + 4;
+    int c = tune_semi(t < VS_TRACKS ? st.param[t][VS_TUNE] : 0) + STEP_SEMIS[note & 15u] + 4;
     int k = 0;
     out[k++] = nm[(c % 12) * 2];
     if (nm[(c % 12) * 2 + 1] != ' ') out[k++] = '#';
@@ -1000,7 +1037,7 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
     v->hold_left = c->hold;
     v->sub_ph = 0;
     v->note = (int)(note & 15u);
-    v->pitch_mul = note_q16[note & 15u];
+    v->pitch_mul = STEP_MUL[note & 15u];
     if (c->vary > 0) {
         int32_t r1 = white_s(&v->rng), r2 = white_s(&v->rng);
         v->pitch_mul = (uint32_t)(((uint64_t)v->pitch_mul * (uint32_t)(65536 + (MULQ(c->vary, MULQ(r1, K_Q24(0.12), 24), 24) >> 8))) >> 16);
