@@ -1,16 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * Velvet Static, readability look ("VELVET STATIC CLEAN").
- *
- * Included by vs_ui.c in place of the velvet-and-static drawing when the
- * build sets VS_UI_CLEAN. Only drawing lives here: the panel logic, pages
- * and controls are the same as the main firmware.
+ * Velvet Static screens: every page is drawn here, included by vs_ui.c.
+ * Only drawing lives here: the panel logic, pages and controls are in vs_ui.c.
  *
  * Two colors, flat: black type on red. Each screen shows one thing: the
- * grid shows only the selected track, a sound page only the parameter of
- * the knob turned last, the mixer only the bank the knobs move. Kept from
- * the main look: the Magic Maker's lines typing out under the grid and the
- * parameters, his eyes on HOME, the burning boot title, the transport eye,
- * track names that flare on a hit, Possession's shake and the seam. */
+ * grid shows only the selected track, a sound page one category of four
+ * parameters, the mixer only the track K1 picked. Flourishes: the Magic
+ * Maker's lines typing out under the grid and the parameters, his face on
+ * HOME, the burning boot title, the transport eye, track names that flare on
+ * a hit, Possession's shake and the seam. */
 
 #define BG    C_RED     /* the whole palette is black and this one red */
 #define INK   C_BLACK

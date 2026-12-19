@@ -1,5 +1,5 @@
 /* Engine benchmark scenarios, freestanding (no libc) so the same code runs on
- * the host and inside a 32-bit CPU emulator (tools/bench_rv32.py).
+ * the host (host/bench.c).
  *
  * Each scenario drives the engine the way the panel task would and returns a
  * checksum of every output sample plus the meters. The checksum is how the

@@ -17,9 +17,6 @@
 #include "velvet/vs_engine.h"
 #include "velvet/vs_ui.h"
 #include "velvet/vs_gfx.h"
-#if __has_include("velvet/vs_config.h")
-#include "velvet/vs_config.h"
-#endif
 
 /* ---------------- Flash storage ----------------
  * Velvet Static has no use for the stock sample bank, so its first sectors
@@ -31,16 +28,11 @@
 #define VS_SLOT_BYTES   (VS_SLOT_SECTORS * FM1_FLASH_SECTOR_BYTES)
 #define VS_MAGIC        0x54564c56u   /* "VLVT": working copy (A/B) */
 #define VS_PMAGIC       0x50564c56u   /* "VLVP": project slot */
-#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
-/* 9 (clean build): the same layout, but BASS is a synth; older saves load and
+/* 9: the same layout, but BASS is a synth; older saves load and
  * their bass is turned into a synth patch. 10: PLCK became 2OSC; older saves
  * get its first patch. */
 #define VS_VERSION      10u
 #define VS_SAME_SIZE(v) ((v) == VS_VERSION || (v) == 9u || (v) == 8u)
-#else
-#define VS_VERSION      8u   /* 8: song appended; v7, v6, v5 and v4 saves still load */
-#define VS_SAME_SIZE(v) ((v) == VS_VERSION)
-#endif
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
 _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
@@ -74,9 +66,7 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
-#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
     if (h->version != VS_VERSION) vs_synth_migrate(s, h->version);
-#endif
     return 0;
 }
 static int slot_read(unsigned slot, struct vs_header *h, struct vs_state *s)
@@ -225,11 +215,7 @@ static uint32_t frame_at;
  * sequencer by far less. */
 static uint32_t band_sent[N_BANDS], band_now[N_BANDS];
 static uint8_t bands_valid;
-#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
 #define FRAME_MS 20u                         /* ~50 fps ceiling: its frames are cheap */
-#else
-#define FRAME_MS 40u                         /* ~25 fps ceiling */
-#endif
 
 static void band_fill(uint16_t *buf, unsigned band)
 {

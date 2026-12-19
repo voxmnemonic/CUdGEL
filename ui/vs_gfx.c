@@ -1,16 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
  * Velvet Static: framebuffer, drawing primitives and bitmap font. */
 #include "vs_gfx.h"
-#if __has_include("vs_config.h")
-#include "vs_config.h"   /* build variants (written by assemble_firmware.sh) */
-#endif
 
 uint8_t vs_fb[VS_W * VS_H] __attribute__((aligned(4)));
 uint8_t vs_scratch[VS_SCRATCH_BYTES] __attribute__((aligned(4)));
 struct vs_crt vs_crt_state = { -40, 0, 0, 0 };
 
-#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
-/* The readability look is two colors: black, and one flat red that every
+/* The screen is two colors: black, and one flat red that every
  * other color index also shows as, except the white light of one of the
  * Magic Maker's faces on HOME (B3, B4, FLASH). */
 #define VS_CLEAN_RED {214, 0, 6}
@@ -23,19 +19,6 @@ static const uint8_t palette_rgb[VS_NCOLORS][3] = {
     {255, 255, 255}, VS_CLEAN_RED,                                             /* FLASH: white light */
     VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED
 };
-#else
-static const uint8_t palette_rgb[VS_NCOLORS][3] = {
-    {0, 0, 0},
-    {14, 1, 3}, {26, 2, 5}, {40, 3, 7}, {56, 5, 10}, {74, 7, 13},
-    {94, 9, 16}, {116, 12, 20}, {140, 16, 24}, {166, 22, 30}, {196, 30, 38},
-    {235, 30, 40},
-    {52, 46, 38}, {110, 100, 84}, {176, 164, 140}, {232, 220, 192},
-    {24, 24, 24}, {56, 56, 56}, {100, 100, 100}, {160, 160, 160},
-    {255, 250, 240}, {6, 4, 6},
-    {255, 96, 24}, {255, 196, 72},
-    {16, 34, 110}, {52, 120, 255}, {176, 226, 255}
-};
-#endif
 
 /* 5x8 glyphs for ASCII 0x20..0x5F, column-major, bit 0 at the top. */
 static const uint8_t font[64][5] = {
@@ -133,7 +116,6 @@ int vs_gfx_text(int x, int y, const char *s, uint8_t c, int scale)
     }
     return x;
 }
-#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
 /* Heavy type: each font pixel one pixel wider, one more pixel between letters. */
 int vs_gfx_text_bold(int x, int y, const char *s, uint8_t c, int scale)
 {
@@ -155,7 +137,6 @@ int vs_gfx_text_bold_width(const char *s, int scale)
     int n = 0; while (s[n]) ++n;
     return n ? n * (6 * scale + 1) - scale : 0;
 }
-#endif
 int vs_gfx_text_width(const char *s, int scale)
 {
     int n = 0; while (s[n]) ++n;
@@ -173,24 +154,14 @@ static void row_rgb(int y, int idx, int *r, int *g, int *b)
     const uint8_t *p = palette_rgb[idx < VS_NCOLORS ? idx : 0];
     int k = 256;
     int d = y - vs_crt_state.roll_y; if (d < 0) d = -d;
-#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
     (void)d;                         /* flat: no scanlines, flicker or rolling band */
-#else
-    if (y & 1) k = 190;
-    if (d < 10) k += (10 - d) * 5;
-    if (vs_crt_state.flicker) k = k * 7 / 8;
-#endif
     int R = p[0] * k >> 8, G = p[1] * k >> 8, B = p[2] * k >> 8;
     *r = R > 255 ? 255 : R; *g = G > 255 ? 255 : G; *b = B > 255 ? 255 : B;
-#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
     if (vs_crt_state.invert) {       /* a negative: red and black swap */
         static const uint8_t red[3] = VS_CLEAN_RED;
         int black = !*r;
         *r = black ? red[0] : 0; *g = black ? red[1] : 0; *b = black ? red[2] : 0;
     }
-#else
-    if (vs_crt_state.invert) { *r = 255 - *r; *g = 255 - *g; *b = 255 - *b; }
-#endif
 }
 
 void vs_gfx_row_rgb565(int y, uint16_t *out)
@@ -209,7 +180,7 @@ void vs_gfx_row_rgb565(int y, uint16_t *out)
     }
 }
 
-#if !(defined(__GCC_PI32V2__) && defined(VS_UI_CLEAN) && VS_UI_CLEAN)   /* host and browser only */
+#if !defined(__GCC_PI32V2__)   /* host and browser only */
 void vs_gfx_row_rgba(int y, uint8_t *out)
 {
     uint8_t lut[VS_NCOLORS][3];

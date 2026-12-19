@@ -10,7 +10,6 @@
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-"$HERE/build/fm1-velvet-static"}
-VARIANT=${2:-normal}        # clean (readability look); diagnostics: noaudio (silent), fullram (silent, buffers kept), lowmem (8 KB delay)
 FM1_OPEN_URL=https://github.com/m-vave/fm1_open.git
 FM1_OPEN_COMMIT=4c7496d   # "Fix Quick Edit display and support JieLi 2.5.3" (V14)
 # python3 on Linux/macOS; plain "python" on Windows runners
@@ -24,23 +23,12 @@ git -C "$OUT" checkout --quiet "$FM1_OPEN_COMMIT"
 # 1. Engine + UI sources (shared with the host tests and the browser preview)
 mkdir -p "$OUT/app/velvet"
 cp "$HERE"/engine/vs_engine.c "$HERE"/engine/vs_engine.h "$HERE"/engine/vs_tables.h "$OUT/app/velvet/"
-cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$HERE"/ui/vs_ui_clean.h "$OUT/app/velvet/"
+cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$HERE"/ui/vs_draw.h "$OUT/app/velvet/"
 # The panel UI runs only in the control loop, so it is compiled inside
 # app/screen.c, the unit Build.ps1 builds with -Oz (size) instead of -O2.
 # A non-.c name keeps Build.ps1 from also compiling it on its own.
 cp "$HERE"/ui/vs_ui.c "$OUT/app/velvet/vs_ui_unit.h"
 sed -i 's|#include "../engine/vs_engine.h"|#include "vs_engine.h"|' "$OUT/app/velvet/vs_ui_unit.h"
-if [ "$VARIANT" = noaudio ]; then
-  echo '#define VS_NO_AUDIO 1' > "$OUT/app/velvet/vs_config.h"
-elif [ "$VARIANT" = fullram ]; then
-  printf '#define VS_NO_AUDIO 1\n#define VS_KEEP_RAM 1\n' > "$OUT/app/velvet/vs_config.h"
-elif [ "$VARIANT" = clean ]; then
-  echo '#define VS_UI_CLEAN 1' > "$OUT/app/velvet/vs_config.h"
-elif [ "$VARIANT" = lowmem ]; then
-  echo '#define VS_LOWMEM 1' > "$OUT/app/velvet/vs_config.h"
-else
-  echo '/* default build */' > "$OUT/app/velvet/vs_config.h"
-fi
 
 # 2. Device glue replaces the stock screen (keeps its -fno-lto entry-unit flags)
 cp "$HERE/firmware/screen.c" "$OUT/app/screen.c"
@@ -86,10 +74,9 @@ patch("app/version.h", [
 print("patched audio.c, midi_router.c, version.h")
 PY
 
-# 4. Clean build: the stock DX7 factory bank (128 voices, ~10 KB of flash and a
-# 16 KB RAM copy) is never played, since Velvet Static renders the audio. Keep
-# one voice, served for every program, to make room for the clean look.
-if [ "$VARIANT" = clean ]; then
+# 4. The stock DX7 factory bank (128 voices, ~10 KB of flash and a 16 KB RAM
+# copy) is never played, since Velvet Static renders the audio. Keep one
+# voice, served for every program, to make room.
 "$PY" - "$OUT" <<'PY'
 import sys, pathlib, re
 root = pathlib.Path(sys.argv[1]) / "app"
@@ -105,7 +92,7 @@ while len(out) < 128:                      # the same decoder as fm_factory.c
 voice = out[:128]
 assert all(v < 128 for v in voice)
 (root / "fm_factory.inc").write_text(
-    "/* Clean build: the first factory voice only (see assemble_firmware.sh). */\n"
+    "/* Velvet Static: the first factory voice only (see assemble_firmware.sh). */\n"
     "static const uint8_t factory_packed[] = {\n    " + ",".join(map(str, voice)) + "\n};\n", encoding="utf-8")
 c = (root / "fm_factory.c").read_text(encoding="utf-8")
 for old, new in [("static uint8_t factory_raw[FM1_FM_PROGRAMS*128];", "static uint8_t factory_raw[128];"),
@@ -113,8 +100,7 @@ for old, new in [("static uint8_t factory_raw[FM1_FM_PROGRAMS*128];", "static ui
     if old not in c: sys.exit(f"patch failed: fm_factory.c: {old!r}")
     c = c.replace(old, new, 1)
 (root / "fm_factory.c").write_text(c, encoding="utf-8", newline="")
-print("clean: factory bank cut to one voice")
+print("factory bank cut to one voice")
 PY
-fi
 
 echo "assembled: $OUT"

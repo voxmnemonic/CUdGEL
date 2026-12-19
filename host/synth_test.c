@@ -1,6 +1,6 @@
-/* Host test (clean build): the BASS synth holds a note for LENGTH at its
+/* Host test: the BASS synth holds a note for LENGTH at its
  * SUSTAIN, then RELEASE takes it to silence; a filter envelope moves the
- * brightness. Build with -DVS_UI_CLEAN=1. */
+ * brightness. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "../engine/vs_engine.h"

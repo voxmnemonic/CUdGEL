@@ -1,6 +1,7 @@
 # Builds the Velvet Static firmware (.fwsc) on GitHub's Windows machines and
-# publishes it to GitHub Pages, where the FM-1 emulator can open it:
-#   https://joakimeriksson.github.io/fm1-emu/?package=<pages-url>/velvet-static.fwsc&name=Velvet%20Static
+# publishes it to the 'firmware' branch and GitHub Pages, where the FM-1
+# emulator can open it:
+#   https://joakimeriksson.github.io/fm1-emu/?package=<pages-url>/Velvet-Static-FM1-v1.fwsc&name=Velvet%20Static
 #
 # JieLi's 2.5.3 compiler comes from JieLi's own server, checked against a
 # fixed SHA-256 and unpacked with innoextract (the installer is never run).
@@ -18,6 +19,8 @@ permissions:
   contents: read
 
 env:
+  # The firmware file people download. Bump the number for a new release.
+  FW_NAME: Velvet-Static-FM1-v1.fwsc
   JIELI_URL: https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
   JIELI_SHA256: 399bd518a28e47a7a0394506cebd5bf658748a58cd6b7c02512e24b4b88c5a5e
   INNOEXTRACT_URL: https://constexpr.org/innoextract/files/innoextract-1.9-windows.zip
@@ -71,22 +74,16 @@ jobs:
       - name: Assemble fm1_open + Velvet Static
         shell: bash
         run: |
-          tools/assemble_firmware.sh build/fm1-velvet-static normal
-          tools/assemble_firmware.sh build/fm1-velvet-static-noaudio noaudio
-          tools/assemble_firmware.sh build/fm1-velvet-static-clean clean
+          tools/assemble_firmware.sh build/fm1-velvet-static
 
       - name: Build
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($dir in 'build/fm1-velvet-static','build/fm1-velvet-static-noaudio','build/fm1-velvet-static-clean') {
-            # One PowerShell process per build: Build.ps1 loads a packaging type
-            # with Add-Type, which cannot be loaded twice in one session.
-            Push-Location $dir
-            pwsh -NoProfile -File ./sdk/Build.ps1 -FirmwareOnly
-            if ($LASTEXITCODE) { throw "Build.ps1 failed in $dir ($LASTEXITCODE)" }
-            Pop-Location
-          }
+          Push-Location build/fm1-velvet-static
+          pwsh -NoProfile -File ./sdk/Build.ps1 -FirmwareOnly
+          if ($LASTEXITCODE) { throw "Build.ps1 failed ($LASTEXITCODE)" }
+          Pop-Location
 
       - name: Audio-path cost report
         if: always()
@@ -153,15 +150,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $b = 'build/fm1-velvet-static/build/dx7'
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item "$b/generated/FM1_OFFICIAL_OPEN.fwsc" out/velvet-static.fwsc
-          foreach ($v in 'noaudio','clean') {
-            Copy-Item "build/fm1-velvet-static-$v/build/dx7/generated/FM1_OFFICIAL_OPEN.fwsc" "out/velvet-static-$v.fwsc"
-            $r = Get-Content "build/fm1-velvet-static-$v/build/dx7/firmware-report.json" -Raw | ConvertFrom-Json
-            Write-Host "$v heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes"
-          }
+          Copy-Item "$b/generated/FM1_OFFICIAL_OPEN.fwsc" "out/$env:FW_NAME"
           $r = Get-Content "$b/firmware-report.json" -Raw | ConvertFrom-Json
-          Write-Host "normal heap: $($r.runtime_heap_bytes) bytes"
-          Write-Host "normal image: $($r.allocated_image_bytes) bytes"
+          Write-Host "heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes"
           foreach ($f in 'firmware-report.json','build-identity.json','sdk.map') {
             if (Test-Path "$b/$f") { Copy-Item "$b/$f" out/ }
           }
@@ -171,9 +162,9 @@ jobs:
             $ram = Select-String -Path "$b/sdk.map" -Pattern 'volatile_ram_code.*vs_render' | Select-Object -First 3
             "vs_render placement: $($ram -join ' | ')" | Tee-Object -FilePath out/ram-check.txt
           }
-          $sha = (Get-FileHash out/velvet-static.fwsc -Algorithm SHA256).Hash.ToLowerInvariant()
-          $size = (Get-Item out/velvet-static.fwsc).Length
-          @("### Velvet Static", "", "| | |", "|---|---|", "| SHA-256 | ``$sha`` |", "| Size | $size bytes |") -join "`n" >> $env:GITHUB_STEP_SUMMARY
+          $sha = (Get-FileHash "out/$env:FW_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item "out/$env:FW_NAME").Length
+          @("### $env:FW_NAME", "", "| | |", "|---|---|", "| SHA-256 | ``$sha`` |", "| Size | $size bytes |") -join "`n" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
         with:
@@ -182,8 +173,7 @@ jobs:
           if-no-files-found: error
 
   # Commit the firmware to the 'firmware' branch. raw.githubusercontent.com
-  # serves it with CORS, so the emulator can load it straight from a link:
-  #   https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/<owner>/<repo>/firmware/velvet-static.fwsc&name=Velvet%20Static&mhz=100
+  # serves it with CORS, so the emulator can load it straight from a link.
   publish:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -199,18 +189,13 @@ jobs:
         run: |
           owner='${{ github.repository_owner }}'
           repo='${{ github.event.repository.name }}'
-          raw="https://raw.githubusercontent.com/${owner}/${repo}/firmware/velvet-static.fwsc"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${raw}&name=Velvet%20Static&mhz=100"
-          sha=$(sha256sum out/velvet-static.fwsc | cut -d' ' -f1)
+          raw="https://raw.githubusercontent.com/${owner}/${repo}/firmware/${FW_NAME}"
+          emu="https://joakimeriksson.github.io/fm1-emu/?package=${raw}&name=Velvet%20Static&mhz=200"
+          sha=$(sha256sum "out/${FW_NAME}" | cut -d' ' -f1)
           mkdir pub && cd pub && git init -q -b firmware
-          cp ../out/velvet-static*.fwsc .
-          [ -f ../out/firmware-report.json ] && cp ../out/firmware-report.json .
-          printf '# Velvet Static firmware\n\nBuild %s from main. SHA-256 `%s`\n\n[Run it in the FM-1 emulator](%s)\n\nOr download `velvet-static.fwsc` and use the emulator'"'"'s "Open .fwsc..." button.\n' \
-            "${GITHUB_SHA:0:12}" "$sha" "$emu" > README.md
-          printf '\nReadability look (black and red, big type), `velvet-static-clean.fwsc`: [run it](%s)\n' "${emu//velvet-static.fwsc/velvet-static-clean.fwsc}" >> README.md
-          for v in noaudio; do
-            printf '\nDiagnostic %s: [run it](%s)\n' "$v" "${emu//velvet-static.fwsc/velvet-static-$v.fwsc}" >> README.md
-          done
+          cp "../out/${FW_NAME}" .
+          printf '# Velvet Static firmware for the M-VAVE FM-1\n\n**%s** (build %s from main)\n\nSHA-256 `%s`\n\n[Try it in the FM-1 emulator](%s), or download the file and flash it.\n\nHow to play it: https://github.com/%s/%s/blob/main/docs/HOW-TO-PLAY.md\n' \
+            "${FW_NAME}" "${GITHUB_SHA:0:12}" "$sha" "$emu" "$owner" "$repo" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Firmware build ${GITHUB_SHA:0:12}"
@@ -233,7 +218,7 @@ jobs:
       - name: Push to the firmware-preview branch
         run: |
           mkdir pub && cd pub && git init -q -b firmware-preview
-          cp ../out/velvet-static*.fwsc .
+          cp "../out/${FW_NAME}" .
           printf '# Velvet Static preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
@@ -261,14 +246,14 @@ jobs:
           owner='${{ github.repository_owner }}'
           repo='${{ github.event.repository.name }}'
           base="https://${owner,,}.github.io/${repo}"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${base}/velvet-static.fwsc&name=Velvet%20Static&mhz=100"
-          sha=$(sha256sum site/velvet-static.fwsc | cut -d' ' -f1)
+          emu="https://joakimeriksson.github.io/fm1-emu/?package=${base}/${FW_NAME}&name=Velvet%20Static&mhz=200"
+          sha=$(sha256sum "site/${FW_NAME}" | cut -d' ' -f1)
           cat > site/index.html <<HTML
           <!doctype html><meta charset="utf-8"><title>Velvet Static</title>
           <style>body{background:#070506;color:#e8dcc0;font:16px/1.5 system-ui;max-width:40em;margin:3em auto;padding:0 16px}a{color:#eb1e28}</style>
           <h1>Velvet Static</h1>
           <p><a href="${emu}">Run it in the FM-1 emulator</a></p>
-          <p><a href="velvet-static.fwsc">Download velvet-static.fwsc</a> (build ${GITHUB_SHA:0:12}, SHA-256 <code>${sha}</code>)</p>
+          <p><a href="${FW_NAME}">Download ${FW_NAME}</a> (build ${GITHUB_SHA:0:12}, SHA-256 <code>${sha}</code>)</p>
           HTML
           echo "Emulator: ${emu}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
