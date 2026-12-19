@@ -381,14 +381,17 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (press & (1u << VS_B_EDIT)) { ui.edit_at = now; ui.edit_used = 0; }
     if ((held & (1u << VS_B_EDIT)) && ((press & ~(1u << VS_B_EDIT)) || kpress)) ui.edit_used = 1;
     if ((release & (1u << VS_B_EDIT)) && !ui.edit_used && now - ui.edit_at < 500u) {
-        ui.view = ui.view == VIEW_KEY ? VIEW_SEQ : VIEW_KEY;
+        /* off -> the KEYS page, keyboard on -> the grid, keyboard still on -> off */
+        if (ui.view == VIEW_KEY) { ui.view = VIEW_SEQ; vs_ui_notice("KEYBOARD STAYS ON: EDIT = OFF", now, 1600); }
+        else if (ui.keys) { ui.keys = 0; vs_ui_notice("KEYBOARD OFF: KEYS = STEPS", now, 1200); }
+        else { ui.view = VIEW_KEY; ui.keys = 1; }
     }
     if (ui.view == VIEW_KEY && !(held & (1u << VS_B_EDIT))) {    /* OCT+/OCT-: the track an octave up/down */
         if (press & (1u << VS_B_OCT_UP)) vs_octave((unsigned)ui.track, 1);
         if (press & (1u << VS_B_OCT_DOWN)) vs_octave((unsigned)ui.track, -1);
         press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
     }
-    ui.keys = ui.view == VIEW_KEY;
+    if (ui.view == VIEW_KEY) ui.keys = 1;
     /* EDIT + SEQ: clear the whole pattern, every track (press twice) */
     if ((press & (1u << VS_B_SEQ)) && (held & (1u << VS_B_EDIT)) && confirmed(10, now, "CLEAR PATTERN: AGAIN")) {
         for (int t = 0; t < VS_TRACKS; ++t) {
