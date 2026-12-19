@@ -673,13 +673,24 @@ static void other_face(int form, int cx, int fy, int top_y, uint32_t now)
             vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, C_B4);
             if (w > 3 && y > -42 && y < 42) vs_gfx_rect(cx - w + 3, fy + y, 2 * w - 5, 1, C_FLASH);
         }
-        for (int e = -1; e <= 1; e += 2)   /* slim, slanted down to the nose, thickest in the middle */
-            for (int k = 0; k <= 30; ++k) {
-                int x = cx + e * (5 + k), y = fy - 8 - k * 2 / 5, h = 6 - (k - 15) * (k - 15) / 38;
-                if (h > 0) vs_gfx_rect(x, y - h / 2, 1, h, INK);
+        for (int e = -1; e <= 1; e += 2) { /* hollow black eyes, barely tilted, weeping black */
+            int ex = cx + e * 17;
+            for (int y = -7; y <= 7; ++y) {
+                int w = 0, r2 = 196 - 196 * y * y / 49;           /* 28 x 14 */
+                while ((w + 1) * (w + 1) <= r2) ++w;
+                vs_gfx_rect(ex - w, fy - 14 + y, 2 * w + 1, 1, INK);
+                if (w > 8) vs_gfx_pixel(ex + e * w, fy - 13 + y, INK);   /* the outer corners droop */
             }
-        int look = (int)((now / 500u) % 3u) - 1;   /* a needle of red in each, sliding */
-        for (int e = -1; e <= 1; e += 2) vs_gfx_rect(cx + e * 20 + look * 3, fy - 17 + (e > 0 ? 0 : 0), 1, 5, BG);
+            int gx = ex + (int)((now / 500u) % 3u) * 2 - 2;    /* a glint of red, drifting */
+            vs_gfx_rect(gx, fy - 16, 2, 2, BG);
+            for (int k = 0; k < 2; ++k) {                       /* two tracks each, the drops sliding down */
+                int tx = ex + (k ? 6 : -5), len = k ? 34 : 44;
+                vs_gfx_rect(tx, fy - 7, 2, len, INK);
+                int pos = (int)((now / 28u + (unsigned)(k * 13 + e * 7 + 20)) % (unsigned)len);
+                vs_gfx_rect(tx - 1, fy - 7 + pos, 4, 4, INK);
+                vs_gfx_rect(tx - 1, fy - 7 + len, 4, 3, INK);   /* pooling at the end */
+            }
+        }
     } else if (form == 2) {                /* the sigil, where his face was */
         for (int y = -46; y <= 46; ++y) {
             int w = 0, r2 = 1600 - 1600 * y * y / 2116;
