@@ -10,7 +10,7 @@
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-"$HERE/build/fm1-velvet-static"}
-VARIANT=${2:-normal}        # diagnostics: noaudio (silent), fullram (silent, buffers kept), lowmem (8 KB delay)
+VARIANT=${2:-normal}        # clean (readability look); diagnostics: noaudio (silent), fullram (silent, buffers kept), lowmem (8 KB delay)
 FM1_OPEN_URL=https://github.com/m-vave/fm1_open.git
 FM1_OPEN_COMMIT=4c7496d   # "Fix Quick Edit display and support JieLi 2.5.3" (V14)
 # python3 on Linux/macOS; plain "python" on Windows runners
@@ -24,7 +24,7 @@ git -C "$OUT" checkout --quiet "$FM1_OPEN_COMMIT"
 # 1. Engine + UI sources (shared with the host tests and the browser preview)
 mkdir -p "$OUT/app/velvet"
 cp "$HERE"/engine/vs_engine.c "$HERE"/engine/vs_engine.h "$HERE"/engine/vs_tables.h "$OUT/app/velvet/"
-cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$OUT/app/velvet/"
+cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$HERE"/ui/vs_ui_clean.h "$OUT/app/velvet/"
 # The panel UI runs only in the control loop, so it is compiled inside
 # app/screen.c, the unit Build.ps1 builds with -Oz (size) instead of -O2.
 # A non-.c name keeps Build.ps1 from also compiling it on its own.
@@ -34,6 +34,8 @@ if [ "$VARIANT" = noaudio ]; then
   echo '#define VS_NO_AUDIO 1' > "$OUT/app/velvet/vs_config.h"
 elif [ "$VARIANT" = fullram ]; then
   printf '#define VS_NO_AUDIO 1\n#define VS_KEEP_RAM 1\n' > "$OUT/app/velvet/vs_config.h"
+elif [ "$VARIANT" = clean ]; then
+  echo '#define VS_UI_CLEAN 1' > "$OUT/app/velvet/vs_config.h"
 elif [ "$VARIANT" = lowmem ]; then
   echo '#define VS_LOWMEM 1' > "$OUT/app/velvet/vs_config.h"
 else

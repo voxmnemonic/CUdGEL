@@ -73,12 +73,13 @@ jobs:
         run: |
           tools/assemble_firmware.sh build/fm1-velvet-static normal
           tools/assemble_firmware.sh build/fm1-velvet-static-noaudio noaudio
+          tools/assemble_firmware.sh build/fm1-velvet-static-clean clean
 
       - name: Build
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($dir in 'build/fm1-velvet-static','build/fm1-velvet-static-noaudio') {
+          foreach ($dir in 'build/fm1-velvet-static','build/fm1-velvet-static-noaudio','build/fm1-velvet-static-clean') {
             # One PowerShell process per build: Build.ps1 loads a packaging type
             # with Add-Type, which cannot be loaded twice in one session.
             Push-Location $dir
@@ -153,10 +154,10 @@ jobs:
           $b = 'build/fm1-velvet-static/build/dx7'
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item "$b/generated/FM1_OFFICIAL_OPEN.fwsc" out/velvet-static.fwsc
-          foreach ($v in 'noaudio') {
+          foreach ($v in 'noaudio','clean') {
             Copy-Item "build/fm1-velvet-static-$v/build/dx7/generated/FM1_OFFICIAL_OPEN.fwsc" "out/velvet-static-$v.fwsc"
             $r = Get-Content "build/fm1-velvet-static-$v/build/dx7/firmware-report.json" -Raw | ConvertFrom-Json
-            Write-Host "$v heap: $($r.runtime_heap_bytes) bytes"
+            Write-Host "$v heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes"
           }
           $r = Get-Content "$b/firmware-report.json" -Raw | ConvertFrom-Json
           Write-Host "normal heap: $($r.runtime_heap_bytes) bytes"
@@ -206,6 +207,7 @@ jobs:
           [ -f ../out/firmware-report.json ] && cp ../out/firmware-report.json .
           printf '# Velvet Static firmware\n\nBuild %s from main. SHA-256 `%s`\n\n[Run it in the FM-1 emulator](%s)\n\nOr download `velvet-static.fwsc` and use the emulator'"'"'s "Open .fwsc..." button.\n' \
             "${GITHUB_SHA:0:12}" "$sha" "$emu" > README.md
+          printf '\nReadability look (black and red, big type), `velvet-static-clean.fwsc`: [run it](%s)\n' "${emu//velvet-static.fwsc/velvet-static-clean.fwsc}" >> README.md
           for v in noaudio; do
             printf '\nDiagnostic %s: [run it](%s)\n' "$v" "${emu//velvet-static.fwsc/velvet-static-$v.fwsc}" >> README.md
           done

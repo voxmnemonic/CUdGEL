@@ -4,6 +4,9 @@
 #include "vs_ui.h"
 #include "vs_gfx.h"
 #include "../engine/vs_engine.h"
+#if __has_include("vs_config.h")
+#include "vs_config.h"   /* build variants (written by assemble_firmware.sh) */
+#endif
 
 enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_SENDS, VIEW_SONG };
 
@@ -555,6 +558,56 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 /* ------------------------------------------------------------------ */
 /* Drawing                                                             */
 /* ------------------------------------------------------------------ */
+
+/* What the Magic Maker says now (both looks show it). */
+static const char *usher_say(uint32_t now, int *speaking)
+{
+    struct vs_state *s = vs_state();
+    *speaking = 1;
+    if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
+    if (ui.possessed) return "SOMETHING ELSE\nIS PLAYING NOW.";
+    if (ui.perf & VS_PERF_BLAST) return "YES.\nLOUDER.";
+    if (ui.perf & VS_PERF_STUTTER) return "AGAIN. AGAIN.\nAGAIN. AGAIN.";
+    if (ui.perf & VS_PERF_FILL) return "EVERYTHING\nAT ONCE.";
+    if (ui.saved_at && now - ui.saved_at < 4000u) return "IT WILL REMEMBER.";
+    if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
+    if (s->current == 12) return "NOT THIS ONE.";
+    if (s->mparam[VS_M_TEMPO] == 66) return "THE ROOM\nHAS CHANGED.";
+    if (!vs_running()) {
+        if (now - ui.stopped_at > 120000u) { *speaking = 0; return "Z Z Z"; }
+        if (!ui.ever_played) return "WAKE THE MACHINE.\nPRESS PLAY.";
+        return "PRESS PLAY.\nTHE ROOM IS WAITING.";
+    }
+    if (!ui.line || now - ui.line_at > 9000u) {
+        ui.line_next = (ui.line_next + 1 + (int)(vs_gfx_rand() % 5u)) % N_LINES;
+        ui.line = usher_lines[ui.line_next];
+        ui.line_at = now;
+    }
+    return ui.line;
+}
+
+/* Boot fire: heat rises and cools; shared by both looks. */
+static void fire_step(void)
+{
+    for (int y = 0; y < FIRE_H - 1; ++y)
+        for (int x = 0; x < FIRE_W; ++x) {
+            uint32_t r = vs_gfx_rand();
+            int src = fire[(y + 1) * FIRE_W + x];
+            int dx = x + (int)(r % 3u) - 1;   /* symmetric flicker */
+            if (dx < 0) dx = 0;
+            if (dx >= FIRE_W) dx = FIRE_W - 1;
+            int v = src - (int)((r >> 4) & 1u) - ((r >> 5 & 7u) == 0);
+            fire[y * FIRE_W + dx] = (uint8_t)(v < 0 ? 0 : v);
+        }
+}
+static const uint8_t fire_color[16] = {
+    C_BLACK, C_V1, C_V2, C_V3, C_V5, C_V6, C_V7, C_V8, C_V9, C_V10, C_RED, C_RED, C_EMBER, C_EMBER, C_FLAME, C_FLASH
+};
+
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+/* The readability look: black and red, big type, no curtains. */
+#include "vs_ui_clean.h"
+#else
 #define CX0 14
 #define CX1 226
 
@@ -689,32 +742,6 @@ static void tears(int ex_l, int ex_r, int ey, int len, int S, uint32_t now)
     }
 }
 
-static const char *usher_say(uint32_t now, int *speaking)
-{
-    struct vs_state *s = vs_state();
-    *speaking = 1;
-    if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
-    if (ui.possessed) return "SOMETHING ELSE\nIS PLAYING NOW.";
-    if (ui.perf & VS_PERF_BLAST) return "YES.\nLOUDER.";
-    if (ui.perf & VS_PERF_STUTTER) return "AGAIN. AGAIN.\nAGAIN. AGAIN.";
-    if (ui.perf & VS_PERF_FILL) return "EVERYTHING\nAT ONCE.";
-    if (ui.saved_at && now - ui.saved_at < 4000u) return "IT WILL REMEMBER.";
-    if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
-    if (s->current == 12) return "NOT THIS ONE.";
-    if (s->mparam[VS_M_TEMPO] == 66) return "THE ROOM\nHAS CHANGED.";
-    if (!vs_running()) {
-        if (now - ui.stopped_at > 120000u) { *speaking = 0; return "Z Z Z"; }
-        if (!ui.ever_played) return "WAKE THE MACHINE.\nPRESS PLAY.";
-        return "PRESS PLAY.\nTHE ROOM IS WAITING.";
-    }
-    if (!ui.line || now - ui.line_at > 9000u) {
-        ui.line_next = (ui.line_next + 1 + (int)(vs_gfx_rand() % 5u)) % N_LINES;
-        ui.line = usher_lines[ui.line_next];
-        ui.line_at = now;
-    }
-    return ui.line;
-}
-
 /* The Magic Maker on the grid: his eyes and his words, two lines under the
  * steps (his portrait lives in the room, HOME). */
 static void usher_strip(uint32_t now, int y0)
@@ -783,24 +810,6 @@ static void curve_box(int track, int y0, int h)
     vs_gfx_text(tx, y0 + 3, "SHAPE", C_V7, 1);
     vs_gfx_text(tx, y0 + 15, shape_text[type < VS_NDIST ? type : 0], C_B4, 2);
 }
-
-/* --- Boot: curtains part, the title burns away --- */
-static void fire_step(void)
-{
-    for (int y = 0; y < FIRE_H - 1; ++y)
-        for (int x = 0; x < FIRE_W; ++x) {
-            uint32_t r = vs_gfx_rand();
-            int src = fire[(y + 1) * FIRE_W + x];
-            int dx = x + (int)(r % 3u) - 1;   /* symmetric flicker */
-            if (dx < 0) dx = 0;
-            if (dx >= FIRE_W) dx = FIRE_W - 1;
-            int v = src - (int)((r >> 4) & 1u) - ((r >> 5 & 7u) == 0);
-            fire[y * FIRE_W + dx] = (uint8_t)(v < 0 ? 0 : v);
-        }
-}
-static const uint8_t fire_color[16] = {
-    C_BLACK, C_V1, C_V2, C_V3, C_V5, C_V6, C_V7, C_V8, C_V9, C_V10, C_RED, C_RED, C_EMBER, C_EMBER, C_FLAME, C_FLASH
-};
 
 
 /* ---------------- The Usher's room (HOME) ----------------
@@ -1445,6 +1454,8 @@ void vs_ui_draw(uint32_t now)
         if ((vs_gfx_rand() & 31u) == 0) vs_crt_state.invert ^= 1;
     }
 }
+
+#endif /* VS_UI_CLEAN */
 
 void vs_ui_leds(uint8_t out[41])
 {

@@ -1,11 +1,29 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
  * Velvet Static: framebuffer, drawing primitives and bitmap font. */
 #include "vs_gfx.h"
+#if __has_include("vs_config.h")
+#include "vs_config.h"   /* build variants (written by assemble_firmware.sh) */
+#endif
 
 uint8_t vs_fb[VS_W * VS_H];
 uint8_t vs_scratch[VS_SCRATCH_BYTES] __attribute__((aligned(4)));
 struct vs_crt vs_crt_state = { -40, 0, 0, 0 };
 
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+/* The readability look: every color is black, red, or a tint of red. The
+ * names keep their jobs (bone = type, flash = the brightest highlight). */
+static const uint8_t palette_rgb[VS_NCOLORS][3] = {
+    {0, 0, 0},
+    {16, 1, 2}, {30, 3, 4}, {46, 5, 6}, {64, 7, 8}, {84, 9, 10},
+    {106, 11, 12}, {130, 14, 15}, {156, 18, 18}, {184, 22, 22}, {212, 28, 28},
+    {238, 34, 34},
+    {96, 22, 20}, {178, 48, 42}, {236, 84, 72}, {255, 128, 112},
+    {28, 4, 5}, {58, 9, 10}, {100, 16, 17}, {150, 26, 26},
+    {255, 200, 188}, {6, 0, 1},
+    {226, 24, 24}, {255, 118, 96},
+    {78, 4, 10}, {200, 26, 40}, {255, 158, 148}
+};
+#else
 static const uint8_t palette_rgb[VS_NCOLORS][3] = {
     {0, 0, 0},
     {14, 1, 3}, {26, 2, 5}, {40, 3, 7}, {56, 5, 10}, {74, 7, 13},
@@ -17,6 +35,7 @@ static const uint8_t palette_rgb[VS_NCOLORS][3] = {
     {255, 96, 24}, {255, 196, 72},
     {16, 34, 110}, {52, 120, 255}, {176, 226, 255}
 };
+#endif
 
 /* 5x8 glyphs for ASCII 0x20..0x5F, column-major, bit 0 at the top. */
 static const uint8_t font[64][5] = {
@@ -114,6 +133,29 @@ int vs_gfx_text(int x, int y, const char *s, uint8_t c, int scale)
     }
     return x;
 }
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+/* Heavy type: each font pixel one pixel wider, one more pixel between letters. */
+int vs_gfx_text_bold(int x, int y, const char *s, uint8_t c, int scale)
+{
+    for (; *s; ++s) {
+        int ch = (unsigned char)*s;
+        if (ch >= 'a' && ch <= 'z') ch -= 32;
+        if (ch < 0x20 || ch > 0x5f) ch = '?';
+        const uint8_t *g = font[ch - 0x20];
+        for (int col = 0; col < 5; ++col)
+            for (int row = 0; row < 8; ++row)
+                if (g[col] >> row & 1)
+                    vs_gfx_rect(x + col * scale, y + row * scale, scale + 1, scale, c);
+        x += 6 * scale + 1;
+    }
+    return x;
+}
+int vs_gfx_text_bold_width(const char *s, int scale)
+{
+    int n = 0; while (s[n]) ++n;
+    return n ? n * (6 * scale + 1) - scale : 0;
+}
+#endif
 int vs_gfx_text_width(const char *s, int scale)
 {
     int n = 0; while (s[n]) ++n;
@@ -130,13 +172,21 @@ static void row_rgb(int y, int idx, int *r, int *g, int *b)
 {
     const uint8_t *p = palette_rgb[idx < VS_NCOLORS ? idx : 0];
     int k = 256;
-    if (y & 1) k = 190;
     int d = y - vs_crt_state.roll_y; if (d < 0) d = -d;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    if (d < 10) k += (10 - d) * 3;   /* no scanlines or flicker: only the slow band */
+#else
+    if (y & 1) k = 190;
     if (d < 10) k += (10 - d) * 5;
     if (vs_crt_state.flicker) k = k * 7 / 8;
+#endif
     int R = p[0] * k >> 8, G = p[1] * k >> 8, B = p[2] * k >> 8;
     *r = R > 255 ? 255 : R; *g = G > 255 ? 255 : G; *b = B > 255 ? 255 : B;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    if (vs_crt_state.invert) { *r = 255 - *r; *g = *b = *r / 10; }   /* a negative, still in red */
+#else
     if (vs_crt_state.invert) { *r = 255 - *r; *g = 255 - *g; *b = 255 - *b; }
+#endif
 }
 
 void vs_gfx_row_rgb565(int y, uint16_t *out)

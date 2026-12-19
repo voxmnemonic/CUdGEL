@@ -13,6 +13,9 @@ gcc $SAN -o build/stop_test host/stop_test.c engine/vs_engine.c -lm && ./build/s
 gcc $SAN -o build/long_kick host/long_kick.c engine/vs_engine.c -lm && ./build/long_kick
 ./build/solo_hits build
 ./build/screens
+# The readability look draws every screen through the same panel script
+gcc $SAN -DVS_UI_CLEAN=1 -o build/screens_clean host/screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm
+./build/screens_clean
 # Golden checksums of every output sample: any change to the sound shows up here.
 # (Envelopes run at control rate and the reverb at half rate since the CPU work;
 # tools/ab_diff.py compares renders when a change to the sound is intended.)
@@ -31,6 +34,12 @@ gcc $SAN -DFM1_HOST_TEST -Wno-unused-function -I$T/sdk/include -I$T/app/synth -I
 RD=$(clang -print-resource-dir)/include
 for f in app/screen.c app/velvet/vs_engine.c app/velvet/vs_gfx.c app/board/audio.c app/midi_router.c; do
   clang --target=armv7m-none-eabi -fsyntax-only -nostdinc -isystem "$RD" -ffreestanding -D__GCC_PI32V2__ \
+    -fms-extensions -Wall -Wextra -Wno-unused-parameter -Wno-unknown-attributes -Wno-ignored-attributes \
+    -I$T/sdk/include -I$T/sdk/include/libc -I$T/app/synth -I$T/sdk/config -I$T/app -I$T/app/board "$T/$f"
+done
+# ...and the readability look's device sources
+for f in app/screen.c app/velvet/vs_gfx.c; do
+  clang --target=armv7m-none-eabi -fsyntax-only -nostdinc -isystem "$RD" -ffreestanding -D__GCC_PI32V2__ -DVS_UI_CLEAN=1 \
     -fms-extensions -Wall -Wextra -Wno-unused-parameter -Wno-unknown-attributes -Wno-ignored-attributes \
     -I$T/sdk/include -I$T/sdk/include/libc -I$T/app/synth -I$T/sdk/config -I$T/app -I$T/app/board "$T/$f"
 done

@@ -38,6 +38,8 @@ void vs_gfx_pixel(int x, int y, uint8_t c);
 void vs_gfx_line(int x0, int y0, int x1, int y1, uint8_t c);
 int  vs_gfx_text(int x, int y, const char *s, uint8_t c, int scale);   /* returns end x */
 int  vs_gfx_text_width(const char *s, int scale);
+int  vs_gfx_text_bold(int x, int y, const char *s, uint8_t c, int scale);   /* heavier, wider */
+int  vs_gfx_text_bold_width(const char *s, int scale);
 void vs_gfx_text_center(int cx, int y, const char *s, uint8_t c, int scale);
 uint32_t vs_gfx_rand(void);
 
