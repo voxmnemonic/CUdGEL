@@ -17,6 +17,9 @@
 #include "velvet/vs_engine.h"
 #include "velvet/vs_ui.h"
 #include "velvet/vs_gfx.h"
+#if __has_include("velvet/vs_config.h")
+#include "velvet/vs_config.h"
+#endif
 
 /* ---------------- Flash storage ----------------
  * Velvet Static has no use for the stock sample bank, so its first sectors
@@ -204,6 +207,17 @@ _Static_assert(FM1_SCREEN_WIDTH * BAND_ROWS <= FM1_SCREEN_DMA_PIXELS, "band too 
 static uint16_t band_buf[FM1_SCREEN_WIDTH * BAND_ROWS] __attribute__((aligned(4)));
 static int band_next = -1;          /* next band to send, -1 when idle */
 static uint32_t frame_at;
+#define N_BANDS (FM1_SCREEN_HEIGHT / BAND_ROWS)
+/* Only bands whose pixels changed are sent: a frame that moves one playhead
+ * streams one or two bands instead of fifteen, so what you see trails the
+ * sequencer by far less. */
+static uint32_t band_sent[N_BANDS], band_now[N_BANDS];
+static uint8_t bands_valid;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+#define FRAME_MS 20u                         /* ~50 fps ceiling: its frames are cheap */
+#else
+#define FRAME_MS 40u                         /* ~25 fps ceiling */
+#endif
 
 static void band_fill(uint16_t *buf, unsigned band)
 {
@@ -211,14 +225,36 @@ static void band_fill(uint16_t *buf, unsigned band)
         vs_gfx_row_rgb565((int)(band * BAND_ROWS + r), &buf[r * FM1_SCREEN_WIDTH]);
 }
 
+/* A hash of what a band will look like: its pixels plus the row effects
+ * that touch it (invert, shake, flicker everywhere; the roll bar nearby). */
+static uint32_t band_hash(unsigned band)
+{
+    const struct vs_crt *c = &vs_crt_state;
+    int y0 = (int)(band * BAND_ROWS), y1 = y0 + (int)BAND_ROWS;
+    uint32_t h = 2166136261u ^ (uint32_t)c->invert ^ (uint32_t)c->flicker << 1 ^ (uint32_t)(c->shake + 8) << 4;
+    if (c->roll_y + 10 > y0 && c->roll_y - 10 < y1) h ^= (uint32_t)(c->roll_y + 64) << 12;
+    const uint32_t *p = (const uint32_t *)&vs_fb[band * BAND_ROWS * VS_W];
+    for (unsigned i = 0; i < BAND_ROWS * VS_W / 4; ++i) h = (h ^ p[i]) * 16777619u;
+    return h;
+}
+
+static int next_dirty(int from)
+{
+    for (int b = from; b < (int)N_BANDS; ++b)
+        if (!bands_valid || band_now[b] != band_sent[b]) return b;
+    return -1;
+}
+
 static void lcd_pump(uint32_t now)
 {
     if (band_next < 0) {
-        if (now - frame_at < 40u) return;      /* ~25 fps ceiling */
+        if (now - frame_at < FRAME_MS) return;
         frame_at = now;
         vs_ui_draw(now);
         if (!first_frame_sent) { progress(5, 0xFFFF); first_frame_sent = 1; }   /* white */
-        band_next = 0;
+        for (unsigned b = 0; b < N_BANDS; ++b) band_now[b] = band_hash(b);
+        band_next = next_dirty(0);
+        if (band_next < 0) bands_valid = 1;
     }
     /* Submit as many bands as the DMA accepts this call. */
     while (band_next >= 0) {
@@ -229,8 +265,10 @@ static void lcd_pump(uint32_t now)
         int r = fm1_screen_submit(0, (unsigned)band_next * BAND_ROWS, FM1_SCREEN_WIDTH, BAND_ROWS,
                                   buf, FM1_SCREEN_WIDTH * BAND_ROWS);
         if (r == 1) return;                   /* busy, buffer untouched: retry later */
-        if (r < 0) { band_next = -1; return; }/* transport error: drop this frame */
-        if (++band_next >= (int)(FM1_SCREEN_HEIGHT / BAND_ROWS)) band_next = -1;
+        if (r < 0) { band_next = -1; bands_valid = 0; return; }   /* transport error: resend everything */
+        band_sent[band_next] = band_now[band_next];
+        band_next = next_dirty(band_next + 1);
+        if (band_next < 0) bands_valid = 1;
     }
 }
 

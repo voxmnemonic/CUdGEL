@@ -257,6 +257,7 @@ static uint32_t noise_state = 0x13572468u;
 
 static int8_t scope[256]; static volatile uint8_t scope_w; static uint8_t scope_div;
 static volatile uint8_t activity[VS_TRACKS];
+static volatile uint8_t hit_count[VS_TRACKS];   /* +1 per trigger: the UI flashes on a change */
 static volatile uint8_t peak_view; static int32_t peak_hold;
 
 /* ------------------------------------------------------------------ */
@@ -806,6 +807,7 @@ void vs_pattern_select(unsigned i)
 unsigned vs_pattern_pending(void) { return pattern_pending; }
 unsigned vs_track_position(unsigned t) { return t < VS_TRACKS ? pos_view[t] : 0; }
 unsigned vs_track_activity(unsigned t) { return t < VS_TRACKS ? activity[t] : 0; }
+unsigned vs_track_hits(unsigned t) { return t < VS_TRACKS ? hit_count[t] : 0; }
 unsigned vs_output_peak(void) { return peak_view; }
 
 VS_CTRL void vs_scope_read(int8_t out[120])
@@ -845,6 +847,7 @@ VS_INLINE int32_t white_s(uint32_t *s)              /* Q24, -1..1 */
 
 VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned note)
 {
+    hit_count[t] = (uint8_t)(hit_count[t] + 1u);
     struct vs_voice *v = &voice[t];
     const struct vs_coef *c = next_coef ? next_coef : &coef[t];
     next_coef = 0;

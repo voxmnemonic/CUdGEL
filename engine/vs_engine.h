@@ -138,6 +138,7 @@ void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
 /* --- Read-back for the UI --- */
 unsigned vs_track_position(unsigned track);        /* current step index */
 unsigned vs_track_activity(unsigned track);        /* 0..255 envelope for meters */
+unsigned vs_track_hits(unsigned track);            /* counts triggers (wraps at 256): a change = a new hit */
 void vs_scope_read(int8_t out[120]);               /* recent master output */
 unsigned vs_output_peak(void);                     /* 0..255 */
 

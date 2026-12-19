@@ -111,6 +111,34 @@ static void mm_words(int x, int y, int lh, int max_lines, int wrap, uint8_t c, u
     }
 }
 
+/* --- hits: a flash on every trigger, read from the engine's hit counter,
+ * so quiet tracks flash too and long kicks don't stay lit --- */
+static uint8_t hit_seen[VS_TRACKS]; static uint32_t hit_at[VS_TRACKS];
+static void hits_update(uint32_t now)
+{
+    for (unsigned t = 0; t < VS_TRACKS; ++t) {
+        uint8_t h = (uint8_t)vs_track_hits(t);
+        if (h != hit_seen[t]) { hit_seen[t] = h; hit_at[t] = now; }
+    }
+}
+static int hit_flash(int t, uint32_t now) { return hit_at[t] && now - hit_at[t] < 90u; }
+
+static void curve_box(int track, int x0, int y0, int w, int h)
+{
+    frame2(x0, y0, w, h, INK);
+    vs_curve_request(track);
+    int8_t pts[64];
+    (void)vs_curve_read(pts);
+    int mid = y0 + h / 2, lx = -1, ly = 0;
+    for (int i = 0; i < 64; ++i) {
+        int x = x0 + 4 + i * (w - 9) / 63;
+        int y = mid - pts[i] * (h / 2 - 5) / 100;
+        if (lx >= 0) { vs_gfx_line(lx, ly, x, y, INK); vs_gfx_line(lx, ly + 1, x, y + 1, INK); }
+        lx = x; ly = y;
+    }
+}
+static void knob_card(uint32_t now);
+
 /* --- SEQ: the selected track only --- */
 static void draw_seq(uint32_t now)
 {
@@ -130,7 +158,7 @@ static void draw_seq(uint32_t now)
     top(b, now);
 
     /* the track, big; it flares (inverts) on a hit */
-    int hit = !muted && vs_track_activity((unsigned)t) > 120;
+    int hit = !muted && hit_flash(t, now);
     if (hit) vs_gfx_rect(0, 18, 146, 40, INK);
     sint(n, t + 1, 1);
     vs_gfx_text_bold(4, 24, n, hit ? BG : INK, 4);
@@ -167,6 +195,10 @@ static void draw_seq(uint32_t now)
             frame2(x, y, cw, ch, INK);
         }
         if (vs_running() && (int)pos == st) vs_gfx_rect(x + cw / 2 - 6, y + ch + 3, 13, 3, INK);   /* playhead */
+        if (ui.hold_key >= 0 && ui.hold_track == t && ui.hold_step == st) {                       /* the held step */
+            vs_gfx_frame(x - 3, y - 3, cw + 6, ch + 6, INK); vs_gfx_frame(x - 2, y - 2, cw + 4, ch + 4, INK);
+            vs_gfx_rect(x, y, cw, ch, BG); vs_gfx_rect(x + 3, y + 3, cw - 6, ch - 6, INK);
+        }
     }
     /* the Magic Maker, under the steps */
     mm_words(6, 187, 10, 2, 37, INK, now);
@@ -179,98 +211,103 @@ static void draw_seq(uint32_t now)
         if (pg == ui.step_page) vs_gfx_rect(x, 211, 54, 7, INK);
         else if (used) vs_gfx_rect(x + 2, 213, used * 50 / 16, 3, INK);
     }
-    bottom(now, "TRACK: NEXT INSTRUMENT");
+    knob_card(now);
+    bottom(now, "K1 DRV  K2 TYPE  K3 DEC  K4 TUNE");
 }
 
-/* --- one parameter: the sound, FX and GLOBAL pages --- */
-static void curve_box(int track, int x0, int y0, int w, int h)
+/* The footer when there is nothing to tell: the Magic Maker's line,
+ * crawling past like a ticker. */
+static void bottom_mm(uint32_t now, int hint_k)
 {
-    frame2(x0, y0, w, h, INK);
-    vs_curve_request(track);
-    int8_t pts[64];
-    (void)vs_curve_read(pts);
-    int mid = y0 + h / 2, lx = -1, ly = 0;
-    for (int i = 0; i < 64; ++i) {
-        int x = x0 + 4 + i * (w - 9) / 63;
-        int y = mid - pts[i] * (h / 2 - 5) / 100;
-        if (lx >= 0) { vs_gfx_line(lx, ly, x, y, INK); vs_gfx_line(lx, ly + 1, x, y + 1, INK); vs_gfx_line(lx + 1, ly, x + 1, y, INK); }
-        lx = x; ly = y;
-    }
+    (void)hint_k;
+    if (ui.live || ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0])) { bottom(now, ""); return; }
+    int speaking;
+    const char *say = usher_say(now, &speaking);
+    char line[80]; int n = 0;
+    for (const char *p = say; *p && n < 78; ++p) line[n++] = *p == '\n' ? ' ' : *p;
+    line[n] = 0;
+    vs_gfx_rect(0, 224, VS_W, 16, BG);
+    vs_gfx_hline(0, 224, VS_W, INK);
+    int w = vs_gfx_text_width(line, 1) + 60;
+    int x = VS_W - (int)((now / 25u) % (unsigned)(w + VS_W));
+    vs_gfx_text(x, 229, line, INK, 1);
 }
 
-/* k: the knob shown; names: all four, for the tabs. curve: -2 none, else the
- * track whose dirt it plots (-1: the master dirt). */
-static void one_param(const char *head, int k, const char *const names[4], const char *value, int v, int max,
-                      int locked, int curve, uint32_t now, const char *hint)
+/* --- the picker: the sound, FX and GLOBAL pages ---
+ * Every parameter in one list; K1 moves the bar, K2 changes what is under it. */
+typedef const char *(*name_fn)(unsigned);
+static const char *glo_name(unsigned i) { static const char *const n[4] = { "TEMPO", "SWING", "LENGTH", "PATTERN" }; return i < 4 ? n[i] : ""; }
+
+static void picker(const char *head, const char *group, name_fn name, int n, int cur,
+                   const char *value, int v, int max, int locked, int curve, uint32_t now)
 {
     top(head, now);
-    int ny = 40;
-    if (curve != -2) { curve_box(curve, 70, 22, 100, 52); ny = 82; }
-    char kt[3] = { 'K', (char)('1' + k), 0 };
-    int cx = 4 + chip(4, ny, kt, 1, 1) + 4;
+    int gx = 4 + chip(4, 19, group, 1, 1) + 6;
+    vs_gfx_text(gx, 21, "K1 PICK  K2 SET", INK, 1);
+    vs_gfx_text(VS_W - 4 - vs_gfx_text_width("ENV: NEXT", 1), 21, n > 4 ? "ENV: NEXT" : "", INK, 1);
+    /* two above, the picked one, two below */
+    int y = 36;
+    for (int d = -2; d <= 2; ++d) {
+        int i = cur + d;
+        if (d == 0) {
+            vs_gfx_rect(0, y, VS_W, 32, INK);
+            vs_gfx_text_bold(4, y + 4, ">", BG, 3);
+            vs_gfx_text_bold(24, y + 4, name((unsigned)cur), BG, 3);
+            y += 34;
+            continue;
+        }
+        if (i >= 0 && i < n) {
+            vs_gfx_text_bold(14, y + 2, name((unsigned)i), INK, 2);
+            if (n > 4 && (i & 3) == 0 && d > 0) vs_gfx_hline(14, y, 60, INK);   /* a new group starts */
+        }
+        y += 20;
+    }
+    dotted(0, 152, VS_W);
+    int vx0 = 4;
+    if (curve != -2) { curve_box(curve, 4, 158, 56, 40); vx0 = 66; }
+    int vx = vx0;
     if (locked) {
-        char b[20], n[4]; scopy(b, "LOCK STEP ", sizeof b); sint(n, ui.hold_step + 1, 2); scat(b, n, sizeof b);
-        chip(cx, ny, b, 0, 1);
+        char b[20], nb[4]; scopy(b, "LOCK STEP ", sizeof b); sint(nb, ui.hold_step + 1, 2); scat(b, nb, sizeof b);
+        vx += chip(vx0, 158, b, 1, 1) + 6;
     }
-    vs_gfx_text_bold(4, ny + 18, names[k], INK, 3);
-    int sc = 6;
-    while (sc > 2 && vs_gfx_text_bold_width(value, sc) > VS_W - 8) --sc;
-    int vy = ny + (curve != -2 ? 46 : 52);
-    bold_right(VS_W - 4, vy, value, INK, sc);
-    int by = vy + 8 * sc + 10;
-    if (by + 12 > 198) by = 198 - 12;
-    bar(4, by, VS_W - 8, 12, v, max, INK);
-    if (curve == -2) mm_words(6, by + 21, 11, 2, 37, INK, now);
-    /* the four knobs: names where they fit, numbers where they don't */
-    char lab[4][12]; int tw = 0;
-    for (int i = 0; i < 4; ++i) {
-        lab[i][0] = (char)('1' + i); lab[i][1] = ' '; scopy(lab[i] + 2, names[i], 10);
-        tw += vs_gfx_text_bold_width(lab[i], 1) + 10;
-    }
-    if (tw > VS_W - 4) for (int i = 0; i < 4; ++i) lab[i][1] = 0;
-    int x = 4;
-    for (int i = 0; i < 4; ++i) x += chip(x, 202, lab[i], i == k, 1) + 4;
-    bottom(now, hint);
+    int sc = 5;
+    while (sc > 2 && vs_gfx_text_bold_width(value, sc) > VS_W - 4 - vx) --sc;
+    bold_right(VS_W - 4, 158 + (5 - sc) * 4, value, INK, sc);
+    bar(vx0, 204, VS_W - 4 - vx0, 10, v, max, INK);
+    bottom_mm(now, 0);
 }
 
 static void draw_sound(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    int k = ui.knob_focus & 3, p = ui.sound_page * 4 + k, val = s->param[ui.track][p], locked = 0;
+    int k = ui.pick & 3, p = ui.sound_page * 4 + k, val = s->param[ui.track][p], locked = 0;
     if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
         int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
         if (lv >= 0) { val = lv; locked = 1; }
+        else locked = 2;                                   /* held, not locked yet: still say so */
     }
-    const char *names[4];
-    for (int i = 0; i < 4; ++i) names[i] = vs_param_name((unsigned)(ui.sound_page * 4 + i));
     char value[8]; vs_value_format((unsigned)ui.track, (unsigned)p, val, value);
     char head[32], n[4];
-    scopy(head, vs_track_name((unsigned)ui.track), sizeof head); scat(head, "  ", sizeof head);
-    scat(head, sound_pages[ui.sound_page], sizeof head); scat(head, "  ", sizeof head);
-    sint(n, ui.sound_page + 1, 1); scat(head, n, sizeof head); scat(head, "/9", sizeof head);
+    scopy(head, vs_track_name((unsigned)ui.track), sizeof head); scat(head, "  SOUND  ", sizeof head);
+    sint(n, p + 1, 1); scat(head, n, sizeof head); scat(head, "/36", sizeof head);
     int curve = ui.sound_page == 5 || ui.sound_page == 6 ? ui.track : -2;
-    one_param(head, k, names, value, val, 127, locked, curve, now,
-              ui.hold_key >= 0 ? "K1-K4: LOCK THIS STEP" : "ENV: NEXT PAGE");
+    picker(head, sound_pages[ui.sound_page], vs_param_name, N_SOUND * 4, p, value, val, 127, locked, curve, now);
 }
 
 static void draw_fx(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    int k = ui.knob_focus & 3, p = ui.fx_page * 4 + k;
-    const char *names[4];
-    for (int i = 0; i < 4; ++i) names[i] = vs_mparam_name((unsigned)(ui.fx_page * 4 + i));
+    int p = ui.fx_page * 4 + (ui.pick & 3);
     char value[8]; vs_mparam_format((unsigned)p, value);
     char head[32], n[4];
-    scopy(head, "FX  ", sizeof head); scat(head, fx_pages[ui.fx_page], sizeof head); scat(head, "  ", sizeof head);
-    sint(n, ui.fx_page + 1, 1); scat(head, n, sizeof head); scat(head, "/5", sizeof head);
-    one_param(head, k, names, value, s->mparam[p], 127, 0, ui.fx_page >= 3 ? -1 : -2, now, "FX: NEXT PAGE");
+    scopy(head, "FX  ", sizeof head); sint(n, p + 1, 1); scat(head, n, sizeof head); scat(head, "/20", sizeof head);
+    picker(head, fx_pages[ui.fx_page], vs_mparam_name, N_FX * 4, p, value, s->mparam[p], 127, 0, ui.fx_page >= 3 ? -1 : -2, now);
 }
 
 static void draw_glo(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    static const char *const names[4] = { "TEMPO", "SWING", "LENGTH", "PATTERN" };
-    int k = ui.knob_focus & 3, v = 0, max = 127;
+    int k = ui.pick & 3, v = 0, max = 127;
     char value[8];
     if (k == 0) { sint(value, s->mparam[VS_M_TEMPO], 1); v = s->mparam[VS_M_TEMPO] - 40; max = 210; }
     else if (k == 1) { vs_mparam_format(VS_M_SWING, value); v = s->mparam[VS_M_SWING]; }
@@ -280,27 +317,58 @@ static void draw_glo(uint32_t now)
         sint(value, v + 1, 2); max = 15;
         if (vs_pattern_pending() != 0xff && ((now / 200) & 1)) scopy(value, "--", sizeof value);
     }
-    one_param("GLOBAL", k, names, value, v, max, 0, -2, now, "HOME+KEY: PATTERN");
+    picker("GLOBAL", "GLOBAL", glo_name, 4, k, value, v, max, 0, -2, now);
 }
 
-/* --- BASS (SCL tap) and MIXER (ARP tap): the bank the knobs move --- */
+/* --- the grid's knob card: what K1-K4 just changed, big, for a moment --- */
+static void knob_card(uint32_t now)
+{
+    if (!ui.knob_at || now - ui.knob_at > 1200u) return;
+    struct vs_state *s = vs_state();
+    static const uint8_t quick[4] = { VS_DRIVE, VS_DTYPE, VS_DECAY, VS_TUNE };
+    int k = ui.knob_focus & 3, held = ui.hold_key >= 0;
+    int t = held ? ui.hold_track : ui.track;
+    char label[12], value[8]; int v = 0, max = 127;
+    if (held && k == 3) {                                   /* K4 on a held step: its note */
+        int note = pat()->steps[t][ui.hold_step] >> 4;
+        scopy(label, "NOTE", sizeof label); vs_note_name((unsigned)t, (unsigned)note, value); v = note; max = 15;
+    } else {
+        int p = quick[k], val = s->param[t][p];
+        if (held) { int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)t, (unsigned)p); if (lv >= 0) val = lv; }
+        scopy(label, vs_param_name((unsigned)p), sizeof label);
+        vs_value_format((unsigned)t, (unsigned)p, val, value); v = val;
+    }
+    int y0 = held ? 140 : 84, h = held ? 84 : 104;
+    vs_gfx_rect(14, y0, 212, h, INK);
+    vs_gfx_frame(18, y0 + 4, 204, h - 8, BG);
+    char kl[16] = { 'K', (char)('1' + k), ' ', ' ', 0 };
+    if (held) {
+        char b[20], nb[4]; scopy(b, "LOCK STEP ", sizeof b); sint(nb, ui.hold_step + 1, 2); scat(b, nb, sizeof b);
+        vs_gfx_text_bold(26, y0 + 10, b, BG, 1);
+        vs_gfx_text_bold(26, y0 + 24, label, BG, 2);
+        bold_right(214, y0 + 20, value, BG, vs_gfx_text_bold_width(value, 4) < 100 ? 4 : 3);
+    } else {
+        scat(kl, label, sizeof kl);
+        vs_gfx_text_bold(26, y0 + 10, kl, BG, 2);
+        bold_right(214, y0 + 34, value, BG, vs_gfx_text_bold_width(value, 5) < 188 ? 5 : 3);
+    }
+    frame2(26, y0 + h - 26, 188, 10, BG);
+    int f = v * 188 / max; if (f > 0) vs_gfx_rect(26, y0 + h - 26, f > 188 ? 188 : f, 10, BG);
+}
+
+/* --- BASS (SCL tap) and MIXER (ARP tap): K1 picks the track, K2 sets it --- */
 static void draw_faders(uint32_t now, int mix)
 {
     struct vs_state *s = vs_state();
-    int bank = ui.track & ~3;
-    char head[32], n[4];
-    scopy(head, mix ? "MIXER  K1-K4: TRACKS " : "BASS  K1-K4: TRACKS ", sizeof head);
-    sint(n, bank + 1, 1); scat(head, n, sizeof head); scat(head, "-", sizeof head);
-    sint(n, bank + 4, 1); scat(head, n, sizeof head);
-    top(head, now);
-    for (int i = 0; i < 4; ++i) {
-        int t = bank + i, y = 18 + i * 51, sel = t == ui.track;
+    top(mix ? "MIXER  LEVELS" : "BASS  LOW END", now);
+    vs_gfx_text(4, 21, "K1 PICK TRACK", INK, 1);
+    vs_gfx_text(VS_W - 4 - vs_gfx_text_width(mix ? "K2 LEVEL" : "K2 BASS", 1), 21, mix ? "K2 LEVEL" : "K2 BASS", INK, 1);
+    for (int t = 0; t < VS_TRACKS; ++t) {
+        int y = 33 + t * 23, sel = t == ui.track;
         int v = mix ? s->param[t][VS_LEVEL] : s->bass[t];
         uint8_t c = sel ? BG : INK;
-        if (sel) vs_gfx_rect(0, y, VS_W, 49, INK);
-        sint(n, i + 1, 1);
-        vs_gfx_text_bold(4, y + 5, n, c, 2);
-        vs_gfx_text_bold(24, y + 5, vs_track_name((unsigned)t), c, 2);
+        if (sel) vs_gfx_rect(0, y, VS_W, 22, INK);
+        vs_gfx_text_bold(4, y + 4, vs_track_name((unsigned)t), c, 2);
         char b[8];
         if (mix) vs_param_format((unsigned)t, VS_LEVEL, b);
         else {   /* low-shelf gain 1 + v^2/5376, shown in whole dB */
@@ -309,15 +377,12 @@ static void draw_faders(uint32_t now, int mix)
             while (d < 12 && g >= (db[d] + db[d + 1]) / 2) ++d;
             b[0] = '+'; sint(b + 1, d, 1);
         }
-        bold_right(VS_W - 4, y + 5, b, c, 2);
-        bar(24, y + 28, VS_W - 28, 9, v, 127, c);
-        if (mix) {                                          /* a hairline that jumps with the track */
-            int a = (int)vs_track_activity((unsigned)t) * (VS_W - 28) / 255;
-            if (a) vs_gfx_rect(24, y + 41, a, 2, c);
-        }
-        if (!sel) dotted(0, y + 50, VS_W);
+        bold_right(VS_W - 4, y + 4, b, c, 2);
+        vs_gfx_frame(62, y + 5, 124, 10, c);
+        int f = v * 124 / 127; if (f > 0) vs_gfx_rect(62, y + 5, f, 10, c);
+        if (mix && hit_flash(t, now)) vs_gfx_rect(57, y + 5, 2, 10, c);          /* a tick on each hit */
     }
-    bottom(now, "TRACK: NEXT BANK");
+    bottom_mm(now, 0);
 }
 
 /* --- SENDS (LFO tap): one track and where it goes --- */
@@ -436,33 +501,91 @@ static void title_block(int y, int jitter, uint8_t c)
     vs_gfx_text_bold(VS_W / 2 - w / 2 - jitter, y + 28, "STATIC", c, 3);
 }
 
+/* What he says on HOME: the moment first (saves, keys, Possession), then
+ * his lines, a new one every few seconds whether or not the beat runs. */
+static const char *home_line(uint32_t now)
+{
+    if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
+    if (ui.possessed) return "SOMETHING ELSE IS PLAYING NOW.";
+    if (ui.perf & VS_PERF_BLAST) return "YES. LOUDER.";
+    if (ui.perf & VS_PERF_STUTTER) return "AGAIN. AGAIN. AGAIN. AGAIN.";
+    if (ui.perf & VS_PERF_FILL) return "EVERYTHING AT ONCE.";
+    if (ui.saved_at && now - ui.saved_at < 4000u) return "IT WILL REMEMBER.";
+    if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
+    if (vs_state()->current == 12) return "NOT THIS ONE.";
+    if (vs_state()->mparam[VS_M_TEMPO] == 66) return "THE ROOM HAS CHANGED.";
+    if (!vs_running() && now - ui.stopped_at > 120000u) return "Z Z Z";
+    return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
+}
+
+/* HOME: the Magic Maker, the whole screen. The hood swells on the kick and
+ * its folds sway; the static in his face thickens with the volume; his eyes
+ * flare on hard hits and the drops run faster down the tears. His lines
+ * flip in underneath like a departures board. */
 static void draw_home(uint32_t now)
 {
     vs_gfx_clear(INK);
     int kick = (int)vs_track_activity(0), peak = (int)vs_output_peak();
-    brackets(20, 34, VS_W - 20, 128, 10, BG);
-    int jitter = ui.possessed || (vs_gfx_rand() % 40u) == 0 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
-    title_block(46, jitter, BG);
-    vs_gfx_text_center(VS_W / 2, 106, "INDUSTRIAL FM DRUMS", BG, 1);
-    /* his eyes: they widen with the kick and weep a thin red line */
+    const int cx = VS_W / 2, top_y = 8;
+    int g = kick / 64;                                             /* 0..3: the hood swells */
+    int sway = (int)(now / 8u) + (hit_flash(1, now) ? 40 : 0);    /* snares jolt the folds */
+    for (int y = 0; y < 152; ++y) {
+        int hw = y < 60 ? (70 + g) * vs_gfx_isin(y * 64 / 60) / 127 + 6 : 76 + g + (y - 60) / 3;
+        if (hw > VS_W / 2 - 2) hw = VS_W / 2 - 2;
+        int off = vs_gfx_isin(y * 7 + sway) / 32;
+        uint8_t *row = &vs_fb[(top_y + y) * VS_W + cx];
+        for (int x = -hw; x < hw; ++x) row[x] = ((x + off + 140) % 14) < 2 ? INK : BG;
+    }
+    /* his face: a hole full of static */
+    int fy = top_y + 72, dens = 2 + peak / 12;                    /* out of 64 */
+    for (int y = -46; y <= 46; ++y) {
+        int w = 0, r2 = 1600 - 1600 * y * y / 2116;                 /* an oval, 40 x 46 */
+        while ((w + 1) * (w + 1) <= r2) ++w;
+        uint8_t *row = &vs_fb[(fy + y) * VS_W + cx];
+        for (int x = -w; x <= w; ++x) row[x] = (int)(vs_gfx_rand() & 63u) < dens ? BG : INK;
+    }
+    /* his eyes */
     int asleep = !vs_running() && now - ui.stopped_at > 120000u;
-    if (vs_state()->current != 12) {                                 /* pattern 13: turned away */
+    if (vs_state()->current != 12) {                               /* pattern 13: turned away */
+        int ey = top_y + 64;
         for (int e = 0; e < 2; ++e) {
-            int ex = e ? 138 : 86, ey = 146;
+            int ex = e ? cx + 10 : cx - 26;
             if (asleep || (now % 5200u) < 130u) { vs_gfx_rect(ex, ey + 3, 16, 2, BG); continue; }
-            int g = kick > 150 ? 1 + kick / 100 : 0;
-            vs_gfx_rect(ex - g, ey - g, 16 + 2 * g, 7 + 2 * g, BG);
-            vs_gfx_rect(ex + 6, ey + 2, 4, 3, INK);
-            int len = 22, drop = (int)((now / 45u + (unsigned)e * 7u) % (unsigned)len);
-            vs_gfx_rect(ex + 7, ey + 7 + g, 2, len, BG);
-            vs_gfx_rect(ex + 7, ey + 7 + g + drop, 2, 3, INK);         /* a drop sliding down */
+            if (kick > 150) { vs_gfx_rect(ex - 3, ey - 3, 22, 14, BG); vs_gfx_rect(ex - 1, ey - 1, 18, 10, INK); }
+            vs_gfx_rect(ex, ey, 16, 8, BG);
+            if (!ui.possessed) vs_gfx_rect(ex + 6, ey + 2, 4, 4, INK);
+            const int len = 48;
+            int pos = (int)((now / 30u * (unsigned)(2 + peak / 64) / 2u + (unsigned)e * 17u) % (unsigned)len);
+            vs_gfx_rect(ex + 7, ey + 8, 2, len, BG);
+            vs_gfx_rect(ex + 7, ey + 8 + pos, 2, 4, INK);
+            vs_gfx_rect(ex + 5, ey + 12 + pos, 6, 3, BG);          /* the drop */
         }
     }
-    int lw = 40 + peak * 160 / 255;                                  /* a line that breathes with the output */
-    vs_gfx_rect(VS_W / 2 - lw / 2, 184, lw, 2, BG);
-    mm_words(0, 194, 11, 3, 0, BG, now);
-    vs_gfx_hline(0, 227, VS_W, BG);
-    vs_gfx_text_center(VS_W / 2, 230, "HOME: BACK TO THE GRID", BG, 1);
+    /* his words, flipping in */
+    vs_gfx_rect(0, 166, VS_W, VS_H - 166, BG);
+    static const char *shown; static uint32_t shown_at;
+    const char *say = home_line(now);
+    if (say != shown) { shown = say; shown_at = now; }
+    int flipping = now - shown_at < 260u;
+    char ln[4][24]; int len[4] = { 0, 0, 0, 0 }, nl = 0;
+    for (const char *p = say; *p && nl < 4;) {
+        if (*p == ' ' || *p == '\n') { ++p; continue; }
+        int wl = 0;
+        while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
+        if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 4) break; }
+        else if (len[nl]) ln[nl][len[nl]++] = ' ';
+        for (int k = 0; k < wl && len[nl] < 23; ++k) ln[nl][len[nl]++] = p[k];
+        p += wl;
+    }
+    int lines = nl < 4 ? nl + 1 : 4, scale = lines > 3 ? 1 : 2, lh = scale == 2 ? 21 : 12;
+    int y0 = 166 + (VS_H - 166 - lines * lh) / 2 + 2;
+    for (int i = 0; i < lines; ++i) {
+        ln[i][len[i]] = 0;
+        if (flipping)                                               /* the letters spin before they settle */
+            for (int c = 0; c < len[i]; ++c)
+                if (ln[i][c] != ' ' && (int)(vs_gfx_rand() % 260u) > (int)(now - shown_at)) ln[i][c] = (char)('A' + vs_gfx_rand() % 26u);
+        vs_gfx_text_center(VS_W / 2, y0 + i * lh, ln[i], INK, scale);
+    }
     vs_crt_state.shake = kick > 220 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
 }
 
@@ -523,6 +646,7 @@ void vs_ui_draw(uint32_t now)
     if (!ui.stopped_at) ui.stopped_at = now;
     ui.was_running = run;
     if (run) ui.ever_played = 1;
+    hits_update(now);
     if (ui.view == VIEW_BOOT) { draw_boot(now); return; }
     vs_gfx_clear(BG);
     switch (ui.view) {

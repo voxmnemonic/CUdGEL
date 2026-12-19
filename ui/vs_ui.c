@@ -71,6 +71,8 @@ static struct {
     uint32_t well_t, well_last; uint8_t well_verse;
     int song_cur, song_top; uint8_t song_from;        /* SONG page: cursor, scroll, start entry */
     uint8_t knob_focus;                               /* the last of K1-K4 turned */
+    uint8_t pick;                                     /* clean look: the entry K1 has picked */
+    uint32_t knob_at;                                 /* when a knob last turned */
 } ui;
 
 /* Boot fire: third-resolution heat field (3x3 screen pixels per cell), 0..15 */
@@ -342,10 +344,12 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (press & (1u << VS_B_SEQ)) ui.view = VIEW_SEQ;
     if (press & (1u << VS_B_ENV)) {
         if (ui.view == VIEW_SOUND) ui.sound_page = (ui.sound_page + 1) % N_SOUND;
+        if (ui.view == VIEW_SOUND) ui.pick = 0;             /* ENV again: the next group, from its top */
         ui.view = VIEW_SOUND;
     }
     if (press & (1u << VS_B_FX)) {
         if (ui.view == VIEW_FX) ui.fx_page = (ui.fx_page + 1) % N_FX;
+        if (ui.view == VIEW_FX) ui.pick = 0;
         ui.view = VIEW_FX;
     }
     if (press & (1u << VS_B_GLO)) ui.view = ui.view == VIEW_GLO ? VIEW_SONG : VIEW_GLO;   /* GLO again: SONG */
@@ -451,6 +455,27 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         ui.prev_buttons = in->buttons;
         return;
     }
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    /* The clean look's list pages: K1 picks what to change, K2 changes it.
+     * Map that onto the four-knob logic below, as if the picked knob turned. */
+    struct vs_input mapped = *in;
+    if (ui.view == VIEW_SOUND || ui.view == VIEW_FX || ui.view == VIEW_GLO || ui.view == VIEW_MIX || ui.view == VIEW_BASS) {
+        int pick = in->enc[2], d = in->enc[3];
+        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
+        if (pick) {
+            int dd = pick > 0 ? 1 : -1;
+            if (ui.view == VIEW_SOUND || ui.view == VIEW_FX) {
+                int *pg = ui.view == VIEW_SOUND ? &ui.sound_page : &ui.fx_page;
+                int n = 4 * (ui.view == VIEW_SOUND ? N_SOUND : N_FX), i = (*pg * 4 + ui.pick + dd + n) % n;
+                *pg = i / 4; ui.pick = (uint8_t)(i % 4);
+            } else if (ui.view == VIEW_GLO) ui.pick = (uint8_t)((ui.pick + dd + 4) % 4);
+            else ui.track = (ui.track + dd + VS_TRACKS) % VS_TRACKS;
+        }
+        if (d) mapped.enc[2 + (ui.view == VIEW_MIX || ui.view == VIEW_BASS ? (ui.track & 3) : ui.pick)] = (int16_t)d;
+    }
+    for (int k = 2; k < 6; ++k) if (in->enc[k]) ui.knob_at = now;
+    in = &mapped;
+#endif
     for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     if (in->enc[0]) {
         ui.track = (ui.track + (in->enc[0] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
@@ -458,8 +483,8 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (in->enc[1]) vs_mparam_set(VS_M_TEMPO, st->mparam[VS_M_TEMPO] + in->enc[1]);
     if (in->enc[6]) {
         int d = in->enc[6] > 0 ? 1 : -1;
-        if (ui.view == VIEW_SOUND) ui.sound_page = (ui.sound_page + d + N_SOUND) % N_SOUND;
-        else if (ui.view == VIEW_FX) ui.fx_page = (ui.fx_page + d + N_FX) % N_FX;
+        if (ui.view == VIEW_SOUND) ui.sound_page = (ui.sound_page + d + N_SOUND) % N_SOUND, ui.pick = 0;
+        else if (ui.view == VIEW_FX) ui.fx_page = (ui.fx_page + d + N_FX) % N_FX, ui.pick = 0;
         else { ui.step_page += d; if (ui.step_page < 0) ui.step_page = 0; if (ui.step_page > 3) ui.step_page = 3; }
     }
     if (ui.hold_key >= 0) {        /* a held step: knobs lock that step's sound, or set its note */

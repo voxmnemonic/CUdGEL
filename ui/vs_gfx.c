@@ -5,7 +5,7 @@
 #include "vs_config.h"   /* build variants (written by assemble_firmware.sh) */
 #endif
 
-uint8_t vs_fb[VS_W * VS_H];
+uint8_t vs_fb[VS_W * VS_H] __attribute__((aligned(4)));
 uint8_t vs_scratch[VS_SCRATCH_BYTES] __attribute__((aligned(4)));
 struct vs_crt vs_crt_state = { -40, 0, 0, 0 };
 
