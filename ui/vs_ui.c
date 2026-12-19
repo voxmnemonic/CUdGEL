@@ -63,6 +63,7 @@ static struct {
     uint8_t scene_fire_ready; uint32_t fire_at;
     /* SCL / ARP: a tap opens BASS / MIXER, held with a step key they edit */
     uint32_t scl_at, arp_at; uint8_t scl_used, arp_used;
+    uint32_t edit_at; uint8_t edit_used, keys;          /* clean: a tap of EDIT = KEYS mode */
     /* a held step key: K1-K4 set its note; released untouched, an on step turns off */
     int hold_key, hold_step, hold_track; uint8_t hold_was_on, hold_edit;
     /* LFO: a tap opens SENDS; held on its own, Possession (a glitching 1/16 beat repeat) */
@@ -373,6 +374,15 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (press & (1u << VS_B_OCT_DOWN)) cat_step(pg, np, -1);
         press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
     }
+    /* A tap of EDIT on its own: KEYS, the white keys play the selected track
+     * in the scale (and record its notes while REC and PLAY are on). Held
+     * with another control, EDIT does what it always did. */
+    if (press & (1u << VS_B_EDIT)) { ui.edit_at = now; ui.edit_used = 0; }
+    if ((held & (1u << VS_B_EDIT)) && ((press & ~(1u << VS_B_EDIT)) || kpress)) ui.edit_used = 1;
+    if ((release & (1u << VS_B_EDIT)) && !ui.edit_used && now - ui.edit_at < 500u) {
+        ui.keys = !ui.keys;
+        vs_ui_notice(ui.keys ? "KEYS: WHITE KEYS PLAY NOTES" : "KEYS OFF: WHITE KEYS = STEPS", now, 1400);
+    }
     /* EDIT + SEQ: clear the whole pattern, every track (press twice) */
     if ((press & (1u << VS_B_SEQ)) && (held & (1u << VS_B_EDIT)) && confirmed(10, now, "CLEAR PATTERN: AGAIN")) {
         for (int t = 0; t < VS_TRACKS; ++t) {
@@ -452,6 +462,9 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             continue;
         }
         ui.track = b;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+        if (ui.keys) { if (!vs_running()) vs_trigger_note((unsigned)b, 100, 0); continue; }   /* KEYS: pick who plays */
+#endif
         if (ui.live) {
             int acc = (held & (1u << VS_B_LFO)) != 0;
             if (acc) ui.lfo_used = 1;
@@ -483,6 +496,17 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             }
         }
         else if (ui.view == VIEW_USHER && !(held & (1u << VS_B_HOME))) continue;   /* the room is for watching */
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+        else if (ui.keys && !(held & ~(1u << VS_B_LFO))) {   /* KEYS: key i = scale note i */
+            int acc = (in->buttons & (1u << VS_B_LFO)) != 0;
+            if (acc) ui.lfo_used = 1;
+            vs_trigger_note((unsigned)ui.track, acc ? 127 : 100, (unsigned)i);
+            if (ui.live && vs_running()) vs_record_note((unsigned)ui.track, (unsigned)acc, (unsigned)i);
+            char b[12], nm[6]; vs_note_name((unsigned)ui.track, (unsigned)i, nm);
+            scopy(b, ui.live && vs_running() ? "REC " : "", sizeof b); scat(b, nm, sizeof b);
+            vs_ui_notice(b, now, 500);
+        }
+#endif
         else step_press(i, held, now);
     }
 
@@ -1532,6 +1556,9 @@ void vs_ui_leds(uint8_t out[41])
     out[VS_B_SAVE] = ui.view == VIEW_FILE;
     out[VS_B_HOME] = ui.view == VIEW_USHER;
     out[VS_B_SCL] = ui.view == VIEW_BASS;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    out[VS_B_EDIT] = ui.keys;
+#endif
     out[VS_B_ARP] = ui.view == VIEW_MIX;
     out[VS_B_LFO] = ui.possessed ? (ui.frame & 2u) != 0 : ui.view == VIEW_SENDS;
     struct vs_pattern *p = pat();

@@ -66,6 +66,7 @@ static void bottom(uint32_t now, const char *hint)
     vs_gfx_rect(0, 224, VS_W, 16, BG);
     int x0 = 0;
     if (ui.live) { vs_gfx_rect(0, 225, 34, 15, INK); vs_gfx_text_bold(4, 229, "LIVE", BG, 1); x0 = 36; }
+    if (ui.keys) { vs_gfx_rect(x0, 225, 34, 15, INK); vs_gfx_text_bold(x0 + 3, 229, "KEYS", BG, 1); x0 += 36; }
     if ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0]) {     /* notices: a solid bar */
         vs_gfx_rect(x0, 225, VS_W - x0, 15, INK);
         vs_gfx_text_center((x0 + VS_W) / 2, 229, ui.notice, BG, 1);
@@ -220,7 +221,7 @@ static void draw_seq(uint32_t now)
 static void bottom_mm(uint32_t now, int hint_k)
 {
     (void)hint_k;
-    if (ui.live || ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0])) { bottom(now, ""); return; }
+    if (ui.live || ui.keys || ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0])) { bottom(now, ui.keys ? "WHITE KEYS PLAY  LFO: ACCENT" : ""); return; }
     int speaking;
     const char *say = usher_say(now, &speaking);
     char line[80]; int n = 0;

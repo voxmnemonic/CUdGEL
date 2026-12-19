@@ -134,6 +134,7 @@ void vs_perf(unsigned mask);
 void vs_pattern_select(unsigned index);            /* queued to bar end if running */
 unsigned vs_pattern_pending(void);                 /* 0xff when none */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
+void vs_record_note(unsigned track, unsigned accent, unsigned note);   /* clean build: with its note */
 
 /* --- Read-back for the UI --- */
 unsigned vs_track_position(unsigned track);        /* current step index */

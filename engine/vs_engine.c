@@ -940,7 +940,12 @@ VS_CTRL void vs_scope_read(int8_t out[120])
     for (unsigned i = 0; i < 120; ++i) out[i] = scope[(uint8_t)(w - 120 + i)];
 }
 
+#if VS_SYNTH
+VS_CTRL void vs_record_hit(unsigned t, unsigned accent) { vs_record_note(t, accent, 0); }
+VS_CTRL void vs_record_note(unsigned t, unsigned accent, unsigned note)
+#else
 VS_CTRL void vs_record_hit(unsigned t, unsigned accent)
+#endif
 {
     if (t >= VS_TRACKS || !running) return;
     struct vs_pattern *p = &st.pattern[st.current];
@@ -952,7 +957,11 @@ VS_CTRL void vs_record_hit(unsigned t, unsigned accent)
         skip_tick[t] = target; skip_valid[t] = 1;   /* already heard it live */
     }
     unsigned pos = (unsigned)(target % len);
+#if VS_SYNTH
+    p->steps[t][pos] = (uint8_t)(VS_STEP_ON | (accent ? VS_STEP_ACCENT : 0) | (note & 15u) << 4);
+#else
     p->steps[t][pos] = (uint8_t)(VS_STEP_ON | (accent ? VS_STEP_ACCENT : 0));
+#endif
 }
 
 /* ------------------------------------------------------------------ */
