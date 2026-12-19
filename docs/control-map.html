@@ -96,6 +96,7 @@ td b{color:var(--ink)}
     <h2>Writing a pattern</h2>
     <dl class="recipe">
       <dt>Pick a track</dt><dd>Black keys 1–8, or turn SELECT.</dd>
+      <dt>Hear a sound</dt><dd>On a sound page (or SENDS, BASS, MIXER), tap the track's black key: it plays, even with the sequencer stopped.</dd>
       <dt>Turn a step on or off</dt><dd>Tap its white key. OCT− / OCT+ move between steps 1–16, 17–32, 33–48 and 49–64.</dd>
       <dt>Accent</dt><dd>Hold LFO, tap the step.</dd>
       <dt>Ratchet (roll)</dt><dd>Hold ARP, tap the step. Each tap cycles 1 → 2 → 3 → 4 hits.</dd>
@@ -216,7 +217,7 @@ const C = {
   "OCT-":{n:"OCT−",w:"Step page down",d:[["Tap","Previous 16 steps"],["EDIT +","Clear the track"]]},
   "OCT+":{n:"OCT+",w:"Step page up",d:[["Tap","Next 16 steps (up to 64)"],["EDIT +","Copy the pattern"]]},
   step:{n:"Steps 1–16",w:"White keys",d:[["Tap","Step on or off"],["Hold + K4 (grid)","Set its note"],["Hold + K1–K3 (grid)","Lock drive, type, decay"],["Hold + knob (sound page)","Lock that value"],["SENDS","Keys 1–8 switch a track's FX on or off"],["SONG","Keys 1–4: add, delete, song mode, start here"],["FILES","Keys 1–4: load, save, clear, new"]]},
-  track:{n:"Tracks 1–8",w:"Black keys",d:[["Tap","Select the track"],["LIVE","Play and record it"],["EDIT +","Mute it"]]},
+  track:{n:"Tracks 1–8",w:"Black keys",d:[["Tap","Select the track"],["Sound pages","Select and play it, to hear the shaping (works stopped)"],["LIVE","Play and record it"],["EDIT +","Mute it"]]},
   FILL:{n:"FILL",w:"Black key 9",d:[["Hold","Every hit rolls: ratchets doubled"]]},
   STUT:{n:"STUTTER",w:"Black key 10",d:[["Hold","Loops the current step"]]},
   BLAST:{n:"BLAST",w:"Black key 11",d:[["Hold","Slams every track's drive"],["9 + 10 + 11","Hold all three for a surprise"]]}
