@@ -88,9 +88,11 @@ struct vs_state {
     struct vs_lock lock[VS_PATTERNS][VS_LOCKS];   /* parameter locks (added in v7) */
     struct vs_song_step song[VS_SONG_LEN];        /* song (added in v8: keep last) */
     uint8_t song_len, song_on, song_stop;          /* entries; song mode; stop at the end (else loop) */
+    uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE (v11) */
 };
-/* Older saves are this struct cut short: v7 has no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
-#define VS_STATE_V7_BYTES (sizeof(struct vs_state) - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
+/* Older saves are this struct cut short: v8-v10 have no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
+#define VS_STATE_V10_BYTES (sizeof(struct vs_state) - VS_TRACKS * 8)
+#define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
 #define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
 #define VS_STATE_V5_BYTES (VS_STATE_V6_BYTES - 1)
 #define VS_STATE_V4_BYTES (VS_STATE_V5_BYTES - VS_TRACKS)
@@ -154,6 +156,15 @@ unsigned vs_sound_param(unsigned track, unsigned entry);
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);
 void vs_synth_migrate(struct vs_state *s, unsigned version);
+void vs_engine_new_project(void);   /* default sounds, every pattern empty, no song */
+/* LFOs: the panel task calls vs_lfo_tick often; it moves each track's sound
+ * around its settings without touching them. */
+void vs_lfo_tick(uint32_t now_ms);
+int vs_lfo_value(unsigned t, unsigned i);          /* -256..256, the LFO's output now */
+const char *vs_lfo_rate_name(unsigned r);          /* r < VS_LFO_RATES */
+const char *vs_lfo_shape_name(unsigned s);         /* s < VS_LFO_SHAPES */
+#define VS_LFO_RATES 8
+#define VS_LFO_SHAPES 5
 unsigned vs_scale_step(int d);
 unsigned vs_key_step(int d);                     /* the key: 0-11 = C-B, 12 = each track's TUNE */
 void vs_octave(unsigned track, int d);           /* TUNE an octave up (d > 0) or down */                   /* the step notes' scale: move it, and/or read it */

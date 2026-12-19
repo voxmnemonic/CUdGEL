@@ -9,10 +9,10 @@ The screen is black text on red, and it shows one thing at a time.
 - **Black keys 1–8** pick a track: KICK, SNAR, BASS, HATC (closed hat), HATO (open hat), TOM, 2OSC (a two-oscillator synth) and STMP (stomp).
 - **White keys** are 16 steps for the selected track. Tap one to turn the step on or off.
 - **OCT+ / OCT−** move between steps 1–16, 17–32, 33–48 and 49–64.
-- **K1–K4** are the four knobs. What they change is written on the screen.
+- **K1–K4** are the four knobs. What they change is written on the screen. Turn a knob quickly and it moves further with each click.
 - **The main encoder** also picks the track.
 
-A new project already has 8 demo patterns loaded. Press PLAY, then hold HOME and tap white keys 1–8 to hear them.
+The first project, IRON LITURGY, has 8 demo patterns loaded. Press PLAY, then hold HOME and tap white keys 1–8 to hear them. A new project (SAVE, then white key 4 twice) starts empty, with the default sounds.
 
 ## The pages
 
@@ -23,7 +23,7 @@ A new project already has 8 demo patterns loaded. Press PLAY, then hold HOME and
 | FX | Effects | Chorus, delay, reverb, master distortion and output. FX again for the next group |
 | GLO | Global | K1 tempo, K2 swing, K3 track length, K4 pattern |
 | GLO twice | Song | Chain patterns into a song (see below) |
-| LFO (tap) | Sends | White keys 1–8 send each track to the effects or not. K1–K3 set the chorus, delay and reverb amounts, K4 picks the track |
+| LFO (tap) | LFO | Two LFOs for the selected track (see below). LFO again (or OCT+/−) switches between LFO 1 and LFO 2 |
 | ARP (tap) | Mixer | K1 picks a track, K2 sets its volume |
 | SCL (tap) | Corrupt | Mangles the track (see below) |
 | EDIT (tap) | Keys | Play the track like a keyboard (see below) |
@@ -32,7 +32,7 @@ A new project already has 8 demo patterns loaded. Press PLAY, then hold HOME and
 
 Tap the same button again to go back to the grid.
 
-On the sound, sends and mixer pages, a black key also plays that track, so you can hear what you're changing even when stopped.
+On the sound, LFO and mixer pages, a black key also plays that track, so you can hear what you're changing even when stopped.
 
 ## Making a beat
 
@@ -44,24 +44,39 @@ On the sound, sends and mixer pages, a black key also plays that track, so you c
 - **Change one step's sound (a "lock"):** hold a step and turn a knob. On the grid, K1–K3 lock drive, type and decay. On a sound page, K1–K4 lock that page's settings. You get 16 locks per pattern.
 - **Clear a step's locks:** hold EDIT and tap the step.
 - **Mute a track:** hold EDIT and tap its black key.
-- **Clear the track:** EDIT + OCT−.
+- **Clear the track:** hold EDIT and press OCT− twice.
 - **Clear the whole pattern:** EDIT + SEQ, pressed twice.
 - **Copy the pattern to the next slot:** EDIT + OCT+.
+- Holding EDIT on the grid lists these combos at the bottom of the screen.
 - **Change pattern (1–16):** hold HOME and tap a white key. While playing, the change waits for the end of the bar. Press SEQ afterwards to get back to the grid.
 
 ## Playing live
 
-- **REC** turns on live mode. The black keys then play the drums, and while PLAY is running they record into the pattern.
+- **REC** turns on live mode. The black keys then play the drums, and while PLAY is running they record into the pattern. The grid follows the playhead through steps 1–64, so you can record a whole long track in one take (set its length with GLO K3 or SCL + step).
 - **EDIT (tap)** opens the Keys page and turns the white keys into a keyboard for the selected track. K1 sets the key, K2 the scale (minor, phrygian, locrian, dorian and more), K3 the octave and K4 the track. OCT+/− also shift the octave. Hold a key and the synth note keeps sounding. With REC and PLAY both on, what you play gets recorded. Tap EDIT again to go back to the grid with the keyboard still on, and once more to turn it off.
 - **Hold black key 9:** SWARM (every hit ratchets)
 - **Hold black key 10:** RELAPSE (loops the current step)
 - **Hold black key 11:** RUPTURE (slams the distortion)
 - **Hold LFO on its own:** POSSESSED. A small piece of the pattern loops and crawls forward, sometimes backwards. Let go and the pattern comes back right on the beat.
 
+## LFOs (tap LFO)
+
+Every track has two LFOs. Each one moves one of the track's sound settings up and down in time with the tempo.
+- **K1 DEST:** which setting it moves (any of the track's sound settings, or OFF).
+- **K2 RATE:** how fast, from 1/16 to 8 bars. It restarts with the bar when you press PLAY.
+- **K3 DEPTH:** how far, and in which direction. 0 turns it off.
+- **K4 SHAPE:** sine, triangle, saw, square or random.
+
+The LFO moves the sound without changing your setting, so a save keeps what you set. The small block on the DEPTH bar shows where the LFO is now. Hold LFO on its own for POSSESSED, as before.
+
 ## Corrupt (tap SCL)
 
-Each white key mutates the selected track a little: hits move, notes slip, steps stutter, get erased or appear. Press the same key again to undo it.
-K1 picks the track, K2 how much changes, and K3 the type of change.
+Corrupt messes up the selected track on purpose. Every white key is a different random change.
+1. Pick the track with K1 (or a black key).
+2. Pick how many steps a key changes with K2 (STEPS).
+3. Pick what kind of change with K3 (MODE). The bottom line says what the mode does: DRIFT slides hits, SLIP moves notes, STUTTER adds rolls, ERASE removes hits, SPAWN adds hits, ACCENT flips accents, and ALL mixes them.
+4. Tap any white key. The changed steps flicker, and the top right says how many changed.
+5. Tap the same key again to undo it. Tap a different key to keep the change and add another one on top.
 
 ## Song mode (press GLO twice)
 

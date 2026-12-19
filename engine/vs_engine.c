@@ -788,8 +788,10 @@ VS_CTRL void vs_engine_load_defaults(void)
         for (unsigned p = 0; p < VS_NPARAM; ++p) st.param[t][p] = default_kit[t][p];
     for (unsigned p = 0; p < VS_NMPARAM; ++p) st.mparam[p] = default_master[p];
     st.mute = 0; st.current = 0;
-    static const char untitled[VS_NAME_LEN] = { 'U','N','T','I','T','L','E','D',' ',' ',' ',' ' };
-    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = untitled[i];
+    static const char title[VS_NAME_LEN] = { 'I','R','O','N',' ','L','I','T','U','R','G','Y' };
+    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
+    for (unsigned t = 0; t < VS_TRACKS; ++t)
+        for (unsigned i = 0; i < 2; ++i) { st.lfo[t][i][0] = 0; st.lfo[t][i][1] = 3; st.lfo[t][i][2] = 64; st.lfo[t][i][3] = 0; }
     st.slot = 0xff;
     for (unsigned t = 0; t < VS_TRACKS; ++t) st.bass[t] = 0;
     st.bass[0] = 40; st.bass[5] = 30;          /* a little extra weight on kick and tom */
@@ -811,6 +813,77 @@ VS_CTRL void vs_engine_load_defaults(void)
     }
     syn2_patch(st.param[VS_SYN2_T]);
     load_demo();
+}
+
+/* NEW PROJECT: the default kit, nothing in any pattern, no song */
+VS_CTRL void vs_engine_new_project(void)
+{
+    vs_engine_load_defaults();
+    for (unsigned i = 0; i < VS_PATTERNS; ++i)
+        for (unsigned t = 0; t < VS_TRACKS; ++t) {
+            st.pattern[i].length[t] = 16;
+            for (unsigned s = 0; s < VS_MAX_STEPS; ++s) st.pattern[i].steps[t][s] = 0;
+        }
+    for (unsigned q = 0; q < VS_PATTERNS; ++q)
+        for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
+    st.song_len = 0;
+    static const char title[VS_NAME_LEN] = { 'N','E','W',' ','F','L','E','S','H',' ',' ',' ' };
+    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
+}
+
+/* ---- LFOs (panel task) ----
+ * Each track has two. DEST is one of the track's sound entries (as its
+ * pages list them), RATE a note length synced to the tempo, DEPTH up to
+ * +-64 steps of that parameter, SHAPE sine, triangle, saw, square or
+ * random. They move the track's working sound (coef) and leave its
+ * settings alone, so a save keeps what you set. */
+static const uint8_t lfo_16ths[VS_LFO_RATES] = { 1, 2, 4, 8, 16, 32, 64, 128 };
+static const char *const lfo_rate_text[VS_LFO_RATES] = { "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
+static const char *const lfo_shape_text[VS_LFO_SHAPES] = { "SINE", "TRI", "SAW", "SQUARE", "RANDOM" };
+const char *vs_lfo_rate_name(unsigned r) { return lfo_rate_text[r < VS_LFO_RATES ? r : 0]; }
+const char *vs_lfo_shape_name(unsigned s) { return lfo_shape_text[s < VS_LFO_SHAPES ? s : 0]; }
+static int16_t lfo_out[VS_TRACKS][2], lfo_rnd[VS_TRACKS][2];
+static uint16_t lfo_last[VS_TRACKS][2];
+static uint8_t lfo_was;                               /* tracks the LFOs moved last time */
+static uint32_t lfo_t0, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
+int vs_lfo_value(unsigned t, unsigned i) { return t < VS_TRACKS && i < 2 ? lfo_out[t][i] : 0; }
+VS_CTRL void vs_lfo_tick(uint32_t now)
+{
+    if (running != lfo_run) { lfo_run = running; if (running) lfo_t0 = now; }   /* PLAY: in step with the bar */
+    if (now - lfo_at < 12u) return;
+    lfo_at = now;
+    uint64_t q16 = (uint64_t)(now - lfo_t0) * st.mparam[VS_M_TEMPO] * 4u * 65536u / 60000u;   /* 16ths, Q16 */
+    uint8_t moved = 0;
+    for (unsigned t = 0; t < VS_TRACKS; ++t) {
+        uint8_t p[VS_NPARAM];
+        int any = 0;
+        for (unsigned i = 0; i < 2; ++i) {
+            const uint8_t *l = st.lfo[t][i];
+            unsigned ph = (unsigned)((q16 / lfo_16ths[l[1] % VS_LFO_RATES]) & 0xffffu);
+            int v;
+            switch (l[3]) {
+            case 1: v = ph < 32768u ? (int)(ph >> 6) - 256 : 768 - (int)(ph >> 6); break;   /* TRI */
+            case 2: v = 256 - (int)(ph >> 7); break;                                          /* SAW, falling */
+            case 3: v = ph < 32768u ? 256 : -256; break;                                      /* SQUARE */
+            case 4:                                                                           /* RANDOM, held */
+                if (ph < lfo_last[t][i]) {
+                    lfo_seed ^= lfo_seed << 13; lfo_seed ^= lfo_seed >> 17; lfo_seed ^= lfo_seed << 5;
+                    lfo_rnd[t][i] = (int16_t)((int)(lfo_seed >> 20 & 511) - 256);
+                }
+                v = lfo_rnd[t][i]; break;
+            default: v = lut_sin((uint32_t)ph << 16) >> 16; break;                            /* SINE */
+            }
+            lfo_last[t][i] = (uint16_t)ph;
+            lfo_out[t][i] = (int16_t)v;
+            if (!l[0] || l[0] > VS_NPARAM || l[2] == 64) continue;
+            if (!any) { for (unsigned k = 0; k < VS_NPARAM; ++k) p[k] = st.param[t][k]; any = 1; }
+            unsigned d = vs_sound_param(t, l[0] - 1u);
+            p[d] = (uint8_t)clampi32(p[d] + ((int)l[2] - 64) * v / 256, 0, 127);
+        }
+        if (any) { compute_coef(&coef[t], p, t); moved |= (uint8_t)(1u << t); }
+        else if (lfo_was >> t & 1u) compute_coef(&coef[t], st.param[t], t);   /* let go: back to its settings */
+    }
+    lfo_was = moved;
 }
 
 void vs_engine_apply_all(void)
@@ -1870,12 +1943,16 @@ VS_CTRL void vs_synth_migrate(struct vs_state *s, unsigned version)
         p[VS_SNAP] = 0; p[VS_PDEC] = 0; p[VS_NOISE] = 0; p[VS_NZDEC] = 0;
         p[VS_NZTONE] = p[VS_DECAY]; p[VS_HOLD] = 0; p[VS_CLICK] = 0;
     }
-    syn2_patch(s->param[VS_SYN2_T]);                /* before 2OSC (v10): PLCK's drum settings mean nothing to it */
+    const int pre2 = version < 10u;                 /* before 2OSC: PLCK's drum settings mean nothing to it */
+    if (pre2) syn2_patch(s->param[VS_SYN2_T]);
+    if (version < 11u)                              /* before LFOs: both off */
+        for (unsigned t = 0; t < VS_TRACKS; ++t)
+            for (unsigned i = 0; i < 2; ++i) { s->lfo[t][i][0] = 0; s->lfo[t][i][1] = 3; s->lfo[t][i][2] = 64; s->lfo[t][i][3] = 0; }
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) {
             struct vs_lock *l = &s->lock[q][i];
             if (l->step == 0xff) continue;
-            if (l->track == VS_SYN2_T) { l->step = 0xff; continue; }
+            if (pre2 && l->track == VS_SYN2_T) { l->step = 0xff; continue; }
             if (!old || l->track != VS_SYNTH_T) continue;
             switch (l->param) {
             case VS_NZTYPE: case VS_PAMT: case VS_PUNCH: case VS_SNAP: case VS_PDEC: case VS_NOISE:
@@ -1987,6 +2064,11 @@ VS_CTRL int vs_state_valid(const struct vs_state *s)
     if (s->slot >= VS_SLOTS && s->slot != 0xff) return 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t) if (s->bass[t] > 127) return 0;
     if (s->song_len > VS_SONG_LEN || s->song_on > 1 || s->song_stop > 1) return 0;
+    for (unsigned t = 0; t < VS_TRACKS; ++t)
+        for (unsigned i = 0; i < 2; ++i) {
+            const uint8_t *l = s->lfo[t][i];
+            if (l[0] > VS_NPARAM || l[1] >= VS_LFO_RATES || l[2] > 127 || l[3] >= VS_LFO_SHAPES) return 0;
+        }
     for (unsigned i = 0; i < s->song_len; ++i)
         if (s->song[i].pattern >= VS_PATTERNS || !s->song[i].bars || s->song[i].bars > 64) return 0;
     for (unsigned q = 0; q < VS_PATTERNS; ++q)

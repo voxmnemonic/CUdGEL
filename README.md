@@ -20,7 +20,8 @@ link to try it in the FM-1 emulator first.
 - Chorus, ping-pong delay, gated reverb, master distortion. Each track can be sent to the effects or not.
 - Performance: SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), a playable KEYS page with recording, and CORRUPT, which mutates a track one key at a time and undoes it with the same key.
 - Song mode (up to 64 entries) and 16 project slots with names.
-- A new project comes with 8 demo patterns: EBM DRIVE, BLOWOUT, BOOM, FACTORY LINE, PISTON, RIVET GUN, FURNACE and CATHEDRAL OF RUST.
+- Two tempo-synced LFOs per track (any sound setting, five shapes).
+- The first project, IRON LITURGY, comes with 8 demo patterns (a new project starts empty): EBM DRIVE, BLOWOUT, BOOM, FACTORY LINE, PISTON, RIVET GUN, FURNACE and CATHEDRAL OF RUST.
 
 ## Before you flash
 
