@@ -321,6 +321,22 @@ static void file_action(int act, uint32_t now)
     }
 }
 
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+/* One step through a list of groups of four: a parameter, or a whole group */
+static void list_step(int *page, int pages, int d, int group)
+{
+    if (group) { *page = (*page + d + pages) % pages; ui.pick = 0; return; }
+    int n = pages * 4, i = (*page * 4 + ui.pick + d + n) % n;
+    *page = i / 4; ui.pick = (uint8_t)(i % 4);
+}
+/* the parameter a sound-page entry edits (BASS is a synth in this build) */
+#define SOUND_P(k) ((int)vs_sound_param((unsigned)ui.track, (unsigned)(ui.sound_page * 4 + (k))))
+#define PARAM_NAME(t, p) vs_param_label((unsigned)(t), (unsigned)(p))
+#else
+#define SOUND_P(k) (ui.sound_page * 4 + (k))
+#define PARAM_NAME(t, p) vs_param_name((unsigned)(p))
+#endif
+
 void vs_ui_update(const struct vs_input *in, uint32_t now)
 {
     struct vs_state *st = vs_state();
@@ -342,6 +358,24 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         vs_ui_notice(ui.live ? "LIVE: BLACK KEYS PLAY" : "LIVE OFF", now, 1100);
     }
     if (press & (1u << VS_B_SEQ)) ui.view = VIEW_SEQ;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    /* The clean look's list pages step by taps: ENV (or FX) again = the next
+     * parameter, OCT+/OCT- = the next/previous group. Any knob changes it. */
+    if (press & (1u << VS_B_ENV)) {
+        if (ui.view == VIEW_SOUND) list_step(&ui.sound_page, N_SOUND, 1, 0);
+        ui.view = VIEW_SOUND;
+    }
+    if (press & (1u << VS_B_FX)) {
+        if (ui.view == VIEW_FX) list_step(&ui.fx_page, N_FX, 1, 0);
+        ui.view = VIEW_FX;
+    }
+    if ((ui.view == VIEW_SOUND || ui.view == VIEW_FX) && !(held & (1u << VS_B_EDIT))) {
+        int *pg = ui.view == VIEW_SOUND ? &ui.sound_page : &ui.fx_page, np = ui.view == VIEW_SOUND ? N_SOUND : N_FX;
+        if (press & (1u << VS_B_OCT_UP)) list_step(pg, np, 1, 1);
+        if (press & (1u << VS_B_OCT_DOWN)) list_step(pg, np, -1, 1);
+        press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
+    }
+#else
     if (press & (1u << VS_B_ENV)) {
         if (ui.view == VIEW_SOUND) ui.sound_page = (ui.sound_page + 1) % N_SOUND;
         if (ui.view == VIEW_SOUND) ui.pick = 0;             /* ENV again: the next group, from its top */
@@ -352,6 +386,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (ui.view == VIEW_FX) ui.pick = 0;
         ui.view = VIEW_FX;
     }
+#endif
     if (press & (1u << VS_B_GLO)) ui.view = ui.view == VIEW_GLO ? VIEW_SONG : VIEW_GLO;   /* GLO again: SONG */
     /* SCL / ARP: a quick tap on its own opens BASS / MIXER (tap again: grid) */
     if (press & (1u << VS_B_SCL)) { ui.scl_at = now; ui.scl_used = 0; }
@@ -461,14 +496,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     struct vs_input mapped = *in;
     if (ui.view == VIEW_SOUND || ui.view == VIEW_FX || ui.view == VIEW_GLO || ui.view == VIEW_MIX || ui.view == VIEW_BASS) {
         int pick = in->enc[2], d = in->enc[3];
+        if (ui.view == VIEW_SOUND || ui.view == VIEW_FX) { d = in->enc[2] + in->enc[3] + in->enc[4] + in->enc[5]; pick = 0; }   /* taps pick */
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         if (pick) {
             int dd = pick > 0 ? 1 : -1;
-            if (ui.view == VIEW_SOUND || ui.view == VIEW_FX) {
-                int *pg = ui.view == VIEW_SOUND ? &ui.sound_page : &ui.fx_page;
-                int n = 4 * (ui.view == VIEW_SOUND ? N_SOUND : N_FX), i = (*pg * 4 + ui.pick + dd + n) % n;
-                *pg = i / 4; ui.pick = (uint8_t)(i % 4);
-            } else if (ui.view == VIEW_GLO) ui.pick = (uint8_t)((ui.pick + dd + 4) % 4);
+            if (ui.view == VIEW_GLO) ui.pick = (uint8_t)((ui.pick + dd + 4) % 4);
             else ui.track = (ui.track + dd + VS_TRACKS) % VS_TRACKS;
         }
         if (d) mapped.enc[2 + (ui.view == VIEW_MIX || ui.view == VIEW_BASS ? (ui.track & 3) : ui.pick)] = (int16_t)d;
@@ -492,7 +524,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             int d = in->enc[2 + k];
             if (!d) continue;
             int p = -1;                                       /* -1: the note */
-            if (ui.view == VIEW_SOUND) p = ui.sound_page * 4 + k;
+            if (ui.view == VIEW_SOUND) p = SOUND_P(k);
             else if (ui.view == VIEW_SEQ && k < 3) { static const uint8_t ql[3] = { VS_DRIVE, VS_DTYPE, VS_DECAY }; p = ql[k]; }
             uint8_t *sp = &pat()->steps[ui.hold_track][ui.hold_step];
             *sp |= VS_STEP_ON;
@@ -518,7 +550,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
                     continue;
                 }
                 vs_value_format((unsigned)ui.hold_track, (unsigned)p, v, nm);
-                scopy(b, "LOCK ", sizeof b); scat(b, vs_param_name((unsigned)p), sizeof b);
+                scopy(b, "LOCK ", sizeof b); scat(b, PARAM_NAME(ui.hold_track, p), sizeof b);
                 scat(b, " ", sizeof b); scat(b, nm, sizeof b);
             }
             vs_ui_notice(b, now, 900);
@@ -529,7 +561,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (!d) continue;
         if (d > 2 || d < -2) d *= 2;
         if (ui.view == VIEW_SOUND || (ui.view == VIEW_SENDS && k < 3)) {
-            int p = ui.view == VIEW_SENDS ? VS_CHO + k : ui.sound_page * 4 + k, step = param_step(p);
+            int p = ui.view == VIEW_SENDS ? VS_CHO + k : SOUND_P(k), step = param_step(p);
             int v = st->param[ui.track][p];
             v = step > 1 ? snap(v, step) + (d > 0 ? step : -step) : v + d;
             vs_param_set((unsigned)ui.track, (unsigned)p, v);

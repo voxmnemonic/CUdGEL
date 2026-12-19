@@ -31,7 +31,15 @@
 #define VS_SLOT_BYTES   (VS_SLOT_SECTORS * FM1_FLASH_SECTOR_BYTES)
 #define VS_MAGIC        0x54564c56u   /* "VLVT": working copy (A/B) */
 #define VS_PMAGIC       0x50564c56u   /* "VLVP": project slot */
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+/* 9 (clean build): the same layout, but BASS is a synth; older saves load and
+ * their bass is turned into a synth patch */
+#define VS_VERSION      9u
+#define VS_SAME_SIZE(v) ((v) == VS_VERSION || (v) == 8u)
+#else
 #define VS_VERSION      8u   /* 8: song appended; v7, v6, v5 and v4 saves still load */
+#define VS_SAME_SIZE(v) ((v) == VS_VERSION)
+#endif
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
 _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
@@ -51,7 +59,7 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (fm1_flash_read(at, h, sizeof *h) != FM1_FLASH_OK) return -1;
     if (h->magic != magic) return -1;
     size_t bytes;
-    if (h->version == VS_VERSION && h->size == sizeof *s) bytes = sizeof *s;
+    if (VS_SAME_SIZE(h->version) && h->size == sizeof *s) bytes = sizeof *s;
     else if (h->version == 7u && h->size == VS_STATE_V7_BYTES) bytes = VS_STATE_V7_BYTES;
     else if (h->version == 6u && h->size == VS_STATE_V6_BYTES) bytes = VS_STATE_V6_BYTES;
     else if (h->version == 5u && h->size == VS_STATE_V5_BYTES) bytes = VS_STATE_V5_BYTES;   /* older saves */
@@ -65,6 +73,9 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    if (h->version != VS_VERSION) vs_synth_migrate(s);
+#endif
     return 0;
 }
 static int slot_read(unsigned slot, struct vs_header *h, struct vs_state *s)
@@ -152,7 +163,7 @@ static int project_info(unsigned slot, char name[13])
     name[0] = 0;
     if (slot >= VS_SLOTS || fm1_flash_read(at, &h, sizeof h) != FM1_FLASH_OK) return 0;
     if (h.magic != VS_PMAGIC) return 0;
-    if (!(h.version == VS_VERSION && h.size == sizeof(struct vs_state)) &&
+    if (!(VS_SAME_SIZE(h.version) && h.size == sizeof(struct vs_state)) &&
         !(h.version == 7u && h.size == VS_STATE_V7_BYTES) &&
         !(h.version == 6u && h.size == VS_STATE_V6_BYTES) &&
         !(h.version == 5u && h.size == VS_STATE_V5_BYTES) &&

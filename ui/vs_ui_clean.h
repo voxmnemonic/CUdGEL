@@ -243,8 +243,10 @@ static void picker(const char *head, const char *group, name_fn name, int n, int
 {
     top(head, now);
     int gx = 4 + chip(4, 19, group, 1, 1) + 6;
-    vs_gfx_text(gx, 21, "K1 PICK  K2 SET", INK, 1);
-    vs_gfx_text(VS_W - 4 - vs_gfx_text_width("ENV: NEXT", 1), 21, n > 4 ? "ENV: NEXT" : "", INK, 1);
+    if (n > 4) {        /* sound and FX: taps pick, any knob sets */
+        vs_gfx_text(gx, 21, ui.view == VIEW_FX ? "FX: NEXT" : "ENV: NEXT", INK, 1);
+        vs_gfx_text(VS_W - 4 - vs_gfx_text_width("OCT: GROUP", 1), 21, "OCT: GROUP", INK, 1);
+    } else vs_gfx_text(gx, 21, "K1 PICK  K2 SET", INK, 1);
     /* two above, the picked one, two below */
     int y = 36;
     for (int d = -2; d <= 2; ++d) {
@@ -277,10 +279,16 @@ static void picker(const char *head, const char *group, name_fn name, int n, int
     bottom_mm(now, 0);
 }
 
+static const char *sound_name(unsigned i)
+{
+    return vs_param_label((unsigned)ui.track, vs_sound_param((unsigned)ui.track, i));
+}
+
 static void draw_sound(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    int k = ui.pick & 3, p = ui.sound_page * 4 + k, val = s->param[ui.track][p], locked = 0;
+    int k = ui.pick & 3, e = ui.sound_page * 4 + k, p = (int)vs_sound_param((unsigned)ui.track, (unsigned)e);
+    int val = s->param[ui.track][p], locked = 0;
     if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
         int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
         if (lv >= 0) { val = lv; locked = 1; }
@@ -289,9 +297,12 @@ static void draw_sound(uint32_t now)
     char value[8]; vs_value_format((unsigned)ui.track, (unsigned)p, val, value);
     char head[32], n[4];
     scopy(head, vs_track_name((unsigned)ui.track), sizeof head); scat(head, "  SOUND  ", sizeof head);
-    sint(n, p + 1, 1); scat(head, n, sizeof head); scat(head, "/36", sizeof head);
+    const char *group = vs_sound_page((unsigned)ui.track, (unsigned)ui.sound_page);
+    if (group) scopy(head, "BASS  SYNTH  ", sizeof head);
+    else group = sound_pages[ui.sound_page];
+    sint(n, e + 1, 1); scat(head, n, sizeof head); scat(head, "/36", sizeof head);
     int curve = ui.sound_page == 5 || ui.sound_page == 6 ? ui.track : -2;
-    picker(head, sound_pages[ui.sound_page], vs_param_name, N_SOUND * 4, p, value, val, 127, locked, curve, now);
+    picker(head, group, sound_name, N_SOUND * 4, e, value, val, 127, locked, curve, now);
 }
 
 static void draw_fx(uint32_t now)
@@ -335,7 +346,7 @@ static void knob_card(uint32_t now)
     } else {
         int p = quick[k], val = s->param[t][p];
         if (held) { int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)t, (unsigned)p); if (lv >= 0) val = lv; }
-        scopy(label, vs_param_name((unsigned)p), sizeof label);
+        scopy(label, vs_param_label((unsigned)t, (unsigned)p), sizeof label);
         vs_value_format((unsigned)t, (unsigned)p, val, value); v = val;
     }
     int y0 = held ? 140 : 84, h = held ? 84 : 104;

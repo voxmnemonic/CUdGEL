@@ -147,6 +147,12 @@ VS_AUDIO_CODE void vs_render(int32_t *out_q23, unsigned frames); /* interleaved 
 
 /* --- Text helpers for the UI --- */
 const char *vs_param_name(unsigned p);
+/* Clean build only: the BASS track's synth pages. sound_param maps a page
+ * entry (page * 4 + k) to its parameter; sound_page is 0 for a drum track. */
+unsigned vs_sound_param(unsigned track, unsigned entry);
+const char *vs_sound_page(unsigned track, unsigned page);
+const char *vs_param_label(unsigned track, unsigned p);
+void vs_synth_migrate(struct vs_state *s);
 const char *vs_mparam_name(unsigned p);
 void vs_param_format(unsigned track, unsigned p, char out[8]);
 void vs_mparam_format(unsigned p, char out[8]);

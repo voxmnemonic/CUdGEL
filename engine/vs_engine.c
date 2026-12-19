@@ -12,6 +12,16 @@
 #include "vs_config.h"   /* build variants (written by assemble_firmware.sh) */
 #endif
 #include "vs_tables.h"
+/* The clean build's BASS track is a small subtractive synth: a wave, a
+ * resonant low-pass with its own ADSR, and an amp ADSR. It reuses the slots
+ * of the drum parameters it does not need (see syn_slot below), so saves
+ * and locks keep their layout. The main build is unchanged. */
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+#define VS_SYNTH 1
+#define VS_SYNTH_T 2
+#else
+#define VS_SYNTH 0
+#endif
 
 #define VS_INLINE static inline __attribute__((always_inline))
 /* One shared copy in RAM instead of an inlined copy at every call site:
@@ -167,6 +177,12 @@ struct vs_coef {
     struct vs_dirt d;
     int32_t cho, dly, vrb, duck, level, pan_l, pan_r;              /* Q24 */
     int32_t bass;                                                  /* Q24 low-shelf gain, 0..3 */
+#if VS_SYNTH
+    int syn, wave;                                                 /* the synth; SINE SAW SQR */
+    int32_t a_inc, a_sus, f_inc, f_sus;                            /* Q30: attack per sample, sustain */
+    int32_t a_dec, a_rel, f_dec, f_rel;                            /* Q30 per-sample decays */
+    int32_t cut, f_amt, f_acc, res_k;                              /* cutoff index Q16, env depths, Q16 */
+#endif
 };
 
 struct vs_voice {
@@ -180,6 +196,10 @@ struct vs_voice {
     int ratchet_left, ratchet_every, ratchet_count, ratchet_vel, note;
     const struct vs_coef *vc;                                      /* the sound this hit plays with */
     uint32_t rng;                                                  /* its own white-noise generator */
+#if VS_SYNTH
+    int32_t fenv, fbump;                                           /* filter env Q30, accent bump Q16 */
+    int astage, fstage;                                            /* 0 off, 1 attack, 2 decay/sustain, 3 release */
+#endif
 };
 
 static struct vs_state st;
@@ -407,6 +427,17 @@ VS_CTRL static uint32_t powseg_q30(uint32_t x)
     return x;
 }
 
+#if VS_SYNTH
+/* attack: 0 = at once, else up to 2 s, linear */
+VS_CTRL static int32_t syn_attack(int v) { return v ? (int32_t)(Q30 / (1 + v * v * 88200 / 16129)) : Q30; }
+/* the cutoff table in RAM for the audio side: tab_svf_g_q16, every 4th step */
+static const uint32_t syn_g[34] VS_AUDIO_DATA = {
+    700, 818, 955, 1115, 1302, 1520, 1775, 2073, 2421, 2828, 3302, 3857,
+    4506, 5264, 6152, 7191, 8409, 9838, 11519, 13500, 15844, 18632, 21967, 25998,
+    30931, 37081, 44954, 55429, 70199, 93049, 134591, 240780, 413778, 413778
+};
+#endif
+
 VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, const uint8_t *p, unsigned t)
 {
     {   int sm = tune_semi(p[VS_TUNE]);
@@ -462,6 +493,24 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->bass = st.bass[t] * st.bass[t] * 3120;             /* up to 3.0: about +12 dB */
     c->pmulN = powseg_q30(c->pmul); c->amulN = powseg_q30(c->amul);
     c->fmmulN = powseg_q30(c->fmmul); c->nzmulN = powseg_q30(c->nzmul);
+#if VS_SYNTH
+    c->syn = t == VS_SYNTH_T;
+    c->wave = 0;
+    if (c->syn) {
+        c->wave = (p[VS_NZTYPE] * 3) >> 7;
+        c->a_inc = syn_attack(p[VS_HOLD]); c->a_dec = (int32_t)tab_dec_d_q30[p[VS_DECAY]];
+        c->a_sus = p[VS_CLICK] * 8454660; c->a_rel = (int32_t)tab_dec_d_q30[p[VS_NZTONE]];
+        c->f_inc = syn_attack(p[VS_SNAP]); c->f_dec = (int32_t)tab_dec_d_q30[p[VS_PDEC]];
+        c->f_sus = p[VS_NOISE] * 8454660; c->f_rel = (int32_t)tab_dec_d_q30[p[VS_NZDEC]];
+        c->cut = p[VS_TONE] << 16;
+        c->f_amt = (p[VS_PAMT] - 64) * 131072;                /* +-64 steps of cutoff: up to 9 octaves */
+        c->f_acc = p[VS_PUNCH] << 15;                       /* an accent opens it up to 64 steps */
+        c->res_k = 131072 - p[VS_RES] * 127140 / 127;
+        /* the drum parts it does not use */
+        c->pamt_q16 = 0; c->snap = 0; c->noise = 0; c->click = 0; c->hold = 0; c->punch = 0; c->nz_type = 0;
+        if (!g) c->gate = 0;                                 /* LENGTH 0: a step */
+    }
+#endif
 }
 
 static __attribute__((noinline)) void recompute_track(unsigned t) { compute_coef(&coef[t], st.param[t], t); lock_buf[t] = -1; }
@@ -698,6 +747,17 @@ VS_CTRL void vs_engine_load_defaults(void)
     static const uint8_t demo_song[4][2] = { { 0, 4 }, { 1, 4 }, { 2, 2 }, { 0, 4 } };
     for (unsigned i = 0; i < 4; ++i) { st.song[i].pattern = demo_song[i][0]; st.song[i].bars = demo_song[i][1]; }
     st.song_len = 4; st.song_on = 0; st.song_stop = 0;
+#if VS_SYNTH
+    {   /* BASS: a saw through a squelchy low-pass */
+        static const uint8_t patch[][2] = {
+            { VS_NZTYPE, 64 }, { VS_SUB, 50 }, { VS_ACCENT, 70 }, { VS_INDEX, 0 },
+            { VS_TONE, 26 }, { VS_RES, 80 }, { VS_PAMT, 104 }, { VS_GATE, 0 }, { VS_PUNCH, 40 },
+            { VS_SNAP, 0 }, { VS_PDEC, 75 }, { VS_NOISE, 10 }, { VS_NZDEC, 50 },
+            { VS_HOLD, 0 }, { VS_DECAY, 80 }, { VS_CLICK, 90 }, { VS_NZTONE, 58 },
+            { VS_DRIVE, 45 }, { VS_VARY, 0 } };
+        for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) st.param[VS_SYNTH_T][patch[i][0]] = patch[i][1];
+    }
+#endif
     load_demo();
 }
 
@@ -856,6 +916,10 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
     const struct vs_coef *c = next_coef ? next_coef : &coef[t];
     next_coef = 0;
     v->vc = c;
+#if VS_SYNTH
+    const int32_t was_amp = v->amp;
+    const uint32_t was_car = v->car, was_mod = v->mod, was_sub = v->sub_ph;
+#endif
     int32_t vn = (int32_t)vel * 132104;
     v->gain = Q24 - MULQ(c->accent, Q24 - vn, 24);
     v->drive_boost = accent_step ? 65536u + (uint32_t)(MULQ(c->accent, K_Q24(0.6), 24) >> 8) : 65536u;
@@ -877,6 +941,17 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
         for (unsigned o = 0; o < VS_TRACKS; ++o)
             if (o != t && coef[o].choke == c->choke) voice[o].fade = FADE_Q30;
     }
+#if VS_SYNTH
+    v->astage = 0;
+    if (c->syn) {           /* attack from where it is, phases running on: no click */
+        v->amp = was_amp < 0 ? 0 : was_amp;
+        v->car = was_car; v->mod = was_mod; v->sub_ph = was_sub;
+        v->penv = 0; v->click = 0;
+        v->astage = v->fstage = 1;
+        v->fbump = accent_step ? c->f_acc : 0;
+        if (!c->gate) v->gate_left = (int)((m.step_q8 >> 8) - (m.step_q8 >> 11));   /* 7/8 of a step */
+    }
+#endif
 }
 
 VS_RARE void step_tick(void)
@@ -1041,7 +1116,11 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
     const struct vs_coef *c = v->vc ? v->vc : &coef[t];
     int32_t amp = v->amp, nz_env = v->nz_env, click = v->click;
     unsigned i = 0, n;
-    if (amp < ENV_FLOOR && nz_env < ENV_FLOOR && iabs(click) < CLICK_FLOOR) {
+    if (amp < ENV_FLOOR && nz_env < ENV_FLOOR && iabs(click) < CLICK_FLOOR
+#if VS_SYNTH
+        && v->astage != 1 && !(v->astage == 2 && c->a_sus)
+#endif
+        ) {
         v->amp = v->nz_env = v->click = 0;                  /* silent */
         goto done;
     }
@@ -1069,6 +1148,26 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         if (fm) i_s = MULQ(index, mod_env >> 6, 24);
         if (sub) s_s = MULQ(amp, sub, 24);
         if (nz_env && noise) q_s = MULQ(nz_env, noise, 24);
+#if VS_SYNTH
+        if (c->syn) {           /* the synth's two ADSRs, sample by sample */
+            int as = v->astage, fs = v->fstage;
+            int32_t fe = v->fenv;
+            const uint32_t fmmul = c->fmmul;
+            for (unsigned k = 0; k < len; ++k) {
+                if (gate_left > 0 && --gate_left == 0) as = fs = 3;
+                if (as == 1) { if (amp >= Q30 - c->a_inc) { amp = Q30; as = 2; } else amp += c->a_inc; }
+                else if (as == 2) amp = c->a_sus + MULQ(amp - c->a_sus, c->a_dec, 30);
+                else amp = MULQ(amp, c->a_rel, 30);
+                if (fs == 1) { if (fe >= Q30 - c->f_inc) { fe = Q30; fs = 2; } else fe += c->f_inc; }
+                else if (fs == 2) fe = c->f_sus + MULQ(fe - c->f_sus, c->f_dec, 30);
+                else fe = MULQ(fe, c->f_rel, 30);
+                if (mod_env) mod_env = MULQ(mod_env, fmmul, 30);
+                if (fade != Q30) amp = MULQ(amp, fade, 30);
+            }
+            if (as == 3 && amp < ENV_FLOOR) as = 0;
+            v->astage = as; v->fstage = fs; v->fenv = fe;
+        } else
+#endif
         if (len == SEG && hold_left == 0 && (gate_left == 0 || gate_left > (int)SEG)) {
             if (gate_left) gate_left -= SEG;
             amp = MULQ(amp, c->amulN, 30);
@@ -1144,8 +1243,17 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         } else mod_ph += mod_step * n;                  /* no FM: only its phase moves on */
         {
             int32_t ak = a_s, sk = s_s;
+#if VS_SYNTH
+            const int wave = c->wave;
+#endif
             for (unsigned k = 0; k < n; ++k) {
+#if VS_SYNTH
+                const uint32_t cph = car_ph + (fm ? (uint32_t)xb[k] : 0u);
+                int32_t car = wave == 0 ? lut_sin(cph) :
+                              wave == 1 ? (int32_t)cph >> 7 : ((int32_t)cph < 0 ? -K_Q24(0.7) : K_Q24(0.7));
+#else
                 int32_t car = lut_sin(car_ph + (fm ? (uint32_t)xb[k] : 0u));
+#endif
                 car_ph += inc;
                 if (ring) b_ring[k] = car;
                 int32_t x = MULQ(car, ak, 30);
@@ -1213,7 +1321,21 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         v->crush_n = crush_n; v->crush_v = crush_v;
     }
     {   /* 3: TONE + RES, BASS, DC blocker, level and pan, into the buses */
+#if VS_SYNTH
+        int32_t a1 = c->svf_a1, a2 = c->svf_a2, a3 = c->svf_a3;
+        if (c->syn) {           /* the cutoff where the filter envelope has it now */
+            int32_t ci = c->cut + v->fbump + (int32_t)(((int64_t)c->f_amt * v->fenv) >> 30);
+            ci = ci < 0 ? 0 : (ci > (127 << 16) ? (127 << 16) : ci);
+            const unsigned j = (unsigned)ci >> 18;
+            const int64_t g0 = syn_g[j], g = g0 + ((((int64_t)syn_g[j + 1] - g0) * ((ci >> 2) & 0xffff)) >> 16);
+            const int64_t den = 65536 + ((g * (g + c->res_k)) >> 16);
+            const int64_t q1 = ((int64_t)1 << 44) / den;
+            a1 = (int32_t)q1; a2 = (int32_t)((g * q1) >> 16); a3 = (int32_t)((g * a2) >> 16);
+        }
+        const int32_t bass = c->bass;
+#else
         const int32_t a1 = c->svf_a1, a2 = c->svf_a2, a3 = c->svf_a3, bass = c->bass;
+#endif
         const int32_t pan_l = c->pan_l, pan_r = c->pan_r, cho = c->cho, dly = c->dly, vrb = c->vrb;
         const int centre = pan_l == pan_r;                  /* PAN in the middle: one multiply for both sides */
         int32_t ic1 = v->ic1, ic2 = v->ic2, bass_lp = v->bass_lp, dc_x = v->dc_x, dc_y = v->dc_y;
@@ -1618,6 +1740,75 @@ VS_CTRL static void put_ms(char *o, int ms)
 
 const char *vs_param_name(unsigned p) { return p < VS_NPARAM ? param_names[p] : ""; }
 const char *vs_mparam_name(unsigned p) { return p < VS_NMPARAM ? mparam_names[p] : ""; }
+#if VS_SYNTH
+/* The BASS synth's pages: which parameter slot each entry uses */
+static const uint8_t syn_slot[VS_NPARAM] = {
+    /* OSC    */ VS_NZTYPE, VS_TUNE, VS_SUB, VS_ACCENT,
+    /* FM     */ VS_RATIO, VS_INDEX, VS_FMDEC, VS_FDBK,
+    /* FILTER */ VS_TONE, VS_RES, VS_PAMT, VS_PUNCH,
+    /* F.ENV  */ VS_SNAP, VS_PDEC, VS_NOISE, VS_NZDEC,
+    /* AMP    */ VS_HOLD, VS_DECAY, VS_CLICK, VS_NZTONE,
+    /* DIRT   */ VS_DRIVE, VS_DTYPE, VS_SHAPE, VS_BIAS,
+    /* GRIT   */ VS_BITS, VS_RATE, VS_MIX, VS_VARY,
+    /* SEND   */ VS_CHO, VS_DLY, VS_VRB, VS_DUCK,
+    /* OUT    */ VS_LEVEL, VS_PAN, VS_CHOKE, VS_GATE };
+static const char *const syn_pages[9] = { "OSC", "FM", "FILTER", "F.ENV", "AMP", "DIRT", "GRIT", "SEND", "OUT" };
+unsigned vs_sound_param(unsigned t, unsigned i) { return t == VS_SYNTH_T && i < VS_NPARAM ? syn_slot[i] : i; }
+const char *vs_sound_page(unsigned t, unsigned page) { return t == VS_SYNTH_T && page < 9 ? syn_pages[page] : 0; }
+const char *vs_param_label(unsigned t, unsigned p)
+{
+    if (t == VS_SYNTH_T) switch (p) {
+    case VS_NZTYPE: return "WAVE";
+    case VS_TONE: return "CUTOFF";
+    case VS_PAMT: return "ENV AMT";
+    case VS_PUNCH: return "ACC>CUT";
+    case VS_SNAP: return "F.ATTACK";
+    case VS_PDEC: return "F.DECAY";
+    case VS_NOISE: return "F.SUSTAIN";
+    case VS_NZDEC: return "F.RELEASE";
+    case VS_HOLD: return "ATTACK";
+    case VS_DECAY: return "DECAY";
+    case VS_CLICK: return "SUSTAIN";
+    case VS_NZTONE: return "RELEASE";
+    case VS_GATE: return "LENGTH";
+    case VS_VARY: return "DRIFT";
+    default: break;
+    }
+    return vs_param_name(p);
+}
+/* A save from before the synth: its BASS becomes a synth patch close to the
+ * FM bass it had (a sine through the same filter, the same decay). */
+VS_CTRL void vs_synth_migrate(struct vs_state *s)
+{
+    uint8_t *p = s->param[VS_SYNTH_T];
+    p[VS_NZTYPE] = 0; p[VS_PAMT] = 64; p[VS_PUNCH] = 0;
+    p[VS_SNAP] = 0; p[VS_PDEC] = 0; p[VS_NOISE] = 0; p[VS_NZDEC] = 0;
+    p[VS_NZTONE] = p[VS_DECAY]; p[VS_HOLD] = 0; p[VS_CLICK] = 0;
+    for (unsigned q = 0; q < VS_PATTERNS; ++q)
+        for (unsigned i = 0; i < VS_LOCKS; ++i) {
+            struct vs_lock *l = &s->lock[q][i];
+            if (l->step == 0xff || l->track != VS_SYNTH_T) continue;
+            switch (l->param) {
+            case VS_NZTYPE: case VS_PAMT: case VS_PUNCH: case VS_SNAP: case VS_PDEC: case VS_NOISE:
+            case VS_NZDEC: case VS_NZTONE: case VS_HOLD: case VS_CLICK: l->step = 0xff; break;
+            default: break;
+            }
+        }
+}
+static const char *const wave_text[3] = { "SINE", "SAW", "SQUARE" };
+VS_CTRL static int syn_format(unsigned p, int v, char *out)
+{
+    switch (p) {
+    case VS_NZTYPE: put_str(out, wave_text[(v * 3) >> 7]); return 1;
+    case VS_PAMT: if (v == 64) put_str(out, "0"); else if (v > 64) { out[0] = '+'; put_int(out + 1, v - 64); } else put_int(out, v - 64); return 1;
+    case VS_SNAP: case VS_HOLD: put_ms(out, v * v * 2000 / 16129); return 1;
+    case VS_PDEC: case VS_NZDEC: case VS_NZTONE: put_ms(out, disp_decay_ms[v]); return 1;
+    case VS_NOISE: case VS_CLICK: put_suffix(out, (v * 100 + 63) / 127, "%"); return 1;
+    case VS_GATE: if (!v) { put_str(out, "STEP"); return 1; } return 0;
+    default: return 0;
+    }
+}
+#endif
 const char *vs_track_name(unsigned t) { return t < VS_TRACKS ? track_names[t] : ""; }
 const char *vs_dist_name(unsigned type) { return type < VS_NDIST ? dist_text[type] : ""; }
 unsigned vs_dist_type(int t) { return t < 0 ? (unsigned)m.d.type : (unsigned)coef[t < VS_TRACKS ? t : 0].d.type; }
@@ -1628,6 +1819,9 @@ VS_CTRL void vs_value_format(unsigned t, unsigned p, int v, char out[8])
 {
     if (v < 0) v = 0;
     if (v > 127) v = 127;
+#if VS_SYNTH
+    if (t == VS_SYNTH_T && syn_format(p, v, out)) return;
+#endif
     switch (p) {
     case VS_TUNE: vs_note_name(t, 0, out); break;
     case VS_PDEC: put_ms(out, disp_pdec_ms[v]); break;
