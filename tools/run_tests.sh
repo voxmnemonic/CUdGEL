@@ -18,7 +18,7 @@ gcc $SAN -o build/tail_test host/tail_test.c engine/vs_engine.c -lm && ./build/t
 # (Envelopes run at control rate and the reverb at half rate since the CPU work,
 # and the reverb loops round toward zero so tails die out.)
 gcc $SAN -o build/bench host/bench.c host/bench_core.c engine/vs_engine.c -lm
-for want in "0 1 63ac6654" "1 1 365b4d1b" "2 1 49a5e55b" "3 1 6bbc57b6" "3 2 62fb8784"; do
+for want in "0 1 bfe317a4" "1 1 4d31be89" "2 1 49a5e55b" "3 1 5c5afaa1" "3 2 23e247fc"; do
   set -- $want
   got=$(./build/bench $1 $2 | awk '{print $3}')
   [ "$got" = "$3" ] || { echo "bench scenario $1 scale $2: checksum $got, want $3"; exit 1; }

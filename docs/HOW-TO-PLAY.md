@@ -12,7 +12,24 @@ The screen is black text on red, and it shows one thing at a time.
 - **K1–K4** are the four knobs. What they change is written on the screen. Turn a knob quickly and it moves further with each click.
 - **The main encoder** also picks the track.
 
-The first project, IRON LITURGY, has 8 demo patterns loaded. Press PLAY, then hold HOME and tap white keys 1–8 to hear them. A new project (SAVE, then white key 4 twice) starts empty, with the default sounds.
+The first project, IRON LITURGY, has 8 demo patterns loaded. Press PLAY, then hold HOME and tap white keys 1–8 to hear them. A new project (SAVE, then white key 4 twice) starts empty, with the default sounds and no LFOs.
+
+### The demo project
+
+IRON LITURGY is industrial EBM at 90 BPM in E phrygian. Each pattern shows off something:
+
+| Key | Pattern | Listen for |
+|---|---|---|
+| 1 | IRON LITURGY | A two-bar galloping bass whose filter opens on locked steps, 2OSC stabs every 6 steps against the 4/4, a reverb throw on the last snare |
+| 2 | FLESH MACHINE | Running sixteenths with accents opening the filter, ratcheted hats, a 7-step 2OSC arpeggio, a pitched kick pickup |
+| 3 | PISTON | Half time: long bass notes (LENGTH locks), hard-clipped toms playing a melody, a held 2OSC drone the fold LFO keeps moving |
+| 4 | CATHEDRAL OF RUST | Doom: every track a different length (9 to 16 steps), so it never lines up the same way twice |
+| 5 | SIGIL | A broken beat, ghost snares climbing in pitch through TUNE locks |
+| 6 | HYMN | A two-bar folded 2OSC melody with a delay throw over a pedal bass |
+| 7 | BLOODLETTING | Everything at once: the bass switches to fuzz on one step, the stomp gets crushed, kick and snare rolls |
+| 8 | LAST RITES | The breakdown: the bass filter climbs step by step through locks |
+
+The project also has LFOs running: BASS cutoff over 4 bars, 2OSC fold every bar and its pan every 2 bars, HATC decay and STMP tune at random. Its song (GLO twice) runs LAST RITES in, through all eight, and IRON LITURGY out; switch it on there.
 
 ## The pages
 

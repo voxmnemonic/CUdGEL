@@ -73,6 +73,7 @@ int main(void)
     /* 2OSC: the folder brightens the hit, and its envelope lets it settle */
     const unsigned O = 6;
     vs_param_set(O, VS_GATE, 127); vs_param_set(O, VS_CLICK, 100); vs_param_set(O, VS_TONE, 127);
+    vs_param_set(O, VS_NZTYPE, 0); vs_param_set(O, VS_RATIO, 0); vs_param_set(O, VS_PAMT, 64);   /* two sines, no filter sweep */
     vs_param_set(O, VS_BITS, 0);
     peak_ms(1500);
     vs_trigger(O, 127); peak_ms(5); double u1 = bright_ms(20); peak_ms(1500);

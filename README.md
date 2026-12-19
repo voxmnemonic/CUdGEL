@@ -23,7 +23,7 @@ link to try it in the FM-1 emulator first.
 - Performance: SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), a playable KEYS page with recording, and CORRUPT, which mutates a track one key at a time and undoes it with the same key.
 - Song mode (up to 64 entries) and 16 project slots with names.
 - Two tempo-synced LFOs per track (any sound setting, five shapes).
-- The first project, IRON LITURGY, comes with 8 demo patterns (a new project starts empty): EBM DRIVE, BLOWOUT, BOOM, FACTORY LINE, PISTON, RIVET GUN, FURNACE and CATHEDRAL OF RUST.
+- The first project, IRON LITURGY, is industrial EBM at 90 BPM in E phrygian, with 8 patterns that show off locks, ratchets, polymeter, 2OSC and LFOs, plus a song (a new project starts empty): IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING and LAST RITES.
 
 ## Before you flash
 

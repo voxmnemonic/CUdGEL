@@ -470,18 +470,18 @@ VS_CTRL static uint32_t powseg_q30(uint32_t x)
 
 /* attack: 0 = at once, else up to 2 s, linear */
 VS_CTRL static int32_t syn_attack(int v) { return v ? (int32_t)(Q30 / (1 + v * v * 88200 / 16129)) : Q30; }
-/* 2OSC's first patch: two sines an octave apart, folded hard on the hit and
- * settling, through an open low-pass */
+/* 2OSC's first patch: two saws a fifth apart, folded on the hit and
+ * settling, through a low-pass with its own envelope */
 VS_CTRL static void syn2_patch(uint8_t *p)
 {
     static const uint8_t patch[][2] = {
-        { VS_NZTYPE, 0 }, { VS_SUB, 0 }, { VS_ACCENT, 70 },
-        { VS_RATIO, 0 }, { VS_INDEX, 95 }, { VS_FMDEC, 12 }, { VS_FDBK, 70 },
-        { VS_TONE, 92 }, { VS_RES, 40 }, { VS_PAMT, 64 }, { VS_PUNCH, 20 },
-        { VS_SNAP, 0 }, { VS_PDEC, 60 }, { VS_NOISE, 0 }, { VS_NZDEC, 50 },
-        { VS_HOLD, 0 }, { VS_DECAY, 62 }, { VS_CLICK, 20 }, { VS_NZTONE, 55 },
-        { VS_BITS, 24 }, { VS_MIX, 100 }, { VS_RATE, 0 }, { VS_VARY, 72 },
-        { VS_DRIVE, 20 }, { VS_GATE, 0 } };
+        { VS_NZTYPE, 64 }, { VS_SUB, 0 }, { VS_ACCENT, 70 },
+        { VS_RATIO, 64 }, { VS_INDEX, 81 }, { VS_FMDEC, 10 }, { VS_FDBK, 80 },
+        { VS_TONE, 80 }, { VS_RES, 50 }, { VS_PAMT, 96 }, { VS_PUNCH, 30 },
+        { VS_SNAP, 0 }, { VS_PDEC, 62 }, { VS_NOISE, 30 }, { VS_NZDEC, 60 },
+        { VS_HOLD, 0 }, { VS_DECAY, 70 }, { VS_CLICK, 50 }, { VS_NZTONE, 62 },
+        { VS_BITS, 20 }, { VS_MIX, 90 }, { VS_RATE, 0 }, { VS_VARY, 66 },
+        { VS_DRIVE, 30 }, { VS_GATE, 0 } };
     for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) p[patch[i][0]] = patch[i][1];
 }
 /* the cutoff table in RAM for the audio side: tab_svf_g_q16, every 4th step */
@@ -697,22 +697,22 @@ VS_CTRL static void recompute_master(void)
 /* ------------------------------------------------------------------ */
 static const uint8_t default_kit[VS_TRACKS][VS_NPARAM] = {
     /* TUN DEC PAM PDE  HLD SUB SNP RES  RAT IDX FMD FDB  NZ  NZT NZD NZC  CLK PUN ACC VAR  DRV TYP SHP BIA  BIT RTE TON MIX  CHO DLY VRB DUK  LVL PAN CHK GAT */
-    {  20,  90,  72,  72,   14,  75,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   70,  80,  64,   0,   62,  10,  40,  64,    0,   0,  95, 127,    0,   0,   6,   0,  118,  64,   0,   0 }, /* KICK */
-    {  60,  59,  30,  40,   0,   0,  40,  10,  28,  60,  45,  30, 100,   0,  71,  85,  50,  50,  64,   0,  70,  90,  40,  80,   0,   0, 110, 127,   0,  15,  45,  40,  95,  64,   0,   0 }, /* SNAR */
-    {  20,  88,   4,  30,    6,  70,   0,  70,   20,  60,  70,  40,    0,   0,  20,  64,   20,  40,  70,   0,   55,  10,  30,  70,    0,   0,  60, 127,    0,   0,   5,  70,   96,  64,   0,   0 }, /* BASS: FM bass */
-    { 100,  35,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  35, 115,   20,  20,  80,  15,   40, 115,   0,  64,    0,   0, 127, 127,   20,   0,  10,  30,   64,  80,  40,   0 }, /* HATC */
-    { 100,  67,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  69, 115,   20,  20,  80,  15,   40, 115,   0,  64,    0,   0, 127, 127,   20,  10,  20,  30,   62,  84,  40,   0 }, /* HATO */
-    {  36,  86,  50,  62,   0,  35,  55,  25,  20,  40,  59,  20,  15,   0,  40,  50,  40,  40,  64,   0,  70,  30,  30,  64,   0,   0,  85, 127,  30,  20,  30,  30,  92,  50,   0,   0 }, /* TOM */
-    {  56,  72,   0,  10,   0,   0,   0,  30,  68,  55,  55,  10,   0,   0,  20,  64,  10,  10,  60,   0,  20,  10,   0,  64,   0,   0, 100, 127,  70,  60,  45,  30,  78,  84,   0,   0 }, /* PLCK: glass pluck */
-    {  35,  55,  50,  50,   0,  20,  70,  30,   4,  50,  30, 100, 110,   0,  59,  30, 100, 100,  64,   0,  90,  70,  90,  64,  60,  30,  80, 127,   0,  10,  50,  20,  85,  64,   0,  40 }, /* STMP */
+    {  18,  92,  76,  70,   14,  80,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   75,  85,  64,   0,   72,  10,  40,  64,    0,   0,  95, 127,    0,   0,   0,   0,  112,  64,   0,   0 }, /* KICK: E1, long and driven */
+    {  60,  62,  30,  40,    0,   0,  40,  10,   28,  60,  45,  30,  105,   0,  78,  85,   55,  50,  64,   6,   78,  90,  40,  80,    0,   0, 110, 127,    0,  15,  70,   0,  100,  64,   0,   0 }, /* SNAR: fuzz, into the big room */
+    {  36,  88,   4,  30,    6,  70,   0,  70,   20,  60,  70,  40,    0,   0,  20,  64,   20,  40,  70,   0,   55,  10,  30,  70,    0,   0,  60, 127,    0,   0,   5,  80,   92,  64,   0,   0 }, /* BASS: E2 saw + sub (patch below) */
+    { 100,  35,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  35, 115,   20,  20,  80,  15,   50, 115,   0,  64,    0,   0, 127, 127,   20,   0,  10,  30,   72,  80,  40,   0 }, /* HATC */
+    { 100,  67,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  69, 115,   20,  20,  80,  15,   50, 115,   0,  64,    0,   0, 127, 127,   20,  25,  20,  30,   68,  46,  40,   0 }, /* HATO */
+    {  36,  80,  60,  60,    0,  30,  55,  25,   20,  40,  59,  20,   15,   0,  40,  50,   40,  50,  64,   0,   82,  30,  40,  64,    0,   0,  85, 127,   30,  20,  40,  30,   86,  44,   0,   0 }, /* TOM: hard-clipped, pitched by the steps */
+    {  56,  72,   0,  10,    0,   0,   0,  30,   68,  55,  55,  10,    0,   0,  20,  64,   10,  10,  60,   0,   20,  10,   0,  64,    0,   0, 100, 127,   70,  60,  45,  60,   84,  84,   0,   0 }, /* 2OSC (patch below) */
+    {  35,  55,  50,  50,    0,  20,  70,  30,    4,  50,  30, 100,  110,   0,  59,  30,  100, 100,  64,   0,   90,  70,  90,  64,   60,  30,  80, 127,    0,  25,  50,  20,   88,  64,   0,  40 }, /* STMP: crushed metal */
 };
 static const uint8_t default_master[VS_NMPARAM] = {
     30, 100, 110, 110,   /* chorus */
-    80, 76, 80, 40,      /* delay: 1/8D */
-    96, 50, 0, 100,      /* reverb: ungated (GATE for the gated sound) */
-    0, 10, 0, 64,        /* master dirt */
-    0, 120, 127, 104,    /* output: bits, tone, mix, out */
-    124, 0, 16, 0        /* tempo, swing, (length), (pattern) */
+    80, 70, 76, 50,      /* delay: 1/8D */
+    112, 55, 0, 104,     /* reverb: ungated (GATE for the gated sound) */
+    18, 10, 0, 64,       /* master dirt: a little soft glue */
+    0, 120, 127, 112,    /* output: bits, tone, mix, out */
+    90, 0, 4, 1          /* tempo 90, swing, key E, phrygian */
 };
 
 #define ON  VS_STEP_ON
@@ -723,32 +723,60 @@ static const uint8_t default_master[VS_NMPARAM] = {
 #define NA(d) (VS_STEP_ON | VS_STEP_ACCENT | (d) << 4)
 
 
-/* The demo patterns: one string per pattern, its tracks KICK
- * SNAR BASS HATC HATO TOM PLCK STMP split by '|', each as long as the track:
+/* The demo project, IRON LITURGY: 90 BPM industrial EBM in E phrygian.
+ * One string per pattern, its tracks KICK SNAR BASS HATC HATO TOM 2OSC STMP
+ * split by '|', each as long as the track (lengths differ on purpose):
  * . off, x hit, X accent, r 2 hits, R 3 hits, 0-9 a-f a note (scale degree),
- * A-P an accented note. 1-3 as before; 4-8 the heavy ones. */
+ * A-P an accented note. */
 static const char *const demo_pat[8] = {
-    /* 1 EBM DRIVE */  "X...x...X...x..x|....X.......X...|.000.00H.000.542|.x.x.x.x.x.x.x.r|..x...X...x...X.|.......x..xX....|H.9.b.9.e.b9|....X.......X...",
-    /* 2 BLOWOUT */    "X..x..X..x..X.r.|....X.......X..R|A..0..5..0..D.4.|xXxXxXxrxXxXxXxR|..x.......x.....|x.x.xx.x.x.xXrxR|..7....a..9....G|....x.......X.r.",
-    /* 3 BOOM */       "X.........x.....|........X.......|A.........0...65|....x.......x...|................|..............R.|O.....d.....b.......9.....b.....|........X.......",
-    /* 4 FACTORY LINE: EBM, a galloping bass under a straight kick */
-    "X...x...X...x...|....X.......X...|.000.000.000.0D3|x.x.x.x.x.x.x.xr|..X...X...X...X.|................|7...7...a...9...|....X.......X..R",
-    /* 5 PISTON: half time, distorted toms hammering */
-    "X.....x...X.....|........X.......|A......0..0...5.|x...x...x...x...|..........X.....|..x..x....x.Rx.r|e.....c.....|........X......R",
-    /* 6 RIVET GUN: fast, ratcheted hats, the bass opening up */
-    "X...X...X...X...|....x.......x.r.|.0.0.0.A.0.0.3.5|rxrxrxrxrxrxrxRx|..X...X...X...X.|...........x.RxR|A..7..9..b..|....X.......X...",
-    /* 7 FURNACE: broken beat, the snare ghosting */
-    "X..x..X...x..x..|....X..x.x..X...|A..0..3...0..5.4|x.xx.x.xx.x.xx.r|......X.......X.|..........R.....|....7.....a.....|....X.......X...",
-    /* 8 CATHEDRAL OF RUST: slow doom, every track a different length */
-    "X.......x.x.....|........X.......|A.......5...4.3.|x....x..x.|......X.........|x..x..x..R..|M.....K.....I.|........X.......",
+    /* 1 IRON LITURGY: the anthem, a galloping bass, stabs every 6 steps */
+    "X...x...X...x...|....X.......X...|.0A0.0A0.0A0.7A0.1B1.1B1.0A0.3E5|xx.xxx.xxx.xxx.r|..X...X...X...X.|................|H.....7..5..|......x.......X.",
+    /* 2 FLESH MACHINE: running sixteenths, rolled hats, a 7-step arp */
+    "X...x...X...x..x|....X..x....X.r.|0H0H0H0H1I1I0H35|x.rxx.rxx.rxx.Rx|..x...x...x...X.|...........x.RxR|H..7.a.|....X.......X..R",
+    /* 3 PISTON: half time, long bass notes, hammered melodic toms */
+    "X.....x...X.....|........X.......|A..0..A..0..7.5.|x...x...x...x...|..........X.....|..0..3....5.H.7r|A...............|..x...x...x...x.",
+    /* 4 CATHEDRAL OF RUST: doom, every track a different length */
+    "X.......x.x.....|........X.......|A.....1.....3.|x....x..x.|......X.........|x..x..x..R..|M.....K.....I.|x...X....",
+    /* 5 SIGIL: broken beat, ghost snares climbing in pitch */
+    "X..x..X...x.....|....X..x.x..X.rR|A..0..3...0..5.4|x.xx.x.xx.x.xx.r|......X.......X.|..........R.....|7.a...|....X.......X...",
+    /* 6 HYMN: a folded 2OSC melody over a pedal bass */
+    "X...x...X...x...|....X.......X...|.0.0.0.0.0.A.0.0|x.x.x.x.x.x.x.x.|..x...x...x...x.|..............xR|H..8..a.c...b.a.H..8..a.7...5.4.|......X........x",
+    /* 7 BLOODLETTING: everything at once */
+    "X...X...X...X.xr|....X.......X.RR|0A0A0A0A1B1B0A3E|rxrxrxrxrxrxrxRx|..X...X...X...X.|...........x.RxR|A..7..A..8..|....X..x....X.rR",
+    /* 8 LAST RITES: the breakdown, the bass opening up step by step */
+    "X...............|............X...|A...1...0...3...|..x...x...x...x.|..............X.|x...............|H.......I.......|x.......",
 };
-/* a few locks for character: pattern, step, track, parameter, value */
-static const uint8_t heavy_locks[][5] = {
-    { 3, 0, 0, VS_DRIVE, 110 }, { 3, 14, 2, VS_TONE, 60 },
-    { 4, 12, 5, VS_DRIVE, 120 }, { 4, 0, 2, VS_PAMT, 127 },
-    { 5, 7, 2, VS_TONE, 75 }, { 5, 15, 2, VS_TONE, 90 }, { 5, 14, 1, VS_VRB, 110 },
-    { 6, 9, 1, VS_TUNE, 75 }, { 6, 10, 5, VS_DTYPE, 80 },
-    { 7, 8, 1, VS_VRB, 127 }, { 7, 0, 0, VS_DECAY, 110 }, { 7, 0, 2, VS_RES, 110 },
+/* the locks: pattern << 3 | track, step, parameter, value */
+#define DL(q, t, s, p, v) { (q) << 3 | (t), s, p, v }
+static const uint8_t demo_locks[][4] = {
+    DL(0, 0, 0, VS_DECAY, 112), DL(0, 2, 15, VS_TONE, 70), DL(0, 2, 30, VS_RES, 112), DL(0, 2, 31, VS_TONE, 84),
+    DL(0, 1, 12, VS_VRB, 110), DL(0, 6, 0, VS_BITS, 60), DL(0, 7, 14, VS_TUNE, 50),
+    DL(1, 2, 0, VS_PAMT, 127), DL(1, 2, 8, VS_TONE, 60), DL(1, 2, 14, VS_TONE, 92), DL(1, 2, 14, VS_RES, 115),
+    DL(1, 4, 14, VS_DECAY, 100), DL(1, 5, 13, VS_TUNE, 50), DL(1, 6, 0, VS_BITS, 70), DL(1, 0, 15, VS_TUNE, 30),
+    DL(1, 1, 14, VS_TUNE, 72),
+    DL(2, 0, 0, VS_DRIVE, 110), DL(2, 5, 12, VS_DRIVE, 120), DL(2, 5, 12, VS_DTYPE, 80), DL(2, 2, 0, VS_GATE, 50),
+    DL(2, 2, 12, VS_GATE, 40), DL(2, 6, 0, VS_GATE, 100), DL(2, 6, 0, VS_BITS, 50), DL(2, 1, 8, VS_VRB, 120),
+    DL(2, 7, 14, VS_BITS, 90),
+    DL(3, 1, 8, VS_VRB, 127), DL(3, 0, 0, VS_DECAY, 120), DL(3, 2, 0, VS_RES, 110), DL(3, 2, 0, VS_TONE, 50),
+    DL(3, 6, 0, VS_BITS, 80), DL(3, 6, 0, VS_GATE, 60), DL(3, 5, 9, VS_TUNE, 20),
+    DL(4, 1, 14, VS_TUNE, 70), DL(4, 1, 15, VS_TUNE, 85), DL(4, 1, 9, VS_TUNE, 48), DL(4, 2, 6, VS_TONE, 75),
+    DL(4, 2, 15, VS_TONE, 90), DL(4, 3, 15, VS_DECAY, 70), DL(4, 1, 15, VS_VRB, 110),
+    DL(5, 6, 0, VS_BITS, 60), DL(5, 6, 12, VS_BITS, 90), DL(5, 6, 12, VS_GATE, 50), DL(5, 6, 28, VS_TONE, 110),
+    DL(5, 6, 16, VS_DLY, 110), DL(5, 2, 11, VS_TONE, 80), DL(5, 1, 12, VS_VRB, 110),
+    DL(6, 2, 8, VS_DTYPE, 100), DL(6, 2, 8, VS_DRIVE, 110), DL(6, 2, 12, VS_TONE, 90), DL(6, 0, 0, VS_DRIVE, 120),
+    DL(6, 7, 12, VS_BITS, 110), DL(6, 7, 12, VS_RATE, 90), DL(6, 5, 13, VS_TUNE, 60), DL(6, 6, 0, VS_BITS, 100),
+    DL(6, 1, 12, VS_VRB, 120),
+    DL(7, 2, 0, VS_TONE, 35), DL(7, 2, 4, VS_TONE, 50), DL(7, 2, 8, VS_TONE, 65), DL(7, 2, 12, VS_TONE, 85),
+    DL(7, 2, 12, VS_RES, 110), DL(7, 6, 0, VS_GATE, 110), DL(7, 6, 8, VS_GATE, 110), DL(7, 1, 12, VS_VRB, 127),
+    DL(7, 0, 0, VS_DECAY, 127),
+};
+/* the demo's LFOs: track, which, DEST (a sound entry + 1), RATE, DEPTH, SHAPE */
+static const uint8_t demo_lfos[][6] = {
+    { 2, 0, 9, 6, 84, 0 },      /* BASS CUTOFF breathes over 4 bars */
+    { 6, 0, 21, 4, 94, 1 },     /* 2OSC FOLD, a bar up and down */
+    { 6, 1, 34, 5, 90, 0 },     /* 2OSC PAN, round the room every 2 bars */
+    { 3, 0, 2, 1, 80, 4 },      /* HATC DECAY, random every 8th */
+    { 7, 0, 1, 0, 74, 4 },      /* STMP TUNE, random every step */
 };
 VS_CTRL static void load_demo(void)
 {
@@ -775,10 +803,16 @@ VS_CTRL static void load_demo(void)
             st.pattern[q].length[t] = (uint8_t)n;
         }
     }
-    for (unsigned i = 0; i < sizeof heavy_locks / sizeof heavy_locks[0]; ++i) {
-        const uint8_t *l = heavy_locks[i];
-        struct vs_lock *d = &st.lock[l[0]][i & (VS_LOCKS - 1)];
-        d->step = l[1]; d->track = l[2]; d->param = l[3]; d->value = l[4];
+    uint8_t used[8] = { 0 };
+    for (unsigned i = 0; i < sizeof demo_locks / sizeof demo_locks[0]; ++i) {
+        const uint8_t *l = demo_locks[i];
+        unsigned q = l[0] >> 3;
+        struct vs_lock *d = &st.lock[q][used[q]++ & (VS_LOCKS - 1)];
+        d->step = l[1]; d->track = l[0] & 7u; d->param = l[2]; d->value = l[3];
+    }
+    for (unsigned i = 0; i < sizeof demo_lfos / sizeof demo_lfos[0]; ++i) {
+        const uint8_t *l = demo_lfos[i];
+        for (unsigned k = 0; k < 4; ++k) st.lfo[l[0]][l[1]][k] = l[2 + k];
     }
 }
 
@@ -798,17 +832,17 @@ VS_CTRL void vs_engine_load_defaults(void)
     st.fx_on = (1u << 1) | (1u << 5) | (1u << 6) | (1u << 7);   /* SNAR TOM PLCK STMP to the FX */
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
-    /* a starter song, off until switched on: EBM drive, blowout, half-time, drive */
-    static const uint8_t demo_song[4][2] = { { 0, 4 }, { 1, 4 }, { 2, 2 }, { 0, 4 } };
-    for (unsigned i = 0; i < 4; ++i) { st.song[i].pattern = demo_song[i][0]; st.song[i].bars = demo_song[i][1]; }
-    st.song_len = 4; st.song_on = 0; st.song_stop = 0;
-    {   /* BASS: a saw through a squelchy low-pass */
+    /* the demo song, off until switched on: LAST RITES in, through all eight, IRON LITURGY out */
+    static const uint8_t demo_song[][2] = { { 7, 2 }, { 0, 4 }, { 1, 4 }, { 2, 2 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 3, 2 }, { 0, 4 } };
+    for (unsigned i = 0; i < sizeof demo_song / sizeof demo_song[0]; ++i) { st.song[i].pattern = demo_song[i][0]; st.song[i].bars = demo_song[i][1]; }
+    st.song_len = sizeof demo_song / sizeof demo_song[0]; st.song_on = 0; st.song_stop = 0;
+    {   /* BASS: a saw an octave over a sine sub, through a squelchy low-pass */
         static const uint8_t patch[][2] = {
-            { VS_NZTYPE, 64 }, { VS_SUB, 50 }, { VS_ACCENT, 70 }, { VS_INDEX, 0 },
-            { VS_TONE, 26 }, { VS_RES, 80 }, { VS_PAMT, 104 }, { VS_GATE, 0 }, { VS_PUNCH, 40 },
-            { VS_SNAP, 0 }, { VS_PDEC, 75 }, { VS_NOISE, 10 }, { VS_NZDEC, 50 },
-            { VS_HOLD, 0 }, { VS_DECAY, 80 }, { VS_CLICK, 90 }, { VS_NZTONE, 58 },
-            { VS_DRIVE, 45 }, { VS_VARY, 0 } };
+            { VS_NZTYPE, 64 }, { VS_SUB, 70 }, { VS_ACCENT, 70 }, { VS_INDEX, 0 },
+            { VS_TONE, 30 }, { VS_RES, 85 }, { VS_PAMT, 108 }, { VS_GATE, 0 }, { VS_PUNCH, 45 },
+            { VS_SNAP, 0 }, { VS_PDEC, 58 }, { VS_NOISE, 8 }, { VS_NZDEC, 45 },
+            { VS_HOLD, 0 }, { VS_DECAY, 80 }, { VS_CLICK, 95 }, { VS_NZTONE, 50 },
+            { VS_DRIVE, 55 }, { VS_VARY, 0 } };
         for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) st.param[VS_SYNTH_T][patch[i][0]] = patch[i][1];
     }
     syn2_patch(st.param[VS_SYN2_T]);
@@ -827,6 +861,8 @@ VS_CTRL void vs_engine_new_project(void)
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
     st.song_len = 0;
+    for (unsigned t = 0; t < VS_TRACKS; ++t)
+        for (unsigned i = 0; i < 2; ++i) st.lfo[t][i][0] = 0;
     static const char title[VS_NAME_LEN] = { 'N','E','W',' ','F','L','E','S','H',' ',' ',' ' };
     for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
 }
