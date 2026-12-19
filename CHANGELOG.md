@@ -1,0 +1,21 @@
+# Changelog
+
+Each release's section here becomes its GitHub Release notes. Add a
+`## vX.Y.Z` heading before pushing the tag (see docs/BUILDING.md).
+
+## v1.0.0
+
+The first public release.
+
+- 8 tracks: FM drums (KICK, SNAR, HATC, HATO, TOM, STMP) with six distortion types and bitcrush, a subtractive BASS synth, and 2OSC, a two-oscillator synth with a wavefolder.
+- 16 patterns, up to 64 steps per track with independent lengths; accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern.
+- Step copy (hold a step, tap others), mute (EDIT + black key), solo (ARP + black key), clear track with undo.
+- Two tempo-synced LFOs per track on any sound setting.
+- Chorus, ping-pong delay, gated reverb and master distortion.
+- Performance moves: SWARM, RELAPSE, RUPTURE, POSSESSED. A KEYS page to play and record in a scale. CORRUPT to mangle a track one key at a time.
+- Song mode (64 entries), 16 named project slots, MIDI note and Start/Stop input.
+- Black-on-red screens, one thing at a time, in big type.
+- Demo project IRON LITURGY with 8 patterns. NEW PROJECT starts empty.
+
+Known limits: no external MIDI clock sync yet. Uploading samples with the
+M-VAVE workbench overwrites Velvet Static's saves.

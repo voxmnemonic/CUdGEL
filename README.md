@@ -1,86 +1,108 @@
 # Velvet Static
 
-Industrial drum machine and synth firmware for the M-VAVE FM-1, built on
-M-VAVE's official open SDK (fm1_open V14). Black type on flat red, one thing
-per screen, in big letters you can read on the FM-1's small display.
+**Industrial drum machine and synth firmware for the M-VAVE FM-1.**
 
-**Download:** the latest firmware is `Velvet-Static-FM1-v1.fwsc` on the
-[`firmware` branch](../../tree/firmware). That branch's README also has a
-link to try it in the FM-1 emulator first.
+Eight overdriven tracks, a 64-step polymetric sequencer, LFOs, song mode,
+chorus / delay / gated reverb, and a black-on-red screen that shows one
+thing at a time in type big enough to read on the FM-1's little display.
+Built on M-VAVE's official open SDK (fm1_open V14).
 
-**How to play it:** [docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)
+[![Latest release](https://img.shields.io/github/v/release/voxmnemonic/velvet-static?include_prereleases&label=latest%20firmware&color=eb1e28)](https://github.com/voxmnemonic/velvet-static/releases/latest)
+[![Build firmware](https://github.com/voxmnemonic/velvet-static/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/velvet-static/actions/workflows/build.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE.md)
+
+---
+
+## Get it
+
+| | |
+|---|---|
+| **Download the firmware** | Go to **[Releases → Latest](https://github.com/voxmnemonic/velvet-static/releases/latest)** and download the `.fwsc` file under *Assets*. |
+| **Try it first, no FM-1 needed** | [Run it in the FM-1 browser emulator](https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/velvet-static/firmware/Velvet-Static-FM1-v1.fwsc&name=Velvet%20Static&mhz=200) (latest build from `main`) |
+| **Learn to play it** | [How to play Velvet Static](docs/HOW-TO-PLAY.md) |
+| **Bleeding edge** | Every push to `main` also lands on the [`firmware` branch](https://github.com/voxmnemonic/velvet-static/tree/firmware). Untested between releases. |
+
+> [!WARNING]
+> Velvet Static runs in the FM-1 emulator but **has not yet been confirmed on
+> every FM-1 hardware revision**. Back up your FM-1 before you flash (M-Flasher
+> does this in one click, below) and keep M-VAVE's stock firmware handy.
+> Flashing custom firmware is at your own risk.
+
+## Install it with M-Flasher
+
+[M-Flasher](https://jvitkauskas.github.io/m-apps/flasher/) is a free,
+community-made flasher for Windows, macOS and Linux. It backs up the FM-1,
+checks a firmware file is for your model before writing, and verifies every
+write. It's unofficial and not made by M-VAVE.
+
+1. **Get M-Flasher** from its [download page](https://jvitkauskas.github.io/m-apps/flasher/).
+   It's unsigned, so the first launch needs one extra OK:
+   - Windows: unzip, run `M-Flasher.exe`, and if SmartScreen warns, click **More info → Run anyway**.
+   - macOS: drag it to Applications, then **System Settings → Privacy & Security → Open Anyway**.
+   - Linux: install the `.deb` / `.rpm` (or unpack the `.tar.gz`) and run it as yourself, not with `sudo`.
+2. **Download Velvet Static**: the `.fwsc` from [the latest release](https://github.com/voxmnemonic/velvet-static/releases/latest).
+3. **Connect the FM-1** with a USB **data** cable, straight into the computer (no hub), and switch it on.
+4. **Enter download mode:** click **DOWNLOAD MODE** in M-Flasher.
+   (If you've installed m-bootloader, you can instead hold **REC** while powering on.)
+5. **Back up first:** click **BACKUP FULL FLASH**, then **SAVE FULL BACKUP**.
+   Backups go to *Documents → M-Flasher → backups*. Keep this file: it's your way back.
+6. **Flash:** click **FLASH FIRMWARE → CHOOSE FILE**, pick the Velvet Static `.fwsc`,
+   click **REVIEW & FLASH**, check the summary, then **WRITE … SECTORS**.
+   Don't unplug until it says it's done.
+7. **Restart:** unplug the FM-1, power it off and on. When the boot title burns
+   away, you're in. Press **PLAY**.
+
+Step-by-step with troubleshooting: **[docs/INSTALL.md](docs/INSTALL.md)**.
+
+### Going back to stock
+
+- **Restore your backup:** M-Flasher → **RESTORE FULL FLASH**, pick the backup, **REVIEW & RESTORE**, **WRITE … SECTORS**.
+- **Or flash M-VAVE's firmware:** download the official `.fwsc` from [m-vave.com](https://www.m-vave.com/product?id=fm-1) and flash it the same way as above.
+
+Velvet Static keeps the stock update protocol, so M-Flasher's **DOWNLOAD MODE**
+and M-VAVE's own [workbench](https://open.m-vave.com/fm1-workbench) can always
+reach it.
 
 ## What's in it
 
-- 8 tracks: KICK, SNAR, BASS, HATC, HATO, TOM, 2OSC, STMP.
-  - The drums are FM voices with a pitch sweep, noise layer, click and six distortion types (SOFT, HARD, FOLD, RECT, FUZZ, RASP) plus bitcrush.
-  - BASS is a small subtractive synth: wave, resonant filter with its own envelope, and an amp envelope.
-  - 2OSC is a two-oscillator synth with a wavefolder.
-- 16 patterns, up to 64 steps per track, each track with its own length. Accents, ratchets, step notes in 9 scales, and 16 parameter locks per pattern.
-- Chorus, ping-pong delay, gated reverb, master distortion. Each track can be sent to the effects or not.
-- Performance: SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), a playable KEYS page with recording, and CORRUPT, which mutates a track one key at a time and undoes it with the same key.
-- Song mode (up to 64 entries) and 16 project slots with names.
-- Two tempo-synced LFOs per track (any sound setting, five shapes).
-- The first project, IRON LITURGY, comes with 8 demo patterns (a new project starts empty): EBM DRIVE, BLOWOUT, BOOM, FACTORY LINE, PISTON, RIVET GUN, FURNACE and CATHEDRAL OF RUST.
+- **8 tracks:** KICK, SNAR, BASS, HATC, HATO, TOM, 2OSC, STMP.
+  - Drums are FM voices with pitch sweep, noise layer, click, and six distortion types (SOFT, HARD, FOLD, RECT, FUZZ, RASP) plus bitcrush.
+  - **BASS** is a small subtractive synth: wave, resonant filter with its own envelope, amp envelope.
+  - **2OSC** is a two-oscillator synth with a wavefolder.
+- **Sequencer:** 16 patterns, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
+- **Effects:** chorus, ping-pong delay, gated reverb, master distortion.
+- **Two tempo-synced LFOs per track**, on any sound setting, five shapes.
+- **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat); a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
+- **Song mode** (up to 64 entries) and **16 named project slots**.
+- **MIDI in:** notes 36–43 play tracks 1–8; Start / Stop drive the transport.
+- **Demo project IRON LITURGY** with 8 patterns: EBM DRIVE, BLOWOUT, BOOM, FACTORY LINE, PISTON, RIVET GUN, FURNACE, CATHEDRAL OF RUST.
 
-## Before you flash
+Full controls: **[docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)**.
 
-Velvet Static runs in the FM-1 emulator. It has not been confirmed on real hardware yet, so keep a way back:
+## Good to know
 
-- Download M-VAVE's stock firmware (V16 from m-vave.com/download; V15 is on the Internet Archive).
-- The M-VAVE workbench (open.m-vave.com/fm1-workbench) can restore the original V15.
-- Saves live in the stock sample area. Uploading samples with the workbench while Velvet Static is installed wipes them.
+- **Your stock samples and projects:** Velvet Static keeps its saves in the first sectors of the stock sample area, so saving overwrites part of it. The full-flash backup in step 5 brings everything back.
+- **Don't upload samples with the M-VAVE workbench** while Velvet Static is installed: it overwrites Velvet Static's saves.
+- **Nothing autosaves.** Press SAVE before you power off.
+- **No external MIDI clock sync yet.**
+- **Newer FM-1 units** (M-VAVE logo on the front) use a different flash chip. If yours is one, please [report how it goes](https://github.com/voxmnemonic/velvet-static/issues).
 
-## Layout
+## Problems, ideas, recordings
 
-```
-engine/     vs_engine.[ch]       sound, sequencer, effects, project state (fixed-point C)
-            vs_tables.h          lookup tables (tools/gen_tables.py)
-ui/         vs_ui.[ch]           panel logic: buttons, keys, knobs, pages
-            vs_draw.h            every screen
-            vs_gfx.[ch]          240x240 framebuffer, font, palette
-firmware/   screen.c             FM-1 glue: flash storage, LCD, LEDs, MIDI
-host/                            tests that run on a PC
-web/                             browser preview (same C code, WebAssembly)
-tools/      assemble_firmware.sh fm1_open (pinned) + these sources + patches
-            run_tests.sh         all host checks
-            build_web.sh         browser preview
-docs/       HOW-TO-PLAY.md       the player's guide
-```
+Open an [issue](https://github.com/voxmnemonic/velvet-static/issues). Include
+your FM-1 revision, the firmware file name, and what you saw on screen.
 
-## Building
+## For developers
 
-GitHub Actions builds the firmware on every push to `main`
-(`.github/workflows/build.yml`), using JieLi's 2.5.3 compiler from JieLi's
-own server, and publishes it to the `firmware` branch and GitHub Pages. A
-manual run on any other branch publishes to `firmware-preview` instead.
-
-By hand, on Windows with the JieLi 2.5.3 toolchain:
-
-```powershell
-sh tools/assemble_firmware.sh build/fm1-velvet-static   # in WSL or Git Bash
-cd build/fm1-velvet-static
-./sdk/Build.ps1 -FirmwareOnly -Toolchain 'C:\JL\pi32'
-```
-
-`assemble_firmware.sh` clones fm1_open at commit `4c7496d` (V14), adds the
-engine and UI under `app/velvet/`, replaces `app/screen.c`, routes audio
-and MIDI to Velvet Static, trims the unused DX7 factory bank to one voice,
-and sets the version string to `V01`. The stock update protocol stays, so
-the M-VAVE workbench can still flash the FM-1 back.
-
-Host tests (Linux or macOS, gcc and clang): `tools/run_tests.sh`. The
-browser preview: `tools/build_web.sh`.
-
-## Limits to keep in mind
-
-- Flash is nearly full: the image must stay under 453,921 bytes, with about 4 KB left. Free something before adding a big feature.
-- Integer and fixed-point maths only. A float in the audio interrupt froze the device.
-- No external MIDI clock sync yet; MIDI Start/Stop and notes 36–43 (tracks 1–8) work.
-- The update identity is still fm1_open's `FM-1_8000014`.
+Building from source, the CI pipeline, tests and how releases are cut:
+**[docs/BUILDING.md](docs/BUILDING.md)**.
 
 ## License
 
-GPL-3.0-only WITH the FM1 SDK linking exception, matching fm1_open.
-M-VAVE's binary SDK keeps its own terms. Retain fm1_open's THIRD_PARTY.md
-when distributing builds.
+GPL-3.0-only WITH the FM1 SDK linking exception, matching fm1_open
+([LICENSE.md](LICENSE.md)). M-VAVE's binary SDK keeps its own terms (fm1_open's
+`THIRD_PARTY.md`, included with every release). Source for every release is
+the tagged commit in this repo.
+
+Not affiliated with or endorsed by M-VAVE. M-Flasher is a separate project by
+Julius Vitkauskas; the FM-1 emulator is by Joakim Eriksson.
