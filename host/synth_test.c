@@ -70,7 +70,14 @@ int main(void)
     peak_ms(800);
     double r = peak_ms(100);
     if (h < 0.02 || r > 0.0005) fail("a held key does not sustain, then release", h, r);
-    printf("synth: sustain %.3f/%.3f, release to %.5f, attack %.3f of %.3f, brightness %.3f -> %.3f, held %.3f then %.5f\n",
-           a, b, d, e, f, open, shut, h, r);
+    /* OSC 2: a fifth up, mixed in, brightens the open note; MIX 0 leaves it as it was */
+    vs_param_set(B, VS_TONE, 127); vs_param_set(B, VS_NZTYPE, 0); vs_param_set(B, VS_GATE, 127);
+    peak_ms(1000);
+    vs_trigger(B, 127); peak_ms(50); double o1 = bright_ms(50); peak_ms(1500);
+    vs_param_set(B, VS_RATIO, 0); vs_param_set(B, VS_INDEX, 85); vs_param_set(B, VS_FDBK, 127);
+    vs_trigger(B, 127); peak_ms(50); double o2 = bright_ms(50); peak_ms(1500);
+    if (o2 < o1 * 1.5) fail("OSC 2 does not add its fifth", o1, o2);
+    printf("synth: sustain %.3f/%.3f, release to %.5f, attack %.3f of %.3f, brightness %.3f -> %.3f, held %.3f then %.5f, osc 2 %.4f -> %.4f\n",
+           a, b, d, e, f, open, shut, h, r, o1, o2);
     return 0;
 }

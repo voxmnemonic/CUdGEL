@@ -178,7 +178,8 @@ struct vs_coef {
     int32_t cho, dly, vrb, duck, level, pan_l, pan_r;              /* Q24 */
     int32_t bass;                                                  /* Q24 low-shelf gain, 0..3 */
 #if VS_SYNTH
-    int syn, wave;                                                 /* the synth; SINE SAW SQR */
+    int syn, wave, wave2;                                          /* the synth; SINE SAW SQR */
+    uint32_t osc2_mul; int32_t osc2_mix;                           /* OSC 2: pitch against OSC 1 (Q16), level (Q24) */
     int32_t a_inc, a_sus, f_inc, f_sus;                            /* Q30: attack per sample, sustain */
     int32_t a_dec, a_rel, f_dec, f_rel;                            /* Q30 per-sample decays */
     int32_t cut, f_amt, f_acc, res_k;                              /* cutoff index Q16, env depths, Q16 */
@@ -201,6 +202,7 @@ struct vs_voice {
     int32_t fenv, fbump;                                           /* filter env Q30, accent bump Q16 */
     int astage, fstage;                                            /* 0 off, 1 attack, 2 decay/sustain, 3 release */
     int live;                                                      /* played from a key: held while it is down */
+    uint32_t ph2;                                                  /* OSC 2's phase */
 #endif
 };
 
@@ -574,6 +576,13 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
         c->f_amt = (p[VS_PAMT] - 64) * 131072;                /* +-64 steps of cutoff: up to 9 octaves */
         c->f_acc = p[VS_PUNCH] << 15;                       /* an accent opens it up to 64 steps */
         c->res_k = 131072 - p[VS_RES] * 127140 / 127;
+        /* OSC 2 lives in the FM page's slots: WAVE, PITCH +-24 semitones, DETUNE up to ~50 cents, MIX */
+        c->wave2 = (p[VS_RATIO] * 3) >> 7;
+        {   unsigned u = (unsigned)((p[VS_INDEX] * 49) >> 7);             /* 0..48, 24 = unison */
+            uint32_t mul = ((uint32_t)semi_q15[u % 12] * 2u << (u / 12)) >> 2;
+            c->osc2_mul = (uint32_t)(((uint64_t)mul * (65536u + (uint32_t)p[VS_FMDEC] * 15u)) >> 16); }
+        c->osc2_mix = p[VS_FDBK] * 132104;
+        c->index = 0; c->fdbk = 0;                          /* no FM on the synth */
         /* the drum parts it does not use */
         c->pamt_q16 = 0; c->snap = 0; c->noise = 0; c->click = 0; c->hold = 0; c->punch = 0; c->nz_type = 0;
         if (!g) c->gate = 0;                                 /* LENGTH 0: a step */
@@ -882,7 +891,8 @@ VS_CTRL void vs_engine_load_defaults(void)
 #if VS_SYNTH
     {   /* BASS: a saw through a squelchy low-pass */
         static const uint8_t patch[][2] = {
-            { VS_NZTYPE, 64 }, { VS_SUB, 50 }, { VS_ACCENT, 70 }, { VS_INDEX, 0 },
+            { VS_NZTYPE, 64 }, { VS_SUB, 50 }, { VS_ACCENT, 70 }, { VS_INDEX, 64 },
+            { VS_RATIO, 64 }, { VS_FMDEC, 20 }, { VS_FDBK, 0 },
             { VS_TONE, 26 }, { VS_RES, 80 }, { VS_PAMT, 104 }, { VS_GATE, 0 }, { VS_PUNCH, 40 },
             { VS_SNAP, 0 }, { VS_PDEC, 75 }, { VS_NOISE, 10 }, { VS_NZDEC, 50 },
             { VS_HOLD, 0 }, { VS_DECAY, 80 }, { VS_CLICK, 90 }, { VS_NZTONE, 58 },
@@ -1408,13 +1418,22 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         {
             int32_t ak = a_s, sk = s_s;
 #if VS_SYNTH
-            const int wave = c->wave;
+            const int wave = c->wave, wave2 = c->wave2;
+            const int32_t mix2 = c->osc2_mix;
+            uint32_t ph2 = v->ph2, inc2 = (uint32_t)(((uint64_t)inc * c->osc2_mul) >> 16);
+            const int32_t dinc2 = (int32_t)(((int64_t)dinc * c->osc2_mul) >> 16);
 #endif
             for (unsigned k = 0; k < n; ++k) {
 #if VS_SYNTH
                 const uint32_t cph = car_ph + (fm ? (uint32_t)xb[k] : 0u);
                 int32_t car = wave == 0 ? lut_sin(cph) :
                               wave == 1 ? (int32_t)cph >> 7 : ((int32_t)cph < 0 ? -K_Q24(0.7) : K_Q24(0.7));
+                if (mix2) {     /* OSC 2 on top */
+                    int32_t c2 = wave2 == 0 ? lut_sin(ph2) :
+                                 wave2 == 1 ? (int32_t)ph2 >> 7 : ((int32_t)ph2 < 0 ? -K_Q24(0.7) : K_Q24(0.7));
+                    car += MULQ(c2, mix2, 24);
+                    ph2 += inc2; inc2 += (uint32_t)dinc2;
+                }
 #else
                 int32_t car = lut_sin(car_ph + (fm ? (uint32_t)xb[k] : 0u));
 #endif
@@ -1429,6 +1448,9 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
                 xb[k] = x;
                 inc += (uint32_t)dinc; ak += da;
             }
+#if VS_SYNTH
+            v->ph2 = ph2;
+#endif
         }
         v->car = car_ph; v->mod = mod_ph; v->sub_ph = sub_ph; v->fb1 = fb1; v->fb2 = fb2;
     }
@@ -1918,13 +1940,17 @@ static const uint8_t syn_slot[VS_NPARAM] = {
     /* GRIT   */ VS_BITS, VS_RATE, VS_MIX, VS_VARY,
     /* SEND   */ VS_CHO, VS_DLY, VS_VRB, VS_DUCK,
     /* OUT    */ VS_LEVEL, VS_PAN, VS_CHOKE, VS_GATE };
-static const char *const syn_pages[9] = { "OSC", "FM", "FILTER", "F.ENV", "AMP", "DIRT", "GRIT", "SEND", "OUT" };
+static const char *const syn_pages[9] = { "OSC", "OSC 2", "FILTER", "F.ENV", "AMP", "DIRT", "GRIT", "SEND", "OUT" };
 unsigned vs_sound_param(unsigned t, unsigned i) { return t == VS_SYNTH_T && i < VS_NPARAM ? syn_slot[i] : i; }
 const char *vs_sound_page(unsigned t, unsigned page) { return t == VS_SYNTH_T && page < 9 ? syn_pages[page] : 0; }
 const char *vs_param_label(unsigned t, unsigned p)
 {
     if (t == VS_SYNTH_T) switch (p) {
     case VS_NZTYPE: return "WAVE";
+    case VS_RATIO: return "WAVE 2";
+    case VS_INDEX: return "PITCH";
+    case VS_FMDEC: return "DETUNE";
+    case VS_FDBK: return "MIX";
     case VS_TONE: return "CUTOFF";
     case VS_PAMT: return "ENV AMT";
     case VS_PUNCH: return "ACC>CUT";
@@ -1943,20 +1969,26 @@ const char *vs_param_label(unsigned t, unsigned p)
     return vs_param_name(p);
 }
 /* A save from before the synth: its BASS becomes a synth patch close to the
- * FM bass it had (a sine through the same filter, the same decay). */
-VS_CTRL void vs_synth_migrate(struct vs_state *s)
+ * FM bass it had (a sine through the same filter, the same decay). A save
+ * from before OSC 2 (v9): those four slots held FM, so OSC 2 starts off. */
+VS_CTRL void vs_synth_migrate(struct vs_state *s, unsigned version)
 {
     uint8_t *p = s->param[VS_SYNTH_T];
-    p[VS_NZTYPE] = 0; p[VS_PAMT] = 64; p[VS_PUNCH] = 0;
-    p[VS_SNAP] = 0; p[VS_PDEC] = 0; p[VS_NOISE] = 0; p[VS_NZDEC] = 0;
-    p[VS_NZTONE] = p[VS_DECAY]; p[VS_HOLD] = 0; p[VS_CLICK] = 0;
+    const int old = version < 9u;                   /* before the synth: the whole patch */
+    if (old) {
+        p[VS_NZTYPE] = 0; p[VS_PAMT] = 64; p[VS_PUNCH] = 0;
+        p[VS_SNAP] = 0; p[VS_PDEC] = 0; p[VS_NOISE] = 0; p[VS_NZDEC] = 0;
+        p[VS_NZTONE] = p[VS_DECAY]; p[VS_HOLD] = 0; p[VS_CLICK] = 0;
+    }
+    p[VS_RATIO] = 64; p[VS_INDEX] = 64; p[VS_FMDEC] = 20; p[VS_FDBK] = 0;   /* OSC 2 off (FM before) */
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) {
             struct vs_lock *l = &s->lock[q][i];
             if (l->step == 0xff || l->track != VS_SYNTH_T) continue;
             switch (l->param) {
+            case VS_RATIO: case VS_INDEX: case VS_FMDEC: case VS_FDBK: l->step = 0xff; break;
             case VS_NZTYPE: case VS_PAMT: case VS_PUNCH: case VS_SNAP: case VS_PDEC: case VS_NOISE:
-            case VS_NZDEC: case VS_NZTONE: case VS_HOLD: case VS_CLICK: l->step = 0xff; break;
+            case VS_NZDEC: case VS_NZTONE: case VS_HOLD: case VS_CLICK: if (old) l->step = 0xff; break;
             default: break;
             }
         }
@@ -1965,7 +1997,10 @@ static const char *const wave_text[3] = { "SINE", "SAW", "SQUARE" };
 VS_CTRL static int syn_format(unsigned p, int v, char *out)
 {
     switch (p) {
-    case VS_NZTYPE: put_str(out, wave_text[(v * 3) >> 7]); return 1;
+    case VS_NZTYPE: case VS_RATIO: put_str(out, wave_text[(v * 3) >> 7]); return 1;
+    case VS_INDEX: { int sm = ((v * 49) >> 7) - 24; if (sm > 0) { out[0] = '+'; put_int(out + 1, sm); } else put_int(out, sm); return 1; }
+    case VS_FMDEC: put_suffix(out, v * 50 / 127, " CT"); return 1;
+    case VS_FDBK: put_suffix(out, (v * 100 + 63) / 127, "%"); return 1;
     case VS_PAMT: if (v == 64) put_str(out, "0"); else if (v > 64) { out[0] = '+'; put_int(out + 1, v - 64); } else put_int(out, v - 64); return 1;
     case VS_SNAP: case VS_HOLD: put_ms(out, v * v * 2000 / 16129); return 1;
     case VS_PDEC: case VS_NZDEC: case VS_NZTONE: put_ms(out, disp_decay_ms[v]); return 1;

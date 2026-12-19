@@ -127,7 +127,11 @@ static int param_step(int p)
 {
     switch (p) {
     case VS_DTYPE: return 22;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    case VS_RATIO: return vs_sound_page((unsigned)ui.track, 0) ? 43 : 8;   /* the synth: WAVE 2 */
+#else
     case VS_RATIO: return 8;
+#endif
     case VS_CHOKE: return 32;
     case VS_NZTYPE: return 43;
     default: return 1;
