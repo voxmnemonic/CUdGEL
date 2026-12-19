@@ -101,6 +101,15 @@ int main(void)
     tick_ms(410); dump("room_c");
     tick_ms(2200); dump("room_d");             /* the man in the well is up */
     tick_ms(5200); dump("room_e");
+    /* BLuDGEON on HOME: K1 drive, K2 crush, K3 snarl on the whole mix */
+    {   struct vs_state *s = vs_state();
+        int d0 = s->mparam[VS_M_DRIVE];
+        in.enc[2] = 3; step(); in.enc[3] = 3; step(); in.enc[4] = 3; step();
+        if (s->mparam[VS_M_DRIVE] <= d0 || !s->mparam[VS_M_BITS] || !s->mparam[VS_M_SHAPE]) { printf("FAIL: BLuDGEON knobs\n"); return 1; }
+        for (int i = 0; i < 12; ++i) { in.enc[2] = 4; in.enc[3] = 4; in.enc[4] = 4; step(); }
+        tick_ms(200); dump("room_bludgeon");
+        s->mparam[VS_M_DRIVE] = (uint8_t)d0; s->mparam[VS_M_BITS] = 0; s->mparam[VS_M_SHAPE] = 0; vs_engine_apply_all();
+    }
     /* SCL tap: BASS; ARP tap: MIXER (K1 nudges the kick) */
     press_button(VS_B_HOME); press_button(VS_B_SCL);
     in.enc[2] = 20; step(); tick_ms(300); dump("bass");

@@ -604,6 +604,12 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     } else
+    if (ui.view == VIEW_USHER) {                  /* BLuDGEON: K1 DRIVE, K2 CRUSH, K3 SNARL, on the whole mix */
+        static const uint8_t bl[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
+        for (int k = 0; k < 3; ++k)
+            if (in->enc[2 + k]) { vs_mparam_set(bl[k], st->mparam[bl[k]] + accel(2 + k, in->enc[2 + k], now)); ui.knob_focus = (uint8_t)k; ui.knob_at = now; }
+        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
+    } else
     if (ui.view == VIEW_MIX) {
         int pick = in->enc[2], d = in->enc[3];
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;

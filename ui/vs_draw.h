@@ -48,6 +48,14 @@ static void bar(int x, int y, int w, int h, int v, int max, uint8_t c)
  * The GLOBAL page shows the live reading. */
 #define VS_BAT_EMPTY 540
 #define VS_BAT_FULL  645
+/* A black banner, rotting a little: static specks and a row or two shoved
+ * sideways now and then, as on CORRUPT (which shoves harder). */
+static void glitch_rows(int y0, int y1, int n, int amp);
+static void banner_rot(int y0, int y1, int x1)
+{
+    for (int i = 0; i < 24; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % (unsigned)x1), y0 + (int)(vs_gfx_rand() % (unsigned)(y1 - y0)), BG);
+    if ((vs_gfx_rand() & 3u) == 0) glitch_rows(y0, y1, 1, 3);
+}
 /* Header: small heavy type on the left, the eye and the tempo on the right. */
 static void top(const char *left, uint32_t now)
 {
@@ -174,6 +182,7 @@ static void draw_seq(uint32_t now)
     sint(n, t + 1, 1);
     vs_gfx_text_bold(4, 24, n, hit ? BG : INK, 4);
     vs_gfx_text_bold(36, 24, vs_track_name((unsigned)t), hit ? BG : INK, 4);
+    if (hit) banner_rot(18, 58, 146);
     if (ui.solo >> t & 1u) chip(VS_W - 4 - vs_gfx_text_bold_width("SOLO", 2) - 6, 26, "SOLO", 1, 2);
     else if (muted) chip(VS_W - 4 - vs_gfx_text_bold_width("MUTED", 2) - 6, 26, "MUTED", 1, 2);
     else {
@@ -284,6 +293,7 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     vs_gfx_rect(0, 18, bw, 30, INK);
     vs_gfx_text_bold(6, 22, group, BG, vs_gfx_text_bold_width(group, 3) > bw - 60 ? 2 : 3);
     banner_eyes(bw - 48, 18, 48, 0, now);
+    banner_rot(18, 48, bw);
     if (gn > 1) {                                           /* where it sits among the categories */
         int dx = bw - 52 - gn * 7;
         for (int i = 0; i < gn; ++i) {
@@ -744,6 +754,9 @@ static void draw_home(uint32_t now)
 {
     vs_gfx_clear(INK);
     int kick = (int)vs_track_activity(0), peak = (int)vs_output_peak();
+    const uint8_t *mp = vs_state()->mparam;
+    int rage = mp[VS_M_DRIVE] + mp[VS_M_BITS] + mp[VS_M_SHAPE];   /* BLuDGEON: 0..381, he takes it badly */
+    peak += rage / 2;
     const int cx = VS_W / 2, top_y = 8;
     int g = kick / 64;                                             /* 0..3: the hood swells */
     int sway = (int)(now / 8u) + (hit_flash(1, now) ? 40 : 0);    /* snares jolt the folds */
@@ -771,6 +784,9 @@ static void draw_home(uint32_t now)
         edge = t < 280u ? 280 - (int)t : (t > 1420u ? (int)t - 1420 : 0);
         if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = -1;   /* flickering between */
     }
+    if (form < 0 && rage > 40 && (int)(vs_gfx_rand() % 900u) < rage - 40) {   /* BLuDGEON: the other faces break through */
+        form = (int)(vs_gfx_rand() & 3u); edge = rage / 2;
+    }
     if (ui.possessed) { form = 1; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
     if (form >= 0) other_face(form, cx, fy, top_y, now);
     /* his eyes */
@@ -790,6 +806,7 @@ static void draw_home(uint32_t now)
             vs_gfx_rect(ex + 5, ey + 12 + pos, 6, 3, BG);          /* the drop */
         }
     }
+    if (rage > 24) glitch_rows(0, 166, rage / 24, rage / 12);      /* BLuDGEON: he tears more the harder it is pushed */
     if (edge || (form >= 0 && (vs_gfx_rand() & 3u) == 0)) {          /* tearing: slices thrown wide, a few blocks flipped */
         glitch_rows(0, 166, 4 + edge / 20, 10 + edge / 6);
         for (int k = 0; k < 1 + edge / 70; ++k) {
@@ -814,7 +831,7 @@ static void draw_home(uint32_t now)
         p += wl;
     }
     int lines = nl < 4 ? nl + 1 : 4, scale = lines > 3 ? 1 : 2, lh = scale == 2 ? 21 : 12;
-    int y0 = 166 + (VS_H - 166 - lines * lh) / 2 + 2;
+    int y0 = 166 + (228 - 166 - lines * lh) / 2 + 1;
     for (int i = 0; i < lines; ++i) {
         ln[i][len[i]] = 0;
         if (flipping)                                               /* the letters spin before they settle */
@@ -822,7 +839,19 @@ static void draw_home(uint32_t now)
                 if (ln[i][c] != ' ' && (int)(vs_gfx_rand() % 260u) > (int)(now - shown_at)) ln[i][c] = (char)('A' + vs_gfx_rand() % 26u);
         vs_gfx_text_center(VS_W / 2, y0 + i * lh, ln[i], INK, scale);
     }
-    vs_crt_state.shake = kick > 220 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
+    {   /* BLuDGEON, small along the bottom: the knob turned last is inverted */
+        static const char *const nm[3] = { "DRV", "CRSH", "SNRL" };
+        static const uint8_t bp[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
+        vs_gfx_rect(0, 229, VS_W, 11, INK);
+        vs_gfx_text_bold(3, 231, "BLuDGEON", BG, 1);
+        for (int k = 0; k < 3; ++k) {
+            char b[10], n[4]; scopy(b, nm[k], sizeof b); scat(b, " ", sizeof b); sint(n, mp[bp[k]], 1); scat(b, n, sizeof b);
+            int x = 62 + k * 60, on = ui.knob_focus == k && now - ui.knob_at < 1500u;
+            if (on) vs_gfx_rect(x - 2, 229, 58, 11, BG);
+            vs_gfx_text(x, 231, b, on ? INK : BG, 1);
+        }
+    }
+    vs_crt_state.shake = kick > 220 || rage > 300 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
 }
 
 /* --- Boot: CUdGEL in blood. The drips run down, drops fall, then the

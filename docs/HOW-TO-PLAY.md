@@ -45,7 +45,7 @@ The project also has LFOs running: BASS cutoff over 4 bars, 2OSC fold every bar 
 | SCL (tap) | Corrupt | Mangles the track (see below) |
 | EDIT (tap) | Keys | Play the track like a keyboard (see below) |
 | SAVE | Files | Save and load projects (see below) |
-| HOME | Home | The Magic Maker, full screen. HOME again goes back |
+| HOME | Home | The Magic Maker, full screen, with BLuDGEON along the bottom: K1 DRV, K2 CRSH (bit crush) and K3 SNRL (a harder clip) distort the whole mix, and he takes it badly. HOME again goes back |
 
 Tap the same button again to go back to the grid.
 
