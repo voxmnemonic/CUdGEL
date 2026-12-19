@@ -415,15 +415,18 @@ static void draw_files(uint32_t now)
     struct vs_state *s = vs_state();
     static int file_top;
     if (!ui.slots_known) files_refresh();
-    char head[40], nm[VS_NAME_LEN + 1];
-    for (int i = 0; i < VS_NAME_LEN; ++i) nm[i] = s->name[i];
-    nm[VS_NAME_LEN] = 0;
-    scopy(head, "FILES   NAME: ", sizeof head);
-    int nx = 4 + vs_gfx_text_bold_width(head, 1) + 1;
-    scat(head, nm, sizeof head);
-    top(head, now);
-    if ((now / 250u) & 1u) vs_gfx_rect(nx + ui.name_pos * 7, 13, 6, 1, INK);
-    const int rows = 6, rh = 29, ly = 19;
+    top("FILES", now);
+    /* the project's name, big: K3 moves the box, K4 changes the letter */
+    vs_gfx_text_bold(4, 22, "NAME", INK, 1);
+    for (int i = 0; i < VS_NAME_LEN; ++i) {
+        int x = 38 + i * 16, on = i == ui.name_pos;
+        char ch[2] = { s->name[i], 0 };
+        if (on) vs_gfx_rect(x - 1, 19, 15, 22, INK);
+        else vs_gfx_hline(x, 40, 13, INK);
+        vs_gfx_text_bold(x + 1, 22, ch[0] == ' ' ? (on ? "_" : "") : ch, on ? BG : INK, 2);
+    }
+    vs_gfx_hline(0, 46, VS_W, INK);
+    const int rows = 5, rh = 29, ly = 49;
     if (ui.file_cur < file_top) file_top = ui.file_cur;
     if (ui.file_cur >= file_top + rows) file_top = ui.file_cur - rows + 1;
     for (int r = 0; r < rows; ++r) {
@@ -442,7 +445,7 @@ static void draw_files(uint32_t now)
         int armed = ui.confirm_key == k && (int32_t)(ui.confirm_until - now) > 0;
         x += chip(x, 200, soft[k], armed && ((now / 150u) & 1u), 1) + 4;
     }
-    bottom(now, "K1: SLOT  K3/K4: NAME  SAVE: STORE");
+    bottom(now, "K1 SLOT  K3 MOVE  K4 LETTER  2 SAVE");
 }
 
 /* --- SONG (GLO twice) --- */
