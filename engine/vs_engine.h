@@ -88,9 +88,12 @@ struct vs_state {
     struct vs_lock lock[VS_PATTERNS][VS_LOCKS];   /* parameter locks (added in v7) */
     struct vs_song_step song[VS_SONG_LEN];        /* song (added in v8: keep last) */
     uint8_t song_len, song_on, song_stop;          /* entries; song mode; stop at the end (else loop) */
+    uint8_t lfo[VS_TRACKS][5];                     /* two LFOs per track, packed (added in v11: keep last) */
 };
-/* Older saves are this struct cut short: v7 has no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
-#define VS_STATE_V7_BYTES (sizeof(struct vs_state) - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
+/* Older saves are this struct cut short: v8-v10 have no LFOs, v7 no song, v6 no locks,
+ * v5 no fx_on, v4 no bass[]. */
+#define VS_STATE_V10_BYTES (sizeof(struct vs_state) - VS_TRACKS * 5)
+#define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
 #define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
 #define VS_STATE_V5_BYTES (VS_STATE_V6_BYTES - 1)
 #define VS_STATE_V4_BYTES (VS_STATE_V5_BYTES - VS_TRACKS)
@@ -103,7 +106,8 @@ enum { VS_PERF_FILL = 1, VS_PERF_STUTTER = 2, VS_PERF_BLAST = 4, VS_PERF_GLITCH 
 /* --- Lifecycle --- */
 void vs_engine_init(void);                         /* defaults + demo kit */
 struct vs_state *vs_state(void);
-void vs_engine_load_defaults(void);
+void vs_engine_load_defaults(void);               /* the demo project: default kit + demo patterns */
+void vs_engine_load_blank(void);                  /* a new project: default kit, every pattern empty, no song */
 void vs_engine_apply_all(void);                    /* after loading a state */
 
 /* --- Control-context edits (UI / MIDI task) --- */
@@ -132,10 +136,30 @@ void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" f
 void vs_transport(int run);                        /* 1 start, 0 stop */
 int  vs_running(void);
 void vs_perf(unsigned mask);
+void vs_solo(unsigned mask);                       /* bit per track: only these play from the sequencer (0 = all); not saved */
+unsigned vs_solo_mask(void);
 void vs_pattern_select(unsigned index);            /* queued to bar end if running */
 unsigned vs_pattern_pending(void);                 /* 0xff when none */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
 void vs_record_note(unsigned track, unsigned accent, unsigned note);   /* with its note */
+
+/* LFOs: two per track. Each has a destination (0 off, else sound parameter
+ * dest-1), a shape, a rate (tempo-synced) and a depth (-64..63). They move
+ * the sound continuously from the control loop, and each sequenced step
+ * (locked or not) plays with the value at its start. */
+#define VS_LFOS 2
+enum { VS_LFO_DEST, VS_LFO_SHAPE, VS_LFO_RATE, VS_LFO_DEPTH, VS_LFO_NFIELD };
+#define VS_LFO_NSHAPE 6
+#define VS_LFO_NRATE 14
+int  vs_lfo_get(unsigned track, unsigned lfo, unsigned field);
+void vs_lfo_set(unsigned track, unsigned lfo, unsigned field, int value);   /* clamps */
+void vs_lfo_format(unsigned track, unsigned lfo, unsigned field, char out[12]);
+int  vs_lfo_wave(unsigned track, unsigned lfo);   /* where it is now, -64..64 */
+int  vs_lfo_shape_at(unsigned shape, unsigned phase16);   /* one cycle, for drawing: -64..64 */
+unsigned vs_lfo_phase(unsigned track, unsigned lfo);      /* 0..65535 */
+int  vs_lfo_mod(unsigned track, unsigned param);  /* the modulated value now, or -1 when no LFO moves it */
+void vs_lfo_run(uint32_t now_ms);                 /* control loop, often: clock + live modulation */
+void vs_lfo_defaults(struct vs_state *s);          /* every LFO off (for older saves) */
 
 /* --- Read-back for the UI --- */
 unsigned vs_track_position(unsigned track);        /* current step index */

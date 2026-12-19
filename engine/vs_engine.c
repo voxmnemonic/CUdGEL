@@ -580,7 +580,9 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     }
 }
 
-static __attribute__((noinline)) void recompute_track(unsigned t) { compute_coef(&coef[t], st.param[t], t); lock_buf[t] = -1; }
+static uint32_t lfo_sig[VS_TRACKS];                  /* what coef[t] holds: 0 the plain sound, else the LFOs' values */
+static __attribute__((noinline)) void recompute_track(unsigned t) { compute_coef(&coef[t], st.param[t], t); lock_buf[t] = -1; lfo_sig[t] = 0; }
+static int lfo_offsets(unsigned t, uint32_t pos_q8, uint8_t *pv);
 
 /* ---- parameter locks (control context) ---- */
 VS_CTRL int vs_lock_get(unsigned pat, unsigned s, unsigned t, unsigned p)
@@ -645,6 +647,7 @@ VS_CTRL void vs_locks_prepare(void)
         for (unsigned k = 0; k < VS_NPARAM; ++k) pv[k] = st.param[t][k];
         for (unsigned i = 0; i < VS_LOCKS; ++i)
             if (l[i].step == pos && l[i].track == t && l[i].param < VS_NPARAM) { pv[l[i].param] = l[i].value; any = 1; }
+        any |= lfo_offsets(t, T << 8, pv);                 /* the LFOs where this step starts */
         lock_buf[t] = -1;
         if (!any || !(p->steps[t][pos] & VS_STEP_ON)) continue;
         unsigned busy = 0;                                  /* buffers other tracks are waiting on */
@@ -657,6 +660,192 @@ VS_CTRL void vs_locks_prepare(void)
         compute_coef(&lock_coef[b], pv, t);
         lock_tick[t] = T; lock_pat[t] = (uint8_t)pi;
         lock_buf[t] = (int8_t)b;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* LFOs (control context)                                              */
+/* ------------------------------------------------------------------ */
+/* Packed five bytes a track: LFO i in bits 20i..20i+19 = dest 6, shape 3,
+ * rate 4, depth 7 (two's complement). Small, so a save still fits the
+ * panel's scratch copy. */
+static const uint8_t lfo_period[VS_LFO_NRATE] = { 128, 64, 48, 32, 24, 16, 12, 8, 7, 6, 5, 4, 3, 2 };  /* in 16ths */
+static const char *const lfo_rate_name[VS_LFO_NRATE] = {
+    "8 BAR", "4 BAR", "3 BAR", "2 BAR", "1.5 BAR", "1 BAR", "1/2.", "1/2", "7 STEP", "1/4.", "5 STEP", "1/4", "3 STEP", "1/8" };
+static const char *const lfo_shape_name[VS_LFO_NSHAPE] = { "SINE", "TRI", "RAMP", "SAW", "SQUARE", "RANDOM" };
+static const uint8_t lfo_bits[VS_LFO_NFIELD] = { 6, 3, 4, 7 }, lfo_shift[VS_LFO_NFIELD] = { 0, 6, 9, 13 };
+#define LFO_RATE_DEFAULT 5                                   /* 1 BAR */
+
+static uint32_t lfo_raw(const struct vs_state *s, unsigned t, unsigned i)
+{
+    uint64_t w = 0;
+    for (unsigned k = 0; k < 5; ++k) w |= (uint64_t)s->lfo[t][k] << (8 * k);
+    return (uint32_t)(w >> (20 * i)) & 0xfffffu;
+}
+static void lfo_put(struct vs_state *s, unsigned t, unsigned i, uint32_t raw)
+{
+    uint64_t w = 0;
+    for (unsigned k = 0; k < 5; ++k) w |= (uint64_t)s->lfo[t][k] << (8 * k);
+    w = (w & ~((uint64_t)0xfffffu << (20 * i))) | (uint64_t)(raw & 0xfffffu) << (20 * i);
+    for (unsigned k = 0; k < 5; ++k) s->lfo[t][k] = (uint8_t)(w >> (8 * k));
+}
+static int lfo_field(uint32_t raw, unsigned f)
+{
+    int v = (int)(raw >> lfo_shift[f] & ((1u << lfo_bits[f]) - 1u));
+    return f == VS_LFO_DEPTH && v >= 64 ? v - 128 : v;
+}
+VS_CTRL void vs_lfo_defaults(struct vs_state *s)
+{
+    for (unsigned t = 0; t < VS_TRACKS; ++t) {
+        for (unsigned k = 0; k < 5; ++k) s->lfo[t][k] = 0;
+        for (unsigned i = 0; i < VS_LFOS; ++i) lfo_put(s, t, i, (uint32_t)(i ? 11 : LFO_RATE_DEFAULT) << lfo_shift[VS_LFO_RATE]);
+    }
+}
+int vs_lfo_get(unsigned t, unsigned i, unsigned f)
+{
+    if (t >= VS_TRACKS || i >= VS_LFOS || f >= VS_LFO_NFIELD) return 0;
+    return lfo_field(lfo_raw(&st, t, i), f);
+}
+VS_CTRL void vs_lfo_set(unsigned t, unsigned i, unsigned f, int v)
+{
+    if (t >= VS_TRACKS || i >= VS_LFOS || f >= VS_LFO_NFIELD) return;
+    static const int8_t lo[VS_LFO_NFIELD] = { 0, 0, 0, -64 }, hi[VS_LFO_NFIELD] = { VS_NPARAM, VS_LFO_NSHAPE - 1, VS_LFO_NRATE - 1, 63 };
+    v = v < lo[f] ? lo[f] : (v > hi[f] ? hi[f] : v);
+    uint32_t raw = lfo_raw(&st, t, i);
+    if (f == VS_LFO_DEST && v && !lfo_field(raw, VS_LFO_DEST) && !lfo_field(raw, VS_LFO_DEPTH))
+        raw |= 32u << lfo_shift[VS_LFO_DEPTH];               /* picked from OFF: start at half depth, so it moves */
+    uint32_t mask = ((1u << lfo_bits[f]) - 1u) << lfo_shift[f];
+    raw = (raw & ~mask) | ((uint32_t)v << lfo_shift[f] & mask);
+    lfo_put(&st, t, i, raw);
+    lock_buf[t] = -1;
+}
+VS_CTRL void vs_lfo_format(unsigned t, unsigned i, unsigned f, char out[12])
+{
+    int v = vs_lfo_get(t, i, f), k = 0;
+    const char *s = 0;
+    if (f == VS_LFO_DEST) s = v ? vs_param_label(t, (unsigned)v - 1u) : "OFF";
+    else if (f == VS_LFO_SHAPE) s = lfo_shape_name[v];
+    else if (f == VS_LFO_RATE) s = lfo_rate_name[v];
+    if (s) { while (s[k] && k < 11) { out[k] = s[k]; ++k; } out[k] = 0; return; }
+    int pct = v * 100 / 64;                                  /* DEPTH: -100% .. +98% */
+    out[k++] = pct < 0 ? '-' : '+';
+    unsigned u = (unsigned)(pct < 0 ? -pct : pct);
+    if (u >= 100) out[k++] = '1';
+    if (u >= 10) out[k++] = (char)('0' + (u / 10) % 10);
+    out[k++] = (char)('0' + u % 10); out[k++] = '%'; out[k] = 0;
+}
+int vs_lfo_shape_at(unsigned shape, unsigned ph)          /* ph 0..65535 -> -64..64 */
+{
+    ph &= 0xffffu;
+    switch (shape) {
+    case 0: return lut_sin(ph << 16) >> 18;
+    case 1: return ph < 32768u ? -64 + (int)(ph >> 8) : 64 - (int)((ph - 32768u) >> 8);
+    case 2: return -64 + (int)(ph >> 9);
+    case 3: return 64 - (int)(ph >> 9);
+    case 4: return ph < 32768u ? 64 : -64;
+    default: {                                               /* for drawing: a fixed staircase */
+        static const int8_t steps[8] = { 20, -50, 60, -10, -64, 35, -30, 50 };
+        return steps[ph >> 13];
+    }
+    }
+}
+/* The clock, in 16ths (Q8): the transport while it runs, a free clock at
+ * the tempo while stopped (so a held synth note still moves). */
+static uint32_t lfo_free_q8, lfo_free_acc, lfo_ms;
+static uint32_t lfo_now_q8(void)
+{
+    if (!running) return lfo_free_q8;
+    uint32_t tk = tick; int cd = countdown, len = current_step_len;
+    if (!tk) return 0;
+    int frac = len > 0 ? 256 - cd * 256 / len : 0;
+    frac = frac < 0 ? 0 : (frac > 255 ? 255 : frac);
+    return ((tk - 1u) << 8) + (uint32_t)frac;
+}
+static int lfo_wave_raw(uint32_t raw, unsigned t, unsigned i, uint32_t pos_q8, unsigned *phase)
+{
+    uint32_t per = (uint32_t)lfo_period[lfo_field(raw, VS_LFO_RATE)] << 8;
+    uint32_t cyc = pos_q8 / per, ph = (uint32_t)(((uint64_t)(pos_q8 % per) << 16) / per);
+    if (phase) *phase = ph;
+    unsigned shape = (unsigned)lfo_field(raw, VS_LFO_SHAPE);
+    if (shape == 5) {                                        /* RANDOM: a new value each cycle, the same each run */
+        uint32_t x = cyc * 0x9e3779b9u ^ (t * 2u + i + 1u) * 0x85ebca6bu;
+        x ^= x >> 15; x *= 0x2c1b3c6du; x ^= x >> 12; x *= 0x297a2d39u; x ^= x >> 15;
+        return (int)(x % 129u) - 64;
+    }
+    return vs_lfo_shape_at(shape, ph);
+}
+static int lfo_active(uint32_t raw) { return lfo_field(raw, VS_LFO_DEST) && lfo_field(raw, VS_LFO_DEPTH); }
+/* Adds the LFOs at pos to pv (a copy of the track's values); 1 if any moved it. */
+static int lfo_offsets(unsigned t, uint32_t pos_q8, uint8_t *pv)
+{
+    int any = 0;
+    for (unsigned i = 0; i < VS_LFOS; ++i) {
+        uint32_t raw = lfo_raw(&st, t, i);
+        if (!lfo_active(raw)) continue;
+        unsigned p = (unsigned)lfo_field(raw, VS_LFO_DEST) - 1u;
+        if (p >= VS_NPARAM) continue;
+        int v = pv[p] + lfo_wave_raw(raw, t, i, pos_q8, 0) * lfo_field(raw, VS_LFO_DEPTH) / 32;
+        pv[p] = (uint8_t)(v < 0 ? 0 : (v > 127 ? 127 : v));
+        any = 1;
+    }
+    return any;
+}
+int vs_lfo_wave(unsigned t, unsigned i)
+{
+    if (t >= VS_TRACKS || i >= VS_LFOS) return 0;
+    return lfo_wave_raw(lfo_raw(&st, t, i), t, i, lfo_now_q8(), 0);
+}
+unsigned vs_lfo_phase(unsigned t, unsigned i)
+{
+    unsigned ph = 0;
+    if (t < VS_TRACKS && i < VS_LFOS) (void)lfo_wave_raw(lfo_raw(&st, t, i), t, i, lfo_now_q8(), &ph);
+    return ph;
+}
+int vs_lfo_mod(unsigned t, unsigned p)
+{
+    if (t >= VS_TRACKS || p >= VS_NPARAM) return -1;
+    int hit = 0;
+    for (unsigned i = 0; i < VS_LFOS; ++i) {
+        uint32_t raw = lfo_raw(&st, t, i);
+        hit |= lfo_active(raw) && (unsigned)lfo_field(raw, VS_LFO_DEST) == p + 1u;
+    }
+    if (!hit) return -1;
+    uint8_t pv[VS_NPARAM];
+    for (unsigned k = 0; k < VS_NPARAM; ++k) pv[k] = st.param[t][k];
+    lfo_offsets(t, lfo_now_q8(), pv);
+    return pv[p];
+}
+/* Live modulation: when an LFO has moved a value, the track's sound is
+ * worked out again (at most two tracks per call) and copied in whole. */
+VS_CTRL void vs_lfo_run(uint32_t now)
+{
+    static struct vs_coef tmp;
+    static unsigned rr;
+    if (!lfo_ms) lfo_ms = now;
+    uint32_t dt = now - lfo_ms; lfo_ms = now;
+    if (dt > 1000u) dt = 1000u;
+    if (running) lfo_free_q8 = lfo_now_q8();                  /* stopping carries on from here */
+    else {
+        lfo_free_acc += dt * (st.mparam[VS_M_TEMPO] ? st.mparam[VS_M_TEMPO] : 120) * 256u;   /* 16ths: bpm * 4 / 60000 per ms */
+        lfo_free_q8 += lfo_free_acc / 15000u; lfo_free_acc %= 15000u;
+    }
+    uint32_t pos = lfo_now_q8();
+    for (unsigned n = 0, done = 0; n < VS_TRACKS && done < 2; ++n) {
+        unsigned t = (rr + n) % VS_TRACKS;
+        uint8_t pv[VS_NPARAM];
+        for (unsigned k = 0; k < VS_NPARAM; ++k) pv[k] = st.param[t][k];
+        uint32_t sig = 0;
+        if (lfo_offsets(t, pos, pv))
+            for (unsigned i = 0; i < VS_LFOS; ++i) {
+                uint32_t raw = lfo_raw(&st, t, i);
+                if (!lfo_active(raw)) continue;
+                unsigned p = (unsigned)lfo_field(raw, VS_LFO_DEST) - 1u;
+                sig |= ((p + 1u) | (uint32_t)pv[p] << 8 | 0x8000u) << (16 * i);
+            }
+        if (sig == lfo_sig[t]) continue;
+        if (!sig) recompute_track(t);
+        else { compute_coef(&tmp, pv, t); coef[t] = tmp; lfo_sig[t] = sig; }
+        ++done; rr = t + 1u;
     }
 }
 
@@ -788,8 +977,8 @@ VS_CTRL void vs_engine_load_defaults(void)
         for (unsigned p = 0; p < VS_NPARAM; ++p) st.param[t][p] = default_kit[t][p];
     for (unsigned p = 0; p < VS_NMPARAM; ++p) st.mparam[p] = default_master[p];
     st.mute = 0; st.current = 0;
-    static const char untitled[VS_NAME_LEN] = { 'U','N','T','I','T','L','E','D',' ',' ',' ',' ' };
-    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = untitled[i];
+    static const char demo_name[VS_NAME_LEN] = { 'S','T','A','T','I','C',' ','M','A','S','S',' ' };
+    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = demo_name[i];
     st.slot = 0xff;
     for (unsigned t = 0; t < VS_TRACKS; ++t) st.bass[t] = 0;
     st.bass[0] = 40; st.bass[5] = 30;          /* a little extra weight on kick and tom */
@@ -810,7 +999,25 @@ VS_CTRL void vs_engine_load_defaults(void)
         for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) st.param[VS_SYNTH_T][patch[i][0]] = patch[i][1];
     }
     syn2_patch(st.param[VS_SYN2_T]);
+    vs_lfo_defaults(&st);
     load_demo();
+}
+
+/* A new project: the default kit, FX and tempo, and nothing in it: every
+ * pattern empty (16 steps a track), no locks, no song, every LFO off. */
+VS_CTRL void vs_engine_load_blank(void)
+{
+    vs_engine_load_defaults();
+    for (unsigned i = 0; i < VS_PATTERNS; ++i)
+        for (unsigned t = 0; t < VS_TRACKS; ++t) {
+            st.pattern[i].length[t] = 16;
+            for (unsigned s = 0; s < VS_MAX_STEPS; ++s) st.pattern[i].steps[t][s] = 0;
+        }
+    for (unsigned q = 0; q < VS_PATTERNS; ++q)
+        for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
+    st.song_len = 0; st.song_on = 0; st.song_stop = 0;
+    static const char blank_name[VS_NAME_LEN] = { 'D','E','A','D',' ','A','I','R',' ',' ',' ',' ' };
+    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = blank_name[i];
 }
 
 void vs_engine_apply_all(void)
@@ -916,6 +1123,9 @@ void vs_song_status(unsigned *e, unsigned *b)
 }
 int vs_running(void) { return running; }
 void vs_perf(unsigned mask) { perf_mask = mask; }
+static volatile uint8_t solo_mask;
+void vs_solo(unsigned mask) { solo_mask = (uint8_t)mask; }
+unsigned vs_solo_mask(void) { return solo_mask; }
 static volatile unsigned hold_mask;                 /* tracks whose key is down (KEYS mode) */
 void vs_hold(unsigned mask) { hold_mask = mask; }
 void vs_pattern_select(unsigned i)
@@ -1055,7 +1265,7 @@ VS_RARE void step_tick(void)
         pos_view[t] = (uint8_t)pos;
         uint8_t s = p->steps[t][pos];
         if (skip_valid[t] && skip_tick[t] == tick) { skip_valid[t] = 0; continue; }
-        if (!(s & VS_STEP_ON) || (st.mute >> t & 1u)) continue;
+        if (!(s & VS_STEP_ON) || (st.mute >> t & 1u) || (solo_mask && !(solo_mask >> t & 1u))) continue;
         int acc = (s & VS_STEP_ACCENT) != 0;
         unsigned vel = acc ? 127 : 96;
         int n = (int)((s >> 2) & 3u) + 1;
@@ -1997,6 +2207,12 @@ VS_CTRL int vs_state_valid(const struct vs_state *s)
         }
     for (unsigned i = 0; i < VS_NAME_LEN; ++i)
         if (s->name[i] < 0x20 || s->name[i] > 0x5f) return 0;
+    for (unsigned t = 0; t < VS_TRACKS; ++t)
+        for (unsigned i = 0; i < VS_LFOS; ++i) {
+            uint32_t raw = lfo_raw(s, t, i);
+            if (lfo_field(raw, VS_LFO_DEST) > VS_NPARAM || lfo_field(raw, VS_LFO_SHAPE) >= VS_LFO_NSHAPE ||
+                lfo_field(raw, VS_LFO_RATE) >= VS_LFO_NRATE) return 0;
+        }
     for (unsigned i = 0; i < VS_PATTERNS; ++i)
         for (unsigned t = 0; t < VS_TRACKS; ++t)
             if (s->pattern[i].length[t] < 1 || s->pattern[i].length[t] > VS_MAX_STEPS) return 0;

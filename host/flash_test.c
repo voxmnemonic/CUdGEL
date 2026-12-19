@@ -156,6 +156,22 @@ int main(void)
         CHECK(project_save(10) == 0, "save with a song");
         st->song_len = 0; st->song_on = 0;
         CHECK(project_load(10) == 0 && st->song_len == 2 && st->song_on && st->song_stop && st->song[0].bars == 3, "song round-trips");
+        /* a v10 project (song, no LFOs) keeps its song and 2OSC sound and loads with the LFOs off;
+         * LFOs round-trip in a v11 save */
+        struct vs_header h10 = { VS_PMAGIC, 10u, 0, (uint32_t)VS_STATE_V10_BYTES, 0 };
+        struct vs_state o10 = *st; o10.slot = 11; o10.param[6][VS_TUNE] = 99;
+        h10.crc = vs_crc32(&o10, VS_STATE_V10_BYTES);
+        at = VS_PROJ_BASE + 11u * VS_SLOT_BYTES;
+        memset(part + at, 0xff, VS_SLOT_BYTES);
+        memcpy(part + at, &h10, sizeof h10); memcpy(part + at + sizeof h10, &o10, VS_STATE_V10_BYTES);
+        vs_lfo_set(3, 1, VS_LFO_DEST, 5);
+        CHECK(project_load(11) == 0 && st->song_len == 2 && st->param[6][VS_TUNE] == 99 && vs_lfo_get(3, 1, VS_LFO_DEST) == 0
+              && vs_lfo_get(3, 0, VS_LFO_RATE) == 5, "v10 slot loads: song kept, LFOs off");
+        vs_lfo_set(3, 1, VS_LFO_DEST, 21); vs_lfo_set(3, 1, VS_LFO_SHAPE, 4); vs_lfo_set(3, 1, VS_LFO_RATE, 9); vs_lfo_set(3, 1, VS_LFO_DEPTH, -40);
+        CHECK(project_save(12) == 0, "save with LFOs");
+        vs_lfo_defaults(st);
+        CHECK(project_load(12) == 0 && vs_lfo_get(3, 1, VS_LFO_DEST) == 21 && vs_lfo_get(3, 1, VS_LFO_SHAPE) == 4
+              && vs_lfo_get(3, 1, VS_LFO_RATE) == 9 && vs_lfo_get(3, 1, VS_LFO_DEPTH) == -40 && vs_lfo_get(3, 0, VS_LFO_DEST) == 0, "LFOs round-trip");
     }
     /* MIDI routing */
     vs_device_midi((const uint8_t[]){0xfa}, 1);

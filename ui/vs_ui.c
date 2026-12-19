@@ -5,7 +5,7 @@
 #include "vs_gfx.h"
 #include "../engine/vs_engine.h"
 
-enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_SENDS, VIEW_SONG, VIEW_KEY };
+enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_LFO, VIEW_SONG, VIEW_KEY };
 
 static const uint8_t white_keys[16] = { 0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26 };
 static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
@@ -63,10 +63,17 @@ static struct {
      * the last key's mutation; that key again restores it. */
     uint8_t cr_amount, cr_mode, cr_track, cr_len; int8_t cr_key;
     uint8_t cr_undo[VS_MAX_STEPS]; uint32_t cr_at, cr_rng;
+    /* and the track as it was before the first mutation (key 16 restores it) */
+    uint8_t cr_orig[VS_MAX_STEPS], cr_orig_track, cr_orig_pat, cr_orig_ok, cr_changed;
+    /* EDIT + OCT-: the cleared track, so the same combo again brings it back */
+    uint8_t clr_steps[VS_MAX_STEPS], clr_track, clr_pat; struct vs_lock clr_lock[VS_LOCKS]; uint32_t clr_until;
     /* a held step key: K1-K4 set its note; released untouched, an on step turns off */
     int hold_key, hold_step, hold_track; uint8_t hold_was_on, hold_edit;
-    /* LFO: a tap opens SENDS; held on its own, Possession (a glitching 1/16 beat repeat) */
-    uint32_t lfo_at; uint8_t lfo_used, possessed;
+    /* LFO: a tap opens the LFO page; held on its own, Possession (a glitching 1/16 beat repeat) */
+    uint32_t lfo_at; uint8_t lfo_used, possessed; int lfo_page;
+    uint32_t edit_down_at;                            /* EDIT held: the grid shows what it combines with */
+    uint32_t follow_hold;                             /* LIVE: the grid follows the playhead, unless paged by hand */
+    uint32_t enc_at[7]; int8_t enc_dir[7];            /* knob acceleration */
     int song_cur, song_top; uint8_t song_from;        /* SONG page: cursor, scroll, start entry */
     uint8_t knob_focus;                               /* the last of K1-K4 turned */
     uint8_t pick;                                     /* the entry K1 has picked */
@@ -282,7 +289,16 @@ static int confirmed(int key, uint32_t now, const char *ask)
     return 0;
 }
 
-/* 0 LOAD, 1 SAVE, 2 CLEAR, 3 NEW */
+/* After NEW or DEMO: nothing on the panel points into the old project. */
+static void fresh_project(uint32_t now)
+{
+    ui.step_page = 0; ui.track = 0; ui.hold_key = -1;
+    ui.cr_key = -1; ui.cr_orig_ok = 0; ui.clr_until = now;
+    ui.song_cur = ui.song_top = 0; ui.song_from = 0; vs_song_from(0);
+    vs_pattern_select(0);
+}
+
+/* 0 LOAD, 1 SAVE, 2 CLEAR, 3 NEW (empty), 4 DEMO */
 static void file_action(int act, uint32_t now)
 {
     struct vs_state *s = vs_state();
@@ -310,30 +326,51 @@ static void file_action(int act, uint32_t now)
         slot_label(b, slot, sizeof b); scat(b, r == 0 ? " CLEARED" : " CLEAR FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
         files_refresh();
-    } else if (act == 3) {
-        if (!confirmed(3, now, "NEW PROJECT: PRESS AGAIN")) return;
+    } else if (act == 3 || act == 4) {
+        if (!confirmed(act, now, act == 3 ? "NEW EMPTY PROJECT: AGAIN" : "LOAD THE DEMOS: AGAIN")) return;
         vs_transport(0);
-        vs_engine_load_defaults();
+        if (act == 3) vs_engine_load_blank(); else vs_engine_load_defaults();
         vs_engine_apply_all();
-        vs_ui_notice("NEW PROJECT", now, 1200);
+        fresh_project(now);
+        ui.loaded_at = now;
+        vs_ui_notice(act == 3 ? "NEW PROJECT: DEAD AIR" : "DEMO PROJECT LOADED", now, 1600);
     }
 }
 
-/* CORRUPT: key i mutates the track a little; the same key again undoes it */
+/* CORRUPT: keys 1-15 each mutate the track a little (the same key again
+ * undoes that one); key 16 puts the track back as it was before the first. */
 static const char *const cr_modes[7] = { "ALL", "DRIFT", "SLIP", "STUTTER", "ERASE", "SPAWN", "ACCENT" };
+static const char *const cr_says[7] = {
+    "A MIX OF EVERY KIND", "HITS SLIDE A STEP", "NOTES SLIP UP OR DOWN", "HITS TURN INTO ROLLS",
+    "HITS DISAPPEAR", "NEW HITS APPEAR", "ACCENTS FLIP" };
 static unsigned cr_rand(void) { uint32_t x = ui.cr_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; ui.cr_rng = x; return x >> 8; }
+static int cr_has_orig(void)
+{
+    return ui.cr_orig_ok && ui.cr_orig_track == ui.track && ui.cr_orig_pat == vs_state()->current;
+}
 static void corrupt(int key, uint32_t now)
 {
     uint8_t *s = pat()->steps[ui.track];
     int len = track_len(ui.track);
-    char b[24], n[4];
-    scopy(b, "KEY ", sizeof b); sint(n, key + 1, 1); scat(b, n, sizeof b);
+    char b[32], n[4];
     ui.cr_at = now;
-    if (ui.cr_key == key && ui.cr_track == ui.track) {         /* again: as it was */
+    if (key == 15) {                                           /* 16: as it was */
+        if (!cr_has_orig()) { vs_ui_notice("NOTHING TO RESTORE", now, 900); return; }
+        for (int i = 0; i < VS_MAX_STEPS; ++i) s[i] = ui.cr_orig[i];
+        ui.cr_key = -1; ui.cr_orig_ok = 0;
+        vs_ui_notice("RESTORED: AS IT WAS", now, 1100);
+        return;
+    }
+    scopy(b, "KEY ", sizeof b); sint(n, key + 1, 1); scat(b, n, sizeof b);
+    if (ui.cr_key == key && ui.cr_track == ui.track) {         /* again: undo that one */
         for (int i = 0; i < VS_MAX_STEPS; ++i) s[i] = ui.cr_undo[i];
         ui.cr_key = -1;
-        scat(b, ": RESTORED", sizeof b); vs_ui_notice(b, now, 1000);
+        scat(b, " UNDONE", sizeof b); vs_ui_notice(b, now, 1000);
         return;
+    }
+    if (!cr_has_orig()) {                                      /* the first: remember the track */
+        for (int i = 0; i < VS_MAX_STEPS; ++i) ui.cr_orig[i] = s[i];
+        ui.cr_orig_track = (uint8_t)ui.track; ui.cr_orig_pat = vs_state()->current; ui.cr_orig_ok = 1;
     }
     for (int i = 0; i < VS_MAX_STEPS; ++i) ui.cr_undo[i] = s[i];
     ui.cr_key = (int8_t)key; ui.cr_track = (uint8_t)ui.track;
@@ -356,7 +393,57 @@ static void corrupt(int key, uint32_t now)
             s[i] = (uint8_t)(VS_STEP_ON | (s[(i + len - 1) % len] & VS_STEP_NOTE));
         } else if (m == 6 && (v & VS_STEP_ON)) s[i] = v ^ VS_STEP_ACCENT;
     }
-    scat(b, ": CORRUPTED", sizeof b); vs_ui_notice(b, now, 900);
+    int changed = 0;
+    for (int i = 0; i < len; ++i) changed += s[i] != ui.cr_undo[i];
+    ui.cr_changed = (uint8_t)changed;
+    if (!changed) { scat(b, ": NOTHING TO ROT", sizeof b); vs_ui_notice(b, now, 1000); ui.cr_key = -1; return; }
+    scat(b, ": ", sizeof b); sint(n, changed, 1); scat(b, n, sizeof b);
+    scat(b, changed == 1 ? " STEP ROTTED" : " STEPS ROTTED", sizeof b); vs_ui_notice(b, now, 1100);
+}
+
+/* EDIT + OCT-: clear the track's steps and locks; the same again within a
+ * few seconds brings them back. */
+static void clear_track(uint32_t now)
+{
+    struct vs_state *st = vs_state();
+    uint8_t *s = pat()->steps[ui.track];
+    struct vs_lock *l = st->lock[st->current];
+    char b[32];
+    scopy(b, vs_track_name((unsigned)ui.track), sizeof b);
+    if ((int32_t)(ui.clr_until - now) > 0 && ui.clr_track == ui.track && ui.clr_pat == st->current) {
+        for (int i = 0; i < VS_MAX_STEPS; ++i) s[i] = ui.clr_steps[i];
+        for (int i = 0; i < VS_LOCKS; ++i)
+            if (ui.clr_lock[i].step != 0xff && l[i].step == 0xff) l[i] = ui.clr_lock[i];
+        ui.clr_until = now;
+        vs_lock_clear(st->current, 0xfe, (unsigned)ui.track);      /* no step 0xfe: just refresh */
+        scat(b, " IS BACK", sizeof b); vs_ui_notice(b, now, 1200);
+        return;
+    }
+    int any = 0;
+    for (int i = 0; i < VS_MAX_STEPS; ++i) { ui.clr_steps[i] = s[i]; any |= s[i]; s[i] = 0; }
+    for (int i = 0; i < VS_LOCKS; ++i) {
+        ui.clr_lock[i] = l[i];
+        if (l[i].track != ui.track) ui.clr_lock[i].step = 0xff;
+        else if (l[i].step != 0xff) any = 1;
+    }
+    vs_lock_clear(st->current, 0xff, (unsigned)ui.track);
+    ui.cr_key = -1;
+    if (!any) { scat(b, " IS ALREADY EMPTY", sizeof b); vs_ui_notice(b, now, 1000); return; }
+    ui.clr_track = (uint8_t)ui.track; ui.clr_pat = st->current; ui.clr_until = now + 4000u;
+    scat(b, " CLEARED: AGAIN = UNDO", sizeof b); vs_ui_notice(b, now, 4000);
+}
+
+/* Knobs speed up the faster they turn: a slow detent moves one step, a quick
+ * spin up to eight per detent. A change of direction starts slow again. */
+static int accel(int k, int d, uint32_t now)
+{
+    if (!d) return 0;
+    uint32_t dt = now - ui.enc_at[k];
+    int same = (d > 0 ? 1 : -1) == ui.enc_dir[k];
+    ui.enc_at[k] = now; ui.enc_dir[k] = (int8_t)(d > 0 ? 1 : -1);
+    if (!same || dt >= 160u) return d;
+    int m = 1 + (int)(160u - dt) / 20;
+    return d * (m > 8 ? 8 : m);
 }
 
 /* the next (d = 1) or previous category; no row is lit until a knob turns */
@@ -399,8 +486,9 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (ui.view == VIEW_FX) cat_step(&ui.fx_page, N_FX, 1);
         ui.view = VIEW_FX;
     }
-    if ((ui.view == VIEW_SOUND || ui.view == VIEW_FX) && !(held & (1u << VS_B_EDIT))) {
-        int *pg = ui.view == VIEW_SOUND ? &ui.sound_page : &ui.fx_page, np = ui.view == VIEW_SOUND ? N_SOUND : N_FX;
+    if ((ui.view == VIEW_SOUND || ui.view == VIEW_FX || ui.view == VIEW_LFO) && !(held & (1u << VS_B_EDIT))) {
+        int *pg = ui.view == VIEW_SOUND ? &ui.sound_page : ui.view == VIEW_FX ? &ui.fx_page : &ui.lfo_page;
+        int np = ui.view == VIEW_SOUND ? N_SOUND : ui.view == VIEW_FX ? N_FX : VS_LFOS;
         if (press & (1u << VS_B_OCT_UP)) cat_step(pg, np, 1);
         if (press & (1u << VS_B_OCT_DOWN)) cat_step(pg, np, -1);
         press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
@@ -409,7 +497,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
      * white keys play the selected track in the key and scale, and record its
      * notes while REC and PLAY are on. Held with another control, EDIT does
      * what it always did. */
-    if (press & (1u << VS_B_EDIT)) { ui.edit_at = now; ui.edit_used = 0; }
+    if (press & (1u << VS_B_EDIT)) { ui.edit_at = now; ui.edit_used = 0; ui.edit_down_at = now; }
     if ((held & (1u << VS_B_EDIT)) && ((press & ~(1u << VS_B_EDIT)) || kpress)) ui.edit_used = 1;
     if ((release & (1u << VS_B_EDIT)) && !ui.edit_used && now - ui.edit_at < 500u) {
         /* off -> the KEYS page, keyboard on -> the grid, keyboard still on -> off */
@@ -435,8 +523,10 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     /* SCL / ARP: a quick tap on its own opens BASS / MIXER (tap again: grid) */
     if (press & (1u << VS_B_SCL)) { ui.scl_at = now; ui.scl_used = 0; }
     if (press & (1u << VS_B_ARP)) { ui.arp_at = now; ui.arp_used = 0; }
-    if ((release & (1u << VS_B_SCL)) && !ui.scl_used && now - ui.scl_at < 500u)
+    if ((release & (1u << VS_B_SCL)) && !ui.scl_used && now - ui.scl_at < 500u) {
         ui.view = ui.view == VIEW_BASS ? VIEW_SEQ : VIEW_BASS;
+        if (ui.view == VIEW_BASS) { ui.cr_orig_ok = 0; ui.cr_key = -1; ui.knob_focus = 4; }   /* a fresh start */
+    }
     if ((release & (1u << VS_B_ARP)) && !ui.arp_used && now - ui.arp_at < 500u)
         ui.view = ui.view == VIEW_MIX ? VIEW_SEQ : VIEW_MIX;
     if (press & (1u << VS_B_HOME)) {                         /* HOME: the Usher's room, again: the grid */
@@ -444,11 +534,8 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         else ui.view = VIEW_USHER;
     }
     if (press & (1u << VS_B_OCT_DOWN)) {
-        if (held & (1u << VS_B_EDIT)) {
-            for (int s = 0; s < VS_MAX_STEPS; ++s) pat()->steps[ui.track][s] = 0;
-            vs_lock_clear(st->current, 0xff, (unsigned)ui.track);
-            vs_ui_notice("TRACK CLEARED", now, 1000);
-        } else if (ui.step_page > 0) --ui.step_page;
+        if (held & (1u << VS_B_EDIT)) clear_track(now);
+        else if (ui.step_page > 0) --ui.step_page, ui.follow_hold = now + 3000u;
     }
     if (press & (1u << VS_B_OCT_UP)) {
         if (held & (1u << VS_B_EDIT)) {
@@ -457,15 +544,17 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             for (int i = 0; i < VS_LOCKS; ++i) st->lock[next][i] = st->lock[st->current][i];
             char b[24]; scopy(b, "COPIED TO ", sizeof b); char n[4]; sint(n, next + 1, 2); scat(b, n, sizeof b);
             vs_ui_notice(b, now, 1100);
-        } else if (ui.step_page < 3) ++ui.step_page;
+        } else if (ui.step_page < 3) ++ui.step_page, ui.follow_hold = now + 3000u;
     }
     /* LFO alone: after a moment, Possession for as long as it is held */
     if (press & (1u << VS_B_LFO)) { ui.lfo_at = now; ui.lfo_used = 0; }
     if (held & (1u << VS_B_LFO)) {
         if (!ui.lfo_used && !ui.possessed && now - ui.lfo_at >= 220u) possess(1, now);
     } else {
-        if ((release & (1u << VS_B_LFO)) && !ui.lfo_used && !ui.possessed)   /* a tap: SENDS */
-            ui.view = ui.view == VIEW_SENDS ? VIEW_SEQ : VIEW_SENDS;
+        if ((release & (1u << VS_B_LFO)) && !ui.lfo_used && !ui.possessed) {   /* a tap: LFOs (again: the other LFO) */
+            if (ui.view == VIEW_LFO) cat_step(&ui.lfo_page, VS_LFOS, 1);
+            else ui.view = VIEW_LFO;
+        }
         possess(0, now);
     }
     if (ui.hold_key >= 0 && !(in->keys >> white_keys[ui.hold_key] & 1u)) {
@@ -489,6 +578,15 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             st->mute ^= (uint8_t)(1u << b);
             continue;
         }
+        if (held & (1u << VS_B_ARP)) {                 /* ARP + black key: solo it (again: unsolo) */
+            unsigned m = vs_solo_mask() ^ (1u << b);
+            vs_solo(m); ui.arp_used = 1; ui.track = b;
+            char nb[24]; scopy(nb, vs_track_name((unsigned)b), sizeof nb);
+            scat(nb, m >> b & 1u ? " SOLO" : (m ? " UNSOLOED" : "SOLO OFF: ALL PLAY"), sizeof nb);
+            if (!m) scopy(nb, "SOLO OFF: ALL PLAY", sizeof nb);
+            vs_ui_notice(nb, now, 1100);
+            continue;
+        }
         ui.track = b;
         if (ui.keys) { if (!vs_running()) vs_trigger_note((unsigned)b, 100, 0); continue; }   /* KEYS: pick who plays */
         if (ui.live) {
@@ -496,7 +594,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             if (acc) ui.lfo_used = 1;
             vs_trigger((unsigned)b, acc ? 127 : 100);
             if (vs_running()) vs_record_hit((unsigned)b, (unsigned)acc);
-        } else if (ui.view == VIEW_SOUND || ui.view == VIEW_SENDS || ui.view == VIEW_BASS || ui.view == VIEW_MIX) {
+        } else if (ui.view == VIEW_SOUND || ui.view == VIEW_LFO || ui.view == VIEW_BASS || ui.view == VIEW_MIX) {
             vs_trigger((unsigned)b, 100);             /* audition: hear the shaping, stopped or not */
         }
     }
@@ -516,16 +614,8 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     /* --- white keys: steps (on the FILES page, keys 1-4 are actions) --- */
     for (int i = 0; i < 16; ++i) {
         if (!(kpress >> white_keys[i] & 1u)) continue;
-        if (ui.view == VIEW_FILE) { if (i < 4) file_action(i, now); }
+        if (ui.view == VIEW_FILE) { if (i < 5) file_action(i, now); }
         else if (ui.view == VIEW_SONG && !held) { if (i < 4) song_action(i, now); }
-        else if (ui.view == VIEW_SENDS && !held) {             /* keys 1-8: that track to the FX, or not */
-            if (i < VS_TRACKS) {
-                int on = !(st->fx_on >> i & 1u);
-                vs_fx_route((unsigned)i, on);
-                char b[16]; scopy(b, vs_track_name((unsigned)i), sizeof b); scat(b, on ? " FX ON" : " FX OFF", sizeof b);
-                vs_ui_notice(b, now, 900);
-            }
-        }
         else if (ui.view == VIEW_USHER && !(held & (1u << VS_B_HOME))) continue;   /* the room is for watching */
         else if (ui.view == VIEW_BASS && !held) corrupt(i, now);      /* CORRUPT */
         else if (ui.keys && !(held & ~(1u << VS_B_LFO))) {   /* KEYS: key i = scale note i */
@@ -554,6 +644,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
      * Map that onto the four-knob logic below, as if that track's knob turned.
      * (Sound, FX and GLOBAL show one category of four: K1-K4 turn them.) */
     struct vs_input mapped = *in;
+    for (int k = 1; k < 6; ++k) mapped.enc[k] = (int16_t)accel(k, in->enc[k], now);
     if (ui.view == VIEW_KEY) {                    /* K1 key, K2 scale, K3 octave, K4 track */
         if (in->enc[2]) vs_key_step(in->enc[2]);
         if (in->enc[3]) vs_scale_step(in->enc[3]);
@@ -570,7 +661,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     } else
     if (ui.view == VIEW_MIX) {
-        int pick = in->enc[2], d = in->enc[3];
+        int pick = in->enc[2], d = mapped.enc[3];
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         if (pick) ui.track = (ui.track + (pick > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
         if (d) mapped.enc[2 + (ui.track & 3)] = (int16_t)d;
@@ -586,7 +677,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         int d = in->enc[6] > 0 ? 1 : -1;
         if (ui.view == VIEW_SOUND) ui.sound_page = (ui.sound_page + d + N_SOUND) % N_SOUND, ui.pick = 0;
         else if (ui.view == VIEW_FX) ui.fx_page = (ui.fx_page + d + N_FX) % N_FX, ui.pick = 0;
-        else { ui.step_page += d; if (ui.step_page < 0) ui.step_page = 0; if (ui.step_page > 3) ui.step_page = 3; }
+        else if (ui.view == VIEW_LFO) ui.lfo_page = (ui.lfo_page + d + VS_LFOS) % VS_LFOS;
+        else {
+            ui.step_page += d; if (ui.step_page < 0) ui.step_page = 0; if (ui.step_page > 3) ui.step_page = 3;
+            ui.follow_hold = now + 3000u;                  /* paged by hand: LIVE stops following for a moment */
+        }
     }
     if (ui.hold_key >= 0) {        /* a held step: knobs lock that step's sound, or set its note */
         for (int k = 0; k < 4; ++k) {
@@ -608,7 +703,6 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
                 scopy(b, "NOTE ", sizeof b); scat(b, nm, sizeof b);
                 if (!vs_running()) vs_trigger_note((unsigned)ui.hold_track, 100, (unsigned)n);
             } else {
-                if (d > 2 || d < -2) d *= 2;
                 int v = vs_lock_get(st->current, (unsigned)ui.hold_step, (unsigned)ui.hold_track, (unsigned)p);
                 if (v < 0) v = st->param[ui.hold_track][p];
                 int stp = param_step(p);
@@ -628,9 +722,15 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     for (int k = 0; k < 4; ++k) {
         int d = in->enc[2 + k];
         if (!d) continue;
-        if (d > 2 || d < -2) d *= 2;
-        if (ui.view == VIEW_SOUND || (ui.view == VIEW_SENDS && k < 3)) {
-            int p = ui.view == VIEW_SENDS ? VS_CHO + k : SOUND_P(k), step = param_step(p);
+        if (ui.view == VIEW_LFO) {                             /* K1 target, K2 shape, K3 rate, K4 depth */
+            int v = vs_lfo_get((unsigned)ui.track, (unsigned)ui.lfo_page, (unsigned)k);
+            int dd = (k == VS_LFO_SHAPE || k == VS_LFO_RATE) ? (d > 0 ? 1 : -1) : d;
+            if (k == VS_LFO_DEST && dd > 4) dd = 4;
+            if (k == VS_LFO_DEST && dd < -4) dd = -4;
+            vs_lfo_set((unsigned)ui.track, (unsigned)ui.lfo_page, (unsigned)k, v + dd);
+        } else
+        if (ui.view == VIEW_SOUND) {
+            int p = SOUND_P(k), step = param_step(p);
             int v = st->param[ui.track][p];
             v = step > 1 ? snap(v, step) + (d > 0 ? step : -step) : v + d;
             vs_param_set((unsigned)ui.track, (unsigned)p, v);
@@ -654,8 +754,6 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
                 st->song_stop = d > 0;
                 vs_ui_notice(st->song_stop ? "SONG ENDS: STOP" : "SONG ENDS: LOOP", now, 900);
             }
-        } else if (ui.view == VIEW_SENDS) {                    /* K4: track */
-            ui.track = (ui.track + (d > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
         } else if (ui.view == VIEW_FX) {
             int p = ui.fx_page * 4 + k, step = mparam_step(p);
             int v = st->mparam[p];
@@ -676,6 +774,13 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         }
     }
 
+    /* LIVE: while it plays, the grid turns its page with the playhead, so a
+     * take can run through all 64 steps (paging by hand pauses it for 3 s) */
+    if (ui.live && vs_running() && (ui.view == VIEW_SEQ || ui.view == VIEW_KEY) && (int32_t)(now - ui.follow_hold) >= 0) {
+        int pg = (int)vs_track_position((unsigned)ui.track) / 16;
+        ui.step_page = pg > 3 ? 3 : pg;
+    }
+    vs_lfo_run(now);
     vs_locks_prepare();
 
     /* The MASTER knob is hardware volume (SDK output level, set by the
@@ -747,7 +852,7 @@ void vs_ui_leds(uint8_t out[41])
     out[VS_B_SCL] = ui.view == VIEW_BASS;
     out[VS_B_EDIT] = ui.keys;
     out[VS_B_ARP] = ui.view == VIEW_MIX;
-    out[VS_B_LFO] = ui.possessed ? (ui.frame & 2u) != 0 : ui.view == VIEW_SENDS;
+    out[VS_B_LFO] = ui.possessed ? (ui.frame & 2u) != 0 : ui.view == VIEW_LFO;
     struct vs_pattern *p = pat();
     unsigned pos = vs_track_position((unsigned)ui.track);
     for (int i = 0; i < 16; ++i) {

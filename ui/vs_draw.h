@@ -156,12 +156,14 @@ static void draw_seq(uint32_t now)
     top(b, now);
 
     /* the track, big; it flares (inverts) on a hit */
-    int hit = !muted && hit_flash(t, now);
+    int hit = !muted && !(vs_solo_mask() && !(vs_solo_mask() >> t & 1u)) && hit_flash(t, now);
     if (hit) vs_gfx_rect(0, 18, 146, 40, INK);
     sint(n, t + 1, 1);
     vs_gfx_text_bold(4, 24, n, hit ? BG : INK, 4);
     vs_gfx_text_bold(36, 24, vs_track_name((unsigned)t), hit ? BG : INK, 4);
-    if (muted) chip(VS_W - 4 - vs_gfx_text_bold_width("MUTED", 2) - 6, 26, "MUTED", 1, 2);
+    unsigned solo = vs_solo_mask();
+    if (solo >> t & 1u) chip(VS_W - 4 - vs_gfx_text_bold_width("SOLO", 2) - 6, 26, "SOLO", 1, 2);
+    else if (muted || solo) chip(VS_W - 4 - vs_gfx_text_bold_width("MUTED", 2) - 6, 26, "MUTED", !solo || muted, 2);
     else {
         scopy(b, "TRACK ", sizeof b); sint(n, t + 1, 1); scat(b, n, sizeof b); scat(b, "/8", sizeof b);
         bold_right(VS_W - 4, 28, b, INK, 1);
@@ -210,7 +212,11 @@ static void draw_seq(uint32_t now)
         else if (used) vs_gfx_rect(x + 2, 213, used * 50 / 16, 3, INK);
     }
     knob_card(now);
-    bottom(now, "K1 DRV  K2 TYPE  K3 DEC  K4 TUNE");
+    /* EDIT held: what it does with each control; otherwise the knobs, and
+     * now and then a reminder of how to clear the track */
+    const char *hint = (now / 6000u) % 3u == 2u ? "EDIT + OCT-: CLEAR THIS TRACK" : "K1 DRV  K2 TYPE  K3 DEC  K4 TUNE";
+    if (ui.prev_buttons >> VS_B_EDIT & 1u && now - ui.edit_down_at > 250u) hint = "OCT- CLEAR TRACK  SEQ CLEAR ALL";
+    bottom(now, hint);
 }
 
 /* The footer when there is nothing to tell: the Magic Maker's line,
@@ -250,12 +256,12 @@ static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
  * One category at a time, named big; only its four parameters, one row per
  * knob (K1-K4 turn them directly); the row turned last is inverted. ENV (FX)
  * and OCT+ step to the next category, OCT- back. */
-struct row { const char *name; char value[12]; int v, max, locked; };
+struct row { const char *name; char value[12]; int v, max, locked, mod; };   /* mod: where an LFO has it now, or -1 */
 
 static void category(const char *head, const char *group, int gi, int gn, const struct row *r, int curve, uint32_t now)
 {
     top(head, now);
-    int bw = curve != -2 ? 184 : VS_W;                     /* the category, as a solid band */
+    int bw = curve != -2 ? 184 : VS_W;                     /* the category, as a solid band (-3: a box beside it, drawn by the page) */
     vs_gfx_rect(0, 18, bw, 30, INK);
     vs_gfx_text_bold(6, 22, group, BG, vs_gfx_text_bold_width(group, 3) > bw - 60 ? 2 : 3);
     banner_eyes(bw - 48, 18, 48, 0, now);
@@ -266,8 +272,8 @@ static void category(const char *head, const char *group, int gi, int gn, const 
             else vs_gfx_rect(dx + i * 7 + 1, 36, 3, 2, BG);
         }
     }
-    if (curve != -2) curve_box(curve, 190, 18, 46, 30);
-    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
+    if (curve >= -1) curve_box(curve, 190, 18, 46, 30);
+    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
     bold_right(VS_W - 4, 52, "K1-K4 TURN", INK, 1);
     for (int k = 0; k < 4; ++k) {
         int y = 63 + k * 40, on = ui.knob_focus == k;
@@ -278,9 +284,11 @@ static void category(const char *head, const char *group, int gi, int gn, const 
         vs_gfx_text(4, y + 5, kn, fg, 1);
         int nx = vs_gfx_text_bold(20, y + 2, r[k].name, fg, 2) + 6;
         if (r[k].locked) nx += chip(nx, y + 2, r[k].locked == 1 ? "LOCK" : "HELD", r[k].locked == 1, 1) + 4;
+        else if (r[k].mod >= 0) nx += chip(nx, y + 2, "LFO", 0, 1) + 4;
         int sc = vs_gfx_text_bold_width(r[k].value, 3) <= VS_W - 4 - nx ? 3 : 2;
         bold_right(VS_W - 4, y + (sc == 3 ? 0 : 2), r[k].value, fg, sc);
         bar(20, y + 27, VS_W - 24, 6, r[k].v, r[k].max, fg);
+        if (r[k].mod >= 0) vs_gfx_rect(20 + r[k].mod * (VS_W - 27) / 127, y + 34, 3, 3, fg);   /* where the LFO has it */
     }
     bottom_mm(now, 0);
 }
@@ -302,7 +310,7 @@ static void draw_sound(uint32_t now)
         }
         r[k].name = vs_param_label((unsigned)ui.track, (unsigned)p);
         vs_value_format((unsigned)ui.track, (unsigned)p, val, r[k].value);
-        r[k].v = val; r[k].max = 127;
+        r[k].v = val; r[k].max = 127; r[k].mod = vs_lfo_mod((unsigned)ui.track, (unsigned)p);
     }
     category(head, group, ui.sound_page, N_SOUND, r, ui.sound_page == 5 || ui.sound_page == 6 ? ui.track : -2, now);
 }
@@ -314,7 +322,7 @@ static void draw_fx(uint32_t now)
     for (int k = 0; k < 4; ++k) {
         int p = ui.fx_page * 4 + k;
         r[k].name = vs_mparam_name((unsigned)p); vs_mparam_format((unsigned)p, r[k].value);
-        r[k].v = s->mparam[p]; r[k].max = 127; r[k].locked = 0;
+        r[k].v = s->mparam[p]; r[k].max = 127; r[k].locked = 0; r[k].mod = -1;
     }
     category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, ui.fx_page >= 3 ? -1 : -2, now);
 }
@@ -324,7 +332,7 @@ static void draw_glo(uint32_t now)
     struct vs_state *s = vs_state();
     static const char *const n[4] = { "TEMPO", "SWING", "LENGTH", "PATTERN" };
     struct row r[4];
-    for (int k = 0; k < 4; ++k) { r[k].name = n[k]; r[k].max = 127; r[k].locked = 0; }
+    for (int k = 0; k < 4; ++k) { r[k].name = n[k]; r[k].max = 127; r[k].locked = 0; r[k].mod = -1; }
     sint(r[0].value, s->mparam[VS_M_TEMPO], 1); r[0].v = s->mparam[VS_M_TEMPO] - 40; r[0].max = 210;
     vs_mparam_format(VS_M_SWING, r[1].value); r[1].v = s->mparam[VS_M_SWING];
     r[2].v = track_len(ui.track); sint(r[2].value, r[2].v, 1); r[2].max = 64;
@@ -352,58 +360,60 @@ static void draw_corrupt(uint32_t now)
     struct vs_state *s = vs_state();
     const uint8_t *st = s->pattern[s->current].steps[ui.track];
     int len = track_len(ui.track), fresh = (int)(now - ui.cr_at) < 600 ? 600 - (int)(now - ui.cr_at) : 0;
-    int live = ui.cr_key >= 0 && ui.cr_track == ui.track;
-    top("CORRUPT", now);
+    int orig = cr_has_orig(), undo = ui.cr_key >= 0 && ui.cr_track == ui.track;
+    char b[40], n[4];
+    scopy(b, "CORRUPT  ", sizeof b); scat(b, vs_track_name((unsigned)ui.track), sizeof b);
+    top(b, now);
     /* the title: black band, the word in red, static creeping in */
-    vs_gfx_rect(0, 18, VS_W, 38, INK);
-    vs_gfx_text_bold(8, 23, "CORRUPT", BG, 4);
-    for (int i = 0; i < 40 + fresh / 4; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % VS_W), 18 + (int)(vs_gfx_rand() % 38u), BG);
-    banner_eyes(190, 20, 56, fresh, now);                    /* his eyes, watching it rot */
-    glitch_rows(18, 56, 1 + fresh / 100, 3 + fresh / 60);
-    /* the track and how far gone it is */
-    int rot = 0, on = 0;
-    for (int i = 0; i < len; ++i) { on += st[i] & VS_STEP_ON; if (live && st[i] != ui.cr_undo[i]) ++rot; }
-    char b[16], n[4];
-    sint(n, ui.track + 1, 1); scopy(b, n, sizeof b); scat(b, " ", sizeof b); scat(b, vs_track_name((unsigned)ui.track), sizeof b);
-    vs_gfx_text_bold(4, 62, b, INK, 3);
-    sint(n, live ? rot * 100 / len : 0, 1); scopy(b, n, sizeof b); scat(b, "% ROT", sizeof b);
-    bold_right(VS_W - 4, 62, b, INK, 2);
-    if (live) { scopy(b, "KEY ", sizeof b); sint(n, ui.cr_key + 1, 1); scat(b, n, sizeof b); bold_right(VS_W - 4, 80, b, INK, 1); }
-    /* the steps: rotten ones in a checker, the playhead under */
+    vs_gfx_rect(0, 18, VS_W, 30, INK);
+    vs_gfx_text_bold(8, 21, "CORRUPT", BG, 3);
+    for (int i = 0; i < 30 + fresh / 4; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % VS_W), 18 + (int)(vs_gfx_rand() % 30u), BG);
+    banner_eyes(190, 18, 48, fresh, now);                    /* his eyes, watching it rot */
+    glitch_rows(18, 48, 1 + fresh / 100, 3 + fresh / 60);
+    vs_gfx_text(4, 52, "TAP A WHITE KEY: THE TRACK MUTATES", INK, 1);
+    /* the whole track, 16 steps a row; what has changed since the first key
+     * is hatched, the playhead underlined */
     unsigned pos = vs_track_position((unsigned)ui.track);
-    int page = (int)pos / 16 * 16;
-    for (int i = 0; i < 16; ++i) {
-        int x = 6 + (i & 7) * 29, y = 94 + (i >> 3) * 30, k = page + i;
-        if (k >= len) { dotted(x, y + 10, 26); continue; }
-        int hit = st[k] & VS_STEP_ON, bad = live && st[k] != ui.cr_undo[k];
+    int rows = (len + 15) / 16, rot = 0;
+    for (int k = 0; k < len; ++k) rot += orig && st[k] != ui.cr_orig[k];
+    for (int k = 0; k < rows * 16; ++k) {
+        int x = 8 + (k & 15) * 14, y = 64 + (k >> 4) * 15;
+        if (k >= len) { vs_gfx_pixel(x + 5, y + 5, INK); continue; }
+        int hit = st[k] & VS_STEP_ON, bad = orig && st[k] != ui.cr_orig[k];
         if (bad) {
-            for (int yy = 0; yy < 22; ++yy) for (int xx = 0; xx < 26; ++xx)
-                if (((xx >> 1) + (yy >> 1) + (int)(now / 90u)) & 1) vs_gfx_pixel(x + xx, y + yy, INK);
-            if (hit) vs_gfx_rect(x + 7, y + 6, 12, 10, INK);
-            else vs_gfx_rect(x + 7, y + 6, 12, 10, BG);
-        } else if (hit) vs_gfx_rect(x, y, 26, 22, INK);
-        else frame2(x, y, 26, 22, INK);
-        if ((unsigned)k == pos && vs_running()) vs_gfx_rect(x, y + 24, 26, 3, INK);
+            for (int yy = 0; yy < 12; ++yy) for (int xx = 0; xx < 12; ++xx)
+                if (((xx + yy + (int)(now / 90u)) & 3) == 0) vs_gfx_pixel(x + xx, y + yy, INK);
+            vs_gfx_frame(x, y, 12, 12, INK);
+            if (hit) vs_gfx_rect(x + 3, y + 3, 6, 6, INK);
+        } else if (hit) vs_gfx_rect(x, y, 12, 12, INK);
+        else vs_gfx_frame(x, y, 12, 12, INK);
+        if ((unsigned)k == pos && vs_running()) vs_gfx_rect(x, y + 13, 12, 1, INK);
     }
-    /* the knobs */
-    static const char *const nm[3] = { "TRACK", "AMOUNT", "MODE" };
+    int ly = 64 + 4 * 15 + 2;                                 /* what it has done, and the way back */
+    scopy(b, "ROT ", sizeof b); sint(n, orig ? rot * 100 / len : 0, 1); scat(b, n, sizeof b); scat(b, "%", sizeof b);
+    vs_gfx_text_bold(4, ly, b, INK, 1);
+    if (undo) { scopy(b, "KEY ", sizeof b); sint(n, ui.cr_key + 1, 1); scat(b, n, sizeof b); scat(b, " AGAIN: UNDO", sizeof b); }
+    else scopy(b, orig ? "KEY 16: RESTORE" : "HATCHED = CHANGED", sizeof b);
+    bold_right(VS_W - 4, ly, b, INK, 1);
+    /* the knobs: which track, how much per tap, what kind of rot */
+    static const char *const nm[3] = { "TRACK", "AMOUNT", "KIND" };
     for (int r = 0; r < 3; ++r) {
-        int y = 156 + r * 22, sel = ui.knob_focus == r;
-        if (sel) vs_gfx_rect(0, y - 2, VS_W, 21, INK);
+        int y = 140 + r * 23, sel = ui.knob_focus == r;
+        if (sel) vs_gfx_rect(0, y - 2, VS_W, 22, INK);
+        else if (r) dotted(0, y - 3, VS_W);
         uint8_t c = sel ? BG : INK;
         char kn[3] = { 'K', (char)('1' + r), 0 };
         vs_gfx_text(4, y + 4, kn, c, 1);
         vs_gfx_text_bold(20, y + 1, nm[r], c, 2);
         if (r == 0) scopy(b, vs_track_name((unsigned)ui.track), sizeof b);
-        else if (r == 1) sint(b, ui.cr_amount, 1);
+        else if (r == 1) { sint(b, ui.cr_amount, 1); scat(b, " PER TAP", sizeof b); }
         else scopy(b, cr_modes[ui.cr_mode], sizeof b);
         bold_right(VS_W - 4, y + 1, b, c, 2);
-        if (r == 1) for (int i = 0; i < 16; ++i)               /* AMOUNT as 16 teeth */
-            vs_gfx_rect(110 + i * 5, y + (i < ui.cr_amount ? 3 : 11), 3, i < ui.cr_amount ? 12 : 4, c);
     }
-    if (fresh) glitch_rows(56, 222, fresh / 50, fresh / 25);
-    bottom(now, "KEYS 1-16: CORRUPT  AGAIN: UNDO");
-    (void)on;
+    scopy(b, cr_modes[ui.cr_mode], sizeof b); scat(b, ": ", sizeof b); scat(b, cr_says[ui.cr_mode], sizeof b);
+    vs_gfx_text_center(VS_W / 2, 210, b, INK, 1);
+    if (fresh) glitch_rows(48, 136, fresh / 50, fresh / 25);
+    bottom(now, "1-15 MUTATE  AGAIN UNDO  16 RESTORE");
 }
 
 /* --- KEYS (a tap of EDIT): the white keys play the track in key and scale --- */
@@ -420,7 +430,7 @@ static void draw_key(uint32_t now)
     r[2].name = "OCTAVE"; vs_note_name((unsigned)ui.track, 0, r[2].value);
     r[2].v = vs_state()->param[ui.track][VS_TUNE]; r[2].max = 127;
     r[3].name = "TRACK"; scopy(r[3].value, vs_track_name((unsigned)ui.track), sizeof r[3].value); r[3].v = ui.track; r[3].max = 7;
-    for (int i = 0; i < 4; ++i) r[i].locked = 0;
+    for (int i = 0; i < 4; ++i) r[i].locked = 0, r[i].mod = -1;
     char head[24]; scopy(head, "KEYS  ", sizeof head); scat(head, vs_track_name((unsigned)ui.track), sizeof head);
     category(head, band, 0, 1, r, -2, now);
     vs_gfx_rect(0, 51, VS_W, 10, BG);
@@ -476,6 +486,7 @@ static void draw_faders(uint32_t now, int mix)
         uint8_t c = sel ? BG : INK;
         if (sel) vs_gfx_rect(0, y, VS_W, 22, INK);
         vs_gfx_text_bold(4, y + 4, vs_track_name((unsigned)t), c, 2);
+        if (vs_solo_mask() >> t & 1u) vs_gfx_text_bold(4 + vs_gfx_text_bold_width("WWWW", 2) - 2, y + 4, "S", c, 1);
         char b[8];
         if (mix) vs_param_format((unsigned)t, VS_LEVEL, b);
         else {   /* low-shelf gain 1 + v^2/5376, shown in whole dB */
@@ -492,28 +503,36 @@ static void draw_faders(uint32_t now, int mix)
     bottom_mm(now, 0);
 }
 
-/* --- SENDS (LFO tap): one track and where it goes --- */
-static void draw_sends(uint32_t now)
+/* --- LFO (tap LFO): the selected track's two LFOs, one at a time --- */
+static void draw_lfo(uint32_t now)
 {
-    struct vs_state *s = vs_state();
-    int t = ui.track, on = s->fx_on >> t & 1;
-    top("SENDS  KEY 1-8: FX ON/OFF", now);
-    vs_gfx_text_bold(4, 24, vs_track_name((unsigned)t), INK, 4);
-    const char *tag = on ? "FX ON" : "FX OFF";
-    chip(VS_W - 4 - (vs_gfx_text_bold_width(tag, 2) + 6), 28, tag, on, 2);
-    dotted(0, 60, VS_W);
-    for (int e = 0; e < 3; ++e) {
-        int y = 70 + e * 48, v = s->param[t][VS_CHO + e];
-        char b[8]; vs_value_format((unsigned)t, (unsigned)(VS_CHO + e), v, b);
-        vs_gfx_text_bold(4, y, vs_param_name((unsigned)(VS_CHO + e)), INK, 2);
-        bold_right(VS_W - 4, y, b, INK, 2);
-        if (on) bar(4, y + 22, VS_W - 8, 10, v, 127, INK);
-        else {                                    /* set, but not reaching the FX: a thin line */
-            frame2(4, y + 22, VS_W - 8, 10, INK);
-            vs_gfx_rect(6, y + 26, (VS_W - 12) * v / 127, 2, INK);
-        }
+    unsigned t = (unsigned)ui.track, i = (unsigned)ui.lfo_page;
+    struct row r[4];
+    static const char *const nm[4] = { "TARGET", "SHAPE", "RATE", "DEPTH" };
+    static const int mx[4] = { VS_NPARAM, VS_LFO_NSHAPE - 1, VS_LFO_NRATE - 1, 127 };
+    for (int k = 0; k < 4; ++k) {
+        r[k].name = nm[k]; r[k].locked = 0; r[k].mod = -1; r[k].max = mx[k];
+        r[k].v = vs_lfo_get(t, i, (unsigned)k) + (k == VS_LFO_DEPTH ? 64 : 0);
+        vs_lfo_format(t, i, (unsigned)k, r[k].value);
     }
-    bottom(now, "K1-K3: SEND LEVEL  K4: TRACK");
+    char head[24], group[8] = { 'L', 'F', 'O', ' ', (char)('1' + i), 0 };
+    scopy(head, "LFO  ", sizeof head); scat(head, vs_track_name(t), sizeof head);
+    category(head, group, (int)i, VS_LFOS, r, -3, now);
+    /* beside the band: one cycle of its shape, and where it is now */
+    const int bx = 190, by = 18, bw = 46, bh = 30;
+    frame2(bx, by, bw, bh, INK);
+    int dest = vs_lfo_get(t, i, VS_LFO_DEST), shape = vs_lfo_get(t, i, VS_LFO_SHAPE), mid = by + bh / 2;
+    if (!dest || !vs_lfo_get(t, i, VS_LFO_DEPTH)) { vs_gfx_text_center(bx + bw / 2, by + 11, "OFF", INK, 1); return; }
+    int lx = -1, ly = 0;
+    for (int x = 0; x < bw - 8; ++x) {
+        int y = mid - vs_lfo_shape_at((unsigned)shape, (unsigned)(x * 65535 / (bw - 9))) * (bh / 2 - 5) / 64;
+        if (lx >= 0) vs_gfx_line(bx + 4 + lx, ly, bx + 4 + x, y, INK);
+        lx = x; ly = y;
+    }
+    int px = bx + 4 + (int)(vs_lfo_phase(t, i) * (unsigned)(bw - 9) / 65535u);
+    int py = mid - vs_lfo_wave(t, i) * (bh / 2 - 5) / 64;
+    vs_gfx_rect(px, by + 3, 1, bh - 6, INK);
+    vs_gfx_rect(px - 2, py - 2, 5, 5, INK);
 }
 
 /* --- FILES: one slot per row --- */
@@ -546,11 +565,11 @@ static void draw_files(uint32_t now)
         if (i == s->slot) vs_gfx_rect(VS_W - 14, y + 10, 6, 6, c);
         if (!sel) dotted(0, y + rh - 2, VS_W);
     }
-    static const char *const soft[4] = { "1 LOAD", "2 SAVE", "3 CLEAR", "4 NEW" };
+    static const char *const soft[5] = { "1 LOAD", "2 SAVE", "3 CLR", "4 NEW", "5 DEMO" };
     int x = 4;
-    for (int k = 0; k < 4; ++k) {
+    for (int k = 0; k < 5; ++k) {
         int armed = ui.confirm_key == k && (int32_t)(ui.confirm_until - now) > 0;
-        x += chip(x, 200, soft[k], armed && ((now / 150u) & 1u), 1) + 4;
+        x += chip(x, 200, soft[k], armed && ((now / 150u) & 1u), 1) + 2;
     }
     bottom(now, "K1 SLOT  K3 MOVE  K4 LETTER  2 SAVE");
 }
@@ -916,7 +935,7 @@ void vs_ui_draw(uint32_t now)
     case VIEW_FILE: draw_files(now); break;
     case VIEW_BASS: draw_corrupt(now); break;
     case VIEW_MIX: draw_faders(now, 1); break;
-    case VIEW_SENDS: draw_sends(now); break;
+    case VIEW_LFO: draw_lfo(now); break;
     case VIEW_SONG: draw_song(now); break;
     case VIEW_USHER: draw_home(now); break;
     case VIEW_KEY: draw_key(now); break;

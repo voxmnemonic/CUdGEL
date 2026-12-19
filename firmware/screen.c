@@ -30,9 +30,10 @@
 #define VS_PMAGIC       0x50564c56u   /* "VLVP": project slot */
 /* 9: the same layout, but BASS is a synth; older saves load and
  * their bass is turned into a synth patch. 10: PLCK became 2OSC; older saves
- * get its first patch. */
-#define VS_VERSION      10u
-#define VS_SAME_SIZE(v) ((v) == VS_VERSION || (v) == 9u || (v) == 8u)
+ * get its first patch. 11: two LFOs per track, added at the end; older saves
+ * load with every LFO off. */
+#define VS_VERSION      11u
+#define VS_V10_SIZE(v)  ((v) == 10u || (v) == 9u || (v) == 8u)   /* the v10 layout */
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
 _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
@@ -52,7 +53,8 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (fm1_flash_read(at, h, sizeof *h) != FM1_FLASH_OK) return -1;
     if (h->magic != magic) return -1;
     size_t bytes;
-    if (VS_SAME_SIZE(h->version) && h->size == sizeof *s) bytes = sizeof *s;
+    if (h->version == VS_VERSION && h->size == sizeof *s) bytes = sizeof *s;
+    else if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) bytes = VS_STATE_V10_BYTES;
     else if (h->version == 7u && h->size == VS_STATE_V7_BYTES) bytes = VS_STATE_V7_BYTES;
     else if (h->version == 6u && h->size == VS_STATE_V6_BYTES) bytes = VS_STATE_V6_BYTES;
     else if (h->version == 5u && h->size == VS_STATE_V5_BYTES) bytes = VS_STATE_V5_BYTES;   /* older saves */
@@ -62,11 +64,12 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (vs_crc32(s, bytes) != h->crc) return -1;
     if (bytes < VS_STATE_V5_BYTES) for (unsigned t = 0; t < VS_TRACKS; ++t) s->bass[t] = 0;   /* v4: flat */
     if (bytes < VS_STATE_V6_BYTES) s->fx_on = 0xff;     /* before routing: every track reached the FX */
-    if (bytes < sizeof *s) { s->song_len = 0; s->song_on = 0; s->song_stop = 0; }   /* before songs */
+    if (bytes < sizeof *s) vs_lfo_defaults(s);         /* before LFOs: all off */
+    if (bytes < VS_STATE_V10_BYTES) { s->song_len = 0; s->song_on = 0; s->song_stop = 0; }   /* before songs */
     if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
-    if (h->version != VS_VERSION) vs_synth_migrate(s, h->version);
+    if (h->version < 10u) vs_synth_migrate(s, h->version);   /* v10 and v11 have the synths already */
     return 0;
 }
 static int slot_read(unsigned slot, struct vs_header *h, struct vs_state *s)
@@ -154,7 +157,8 @@ static int project_info(unsigned slot, char name[13])
     name[0] = 0;
     if (slot >= VS_SLOTS || fm1_flash_read(at, &h, sizeof h) != FM1_FLASH_OK) return 0;
     if (h.magic != VS_PMAGIC) return 0;
-    if (!(VS_SAME_SIZE(h.version) && h.size == sizeof(struct vs_state)) &&
+    if (!(h.version == VS_VERSION && h.size == sizeof(struct vs_state)) &&
+        !(VS_V10_SIZE(h.version) && h.size == VS_STATE_V10_BYTES) &&
         !(h.version == 7u && h.size == VS_STATE_V7_BYTES) &&
         !(h.version == 6u && h.size == VS_STATE_V6_BYTES) &&
         !(h.version == 5u && h.size == VS_STATE_V5_BYTES) &&

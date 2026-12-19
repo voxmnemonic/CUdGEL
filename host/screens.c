@@ -134,12 +134,58 @@ int main(void)
         if (memcmp(before, vs_state()->param, sizeof before) || memcmp(mb, vs_state()->mparam, sizeof mb)) { printf("FAIL: possession did not restore\n"); return 1; }
         press_button(VS_B_HOME); in.buttons = 1u << VS_B_LFO; step(); tick_ms(300); step(); tick_ms(600); step(); dump("room_possessed");
         in.buttons = 0; step(); }
-    /* LFO tap: SENDS; key 1 routes the KICK to the FX; K3 on HATC routes it too */
-    press_button(VS_B_LFO); dump("sends");
-    {   uint8_t f0 = vs_state()->fx_on;
-        in.keys = 1u << 0; step(); in.keys = 0; step();
-        if (((vs_state()->fx_on ^ f0) & 1u) == 0) { printf("FAIL: SENDS key toggles routing\n"); return 1; } }
+    /* LFO tap: the LFO page. K1 picks a target (it starts at half depth), the
+     * track's sound then moves with it; a second tap shows LFO 2 */
     press_button(VS_B_LFO);
+    {   unsigned t = 0;
+        in.keys = 1u << 1; step(); in.keys = 0; step();                       /* KICK */
+        in.enc[2] = 2; step(); in.enc[2] = 0;                                 /* TARGET: DECAY */
+        in.enc[5] = 20; step(); in.enc[5] = 0;                                /* DEPTH up */
+        if (vs_lfo_get(t, 0, VS_LFO_DEST) != VS_DECAY + 1 || vs_lfo_get(t, 0, VS_LFO_DEPTH) <= 32) { printf("FAIL: LFO page knobs\n"); return 1; }
+        int seen_lo = 200, seen_hi = -1;
+        for (int k = 0; k < 60; ++k) { step(); int v = vs_lfo_mod(t, VS_DECAY); if (v < seen_lo) seen_lo = v; if (v > seen_hi) seen_hi = v; }
+        if (seen_lo < 0 || seen_hi - seen_lo < 20) { printf("FAIL: LFO moves DECAY (%d..%d)\n", seen_lo, seen_hi); return 1; }
+        tick_ms(200); dump("lfo");
+        press_button(VS_B_ENV);
+        for (int g = 0; g < 6; ++g) press_button(VS_B_OCT_DOWN);           /* GRIT back to BODY */
+        tick_ms(200); dump("sound_lfo_mark");         /* BODY: DECAY shows the LFO */
+        press_button(VS_B_LFO); press_button(VS_B_LFO); tick_ms(200); dump("lfo2");
+        vs_lfo_set(t, 0, VS_LFO_DEST, 0); step();
+        if (vs_lfo_mod(t, VS_DECAY) != -1) { printf("FAIL: LFO off\n"); return 1; } }
+    press_button(VS_B_SEQ);
+    /* EDIT + OCT-: the track empties; the same again brings it back */
+    {   struct vs_pattern *pp = &vs_state()->pattern[vs_state()->current];
+        uint8_t keep[64]; memcpy(keep, pp->steps[0], 64);
+        in.buttons = 1u << VS_B_EDIT; step(); tick_ms(300); dump("seq_edit_held");
+        in.buttons |= 1u << VS_B_OCT_DOWN; step(); in.buttons &= ~(1u << VS_B_OCT_DOWN); step();
+        int any = 0; for (int k = 0; k < 64; ++k) any |= pp->steps[0][k];
+        dump("seq_cleared");
+        in.buttons |= 1u << VS_B_OCT_DOWN; step(); in.buttons = 0; step();
+        if (any || memcmp(keep, pp->steps[0], 64)) { printf("FAIL: clear track / undo\n"); return 1; } }
+    /* ARP + black key: solo; again: everyone plays */
+    {   in.buttons = 1u << VS_B_ARP; in.keys = 1u << 3; step(); in.keys = 0; step(); in.buttons = 0; step();
+        uint8_t led[41]; vs_ui_leds(led);
+        if (vs_solo_mask() != 2u || led[VS_B_ARP]) { printf("FAIL: solo\n"); return 1; }
+        tick_ms(300); dump("seq_solo");
+        in.keys = 1u << 1; step(); in.keys = 0; step();                       /* look at the KICK */
+        tick_ms(300); dump("seq_solo_other");
+        if (vs_solo_mask() != 2u) { printf("FAIL: solo shows on another track\n"); return 1; }
+        press_button(VS_B_ARP); tick_ms(200); dump("mixer_solo"); press_button(VS_B_ARP);
+        in.buttons = 1u << VS_B_ARP; in.keys = 1u << 3; step(); in.keys = 0; step(); in.buttons = 0; step();
+        if (vs_solo_mask() != 0u) { printf("FAIL: unsolo\n"); return 1; } }
+    /* CORRUPT: a key mutates, key 16 puts it back */
+    {   struct vs_pattern *pp = &vs_state()->pattern[vs_state()->current];
+        in.keys = 1u << 1; step(); in.keys = 0; step();                       /* KICK */
+        press_button(VS_B_SCL);
+        uint8_t keep[64]; memcpy(keep, pp->steps[0], 64);
+        in.enc[3] = 4; step(); in.enc[3] = 0;                                 /* more per tap */
+        in.keys = 1u << 0; step(); in.keys = 0; step(); in.keys = 1u << 2; step(); in.keys = 0; step();
+        tick_ms(150); dump("corrupt");
+        if (!memcmp(keep, pp->steps[0], 64)) { printf("FAIL: corrupt changed nothing\n"); return 1; }
+        in.keys = 1u << 26; step(); in.keys = 0; step();                      /* key 16 */
+        tick_ms(700); dump("corrupt_restored");
+        if (memcmp(keep, pp->steps[0], 64)) { printf("FAIL: key 16 restores\n"); return 1; }
+        press_button(VS_B_SCL); }
     /* GLO twice: SONG. Add an entry, set its bars, song mode on */
     press_button(VS_B_GLO); press_button(VS_B_GLO);
     {   int before = vs_state()->song_len;
@@ -166,6 +212,25 @@ int main(void)
             }
         }
         if (vs_running() || pk[0] != 0 || pk[1] == 0) { printf("FAIL: audition (grid %ld, sound page %ld)\n", (long)pk[0], (long)pk[1]); return 1; } }
+    /* LIVE: with a 64-step track the grid turns its pages with the playhead */
+    {   press_button(VS_B_SEQ);
+        vs_state()->song_on = 0; vs_pattern_select(0); step();
+        vs_state()->pattern[0].length[0] = 64;
+        in.keys = 1u << 1; step(); in.keys = 0; step();
+        press_button(VS_B_REC); press_button(VS_B_PLAY);
+        tick_ms(2500); step(); dump("seq_follow");
+        uint8_t led[41]; vs_ui_leds(led);
+        press_button(VS_B_PLAY); press_button(VS_B_REC); }
+    /* FILES, key 4 twice: a new, empty project */
+    {   press_button(VS_B_SAVE);
+        in.keys = 1u << 6; step(); in.keys = 0; step(); in.keys = 1u << 6; step(); in.keys = 0; step();
+        tick_ms(300); dump("files_new");
+        struct vs_state *ns = vs_state(); int any = 0;
+        for (int q = 0; q < VS_PATTERNS; ++q) for (int t = 0; t < VS_TRACKS; ++t) for (int k = 0; k < 64; ++k) any |= ns->pattern[q].steps[t][k];
+        if (any || ns->song_len || memcmp(ns->name, "DEAD AIR    ", 12) || vs_lock_count(3) || !vs_state_valid(ns)) { printf("FAIL: new project is empty\n"); return 1; }
+        press_button(VS_B_SEQ); tick_ms(300); dump("seq_new");
+        press_button(VS_B_SAVE); in.keys = 1u << 7; step(); in.keys = 0; step(); in.keys = 1u << 7; step(); in.keys = 0; step();
+        if (memcmp(ns->name, "STATIC MASS ", 12) || !(ns->pattern[0].steps[0][0] & VS_STEP_ON)) { printf("FAIL: demo project\n"); return 1; } }
     printf("ok\n");
     return 0;
 }

@@ -18,9 +18,10 @@ link to try it in the FM-1 emulator first.
   - 2OSC is a two-oscillator synth with a wavefolder.
 - 16 patterns, up to 64 steps per track, each track with its own length. Accents, ratchets, step notes in 9 scales, and 16 parameter locks per pattern.
 - Chorus, ping-pong delay, gated reverb, master distortion. Each track can be sent to the effects or not.
-- Performance: SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), a playable KEYS page with recording, and CORRUPT, which mutates a track one key at a time and undoes it with the same key.
+- Two LFOs per track: any sound setting as the target, six shapes, tempo-synced rates from 8 bars to 1/8 (and 3, 5 and 7-step ones that drift against the bar).
+- Performance: SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), a playable KEYS page with recording, and CORRUPT, which mutates a track one key at a time, undoes it with the same key and restores it with key 16. Solo (ARP + track) and mute (EDIT + track).
 - Song mode (up to 64 entries) and 16 project slots with names.
-- A new project comes with 8 demo patterns: EBM DRIVE, BLOWOUT, BOOM, FACTORY LINE, PISTON, RIVET GUN, FURNACE and CATHEDRAL OF RUST.
+- The first start (and FILES key 5) loads STATIC MASS, a project with 8 demo patterns: EBM DRIVE, BLOWOUT, BOOM, FACTORY LINE, PISTON, RIVET GUN, FURNACE and CATHEDRAL OF RUST. A new project (FILES key 4) is DEAD AIR: the default sounds and nothing in it.
 
 ## Before you flash
 
