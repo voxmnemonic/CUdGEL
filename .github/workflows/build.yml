@@ -13,6 +13,7 @@ name: Build firmware
 on:
   push:
     branches: [main]
+    tags: ['v*']          # a version tag publishes a GitHub Release (see docs/BUILDING.md)
   workflow_dispatch:
 
 permissions:
@@ -156,6 +157,8 @@ jobs:
           foreach ($f in 'firmware-report.json','build-identity.json','sdk.map') {
             if (Test-Path "$b/$f") { Copy-Item "$b/$f" out/ }
           }
+          # fm1_open's third-party terms must ship with every build
+          if (Test-Path build/fm1-velvet-static/THIRD_PARTY.md) { Copy-Item build/fm1-velvet-static/THIRD_PARTY.md out/ }
           # Audio code must run from RAM. List library calls made from it so a
           # Flash-resident helper (e.g. a soft divide) is easy to spot.
           if (Test-Path "$b/sdk.map") {
@@ -194,8 +197,8 @@ jobs:
           sha=$(sha256sum "out/${FW_NAME}" | cut -d' ' -f1)
           mkdir pub && cd pub && git init -q -b firmware
           cp "../out/${FW_NAME}" .
-          printf '# CUdGEL firmware for the M-VAVE FM-1\n\n**%s** (build %s from main)\n\nSHA-256 `%s`\n\n[Try it in the FM-1 emulator](%s), or download the file and flash it.\n\nHow to play it: https://github.com/%s/%s/blob/main/docs/HOW-TO-PLAY.md\n' \
-            "${FW_NAME}" "${GITHUB_SHA:0:12}" "$sha" "$emu" "$owner" "$repo" > README.md
+          printf '# CUdGEL firmware for the M-VAVE FM-1 (development build)\n\n**%s** (build %s from main)\n\nSHA-256 `%s`\n\nThis is the newest build from `main`, untested between releases. For a release build go to https://github.com/%s/%s/releases/latest\n\n[Try it in the FM-1 emulator](%s), or download the file and flash it with M-Flasher: https://github.com/%s/%s/blob/main/docs/INSTALL.md\n\nHow to play it: https://github.com/%s/%s/blob/main/docs/HOW-TO-PLAY.md\n' \
+            "${FW_NAME}" "${GITHUB_SHA:0:12}" "$sha" "$owner" "$repo" "$emu" "$owner" "$repo" "$owner" "$repo" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Firmware build ${GITHUB_SHA:0:12}"
@@ -224,6 +227,60 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Preview build ${GITHUB_SHA:0:12} from ${GITHUB_REF_NAME}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" firmware-preview
+
+  # Pushing a tag like v1.0.0 publishes a GitHub Release with the firmware.
+  # The README links to /releases/latest, so nothing else needs editing.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cudgel-${{ github.sha }}
+          path: out
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          mkdir rel
+          fw="CUdGEL-FM1-${TAG}.fwsc"
+          cp "out/${FW_NAME}" "rel/${fw}"
+          cp LICENSE.md rel/
+          if [ -f out/THIRD_PARTY.md ]; then cp out/THIRD_PARTY.md rel/; fi
+          (cd rel && sha256sum "${fw}" > SHA256SUMS.txt)
+          sha=$(cut -d' ' -f1 rel/SHA256SUMS.txt)
+
+          # Notes: this version's CHANGELOG.md section (from "## <tag>" to the next "## "), then how to install
+          awk -v t="## ${TAG}" 'index($0,t)==1{on=1;next} on&&/^## /{exit} on' CHANGELOG.md > notes.md || true
+          [ -s notes.md ] || echo "Firmware build from ${GITHUB_SHA:0:12}." > notes.md
+          {
+            echo
+            echo '### Install'
+            echo
+            echo "1. Download **\`${fw}\`** below."
+            echo '2. Open [M-Flasher](https://jvitkauskas.github.io/m-apps/flasher/), connect the FM-1 and click **DOWNLOAD MODE**.'
+            echo '3. **BACKUP FULL FLASH → SAVE FULL BACKUP** first.'
+            echo '4. **FLASH FIRMWARE → CHOOSE FILE** (the `.fwsc`) **→ REVIEW & FLASH → WRITE … SECTORS**, then power-cycle the FM-1.'
+            echo
+            echo "Full guide and how to go back to stock: [docs/INSTALL.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/INSTALL.md) · How to play: [docs/HOW-TO-PLAY.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/HOW-TO-PLAY.md)"
+            echo
+            echo "SHA-256 \`${sha}\`"
+            echo
+            echo '> Custom firmware, flashed at your own risk. Back up first. Not affiliated with M-VAVE.'
+            echo
+            echo 'GPL-3.0 with the FM1 SDK linking exception: the source is this tag (archives below); LICENSE.md and THIRD_PARTY.md are attached.'
+          } >> notes.md
+
+          pre=''
+          case "$TAG" in *-*) pre='--prerelease' ;; esac
+          gh release create "$TAG" rel/* --title "CUdGEL ${TAG}" --notes-file notes.md --verify-tag $pre
+          echo "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
 
   pages:
     needs: build
