@@ -64,6 +64,10 @@ static struct {
     /* SCL / ARP: a tap opens BASS / MIXER, held with a step key they edit */
     uint32_t scl_at, arp_at; uint8_t scl_used, arp_used;
     uint32_t edit_at; uint8_t edit_used, keys;          /* clean: a tap of EDIT = KEYS mode */
+    /* clean: CORRUPT (the SCL page). One undo: the track as it was before
+     * the last key's mutation; that key again restores it. */
+    uint8_t cr_amount, cr_mode, cr_track, cr_len; int8_t cr_key;
+    uint8_t cr_undo[VS_MAX_STEPS]; uint32_t cr_at, cr_rng;
     /* a held step key: K1-K4 set its note; released untouched, an on step turns off */
     int hold_key, hold_step, hold_track; uint8_t hold_was_on, hold_edit;
     /* LFO: a tap opens SENDS; held on its own, Possession (a glitching 1/16 beat repeat) */
@@ -112,6 +116,7 @@ void vs_ui_init(const struct vs_ui_hooks *hooks)
     ui.track = 0;
     if (hooks) ui.hooks = *hooks;
     ui.boot_start = 0xffffffffu;
+    ui.cr_amount = 4; ui.cr_key = -1;
 }
 
 static struct vs_pattern *pat(void) { struct vs_state *s = vs_state(); return &s->pattern[s->current]; }
@@ -323,6 +328,46 @@ static void file_action(int act, uint32_t now)
 }
 
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+/* CORRUPT: key i mutates the track a little; the same key again undoes it */
+static const char *const cr_modes[7] = { "ALL", "DRIFT", "SLIP", "STUTTER", "ERASE", "SPAWN", "ACCENT" };
+static unsigned cr_rand(void) { uint32_t x = ui.cr_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; ui.cr_rng = x; return x >> 8; }
+static void corrupt(int key, uint32_t now)
+{
+    uint8_t *s = pat()->steps[ui.track];
+    int len = track_len(ui.track);
+    char b[24], n[4];
+    scopy(b, "KEY ", sizeof b); sint(n, key + 1, 1); scat(b, n, sizeof b);
+    ui.cr_at = now;
+    if (ui.cr_key == key && ui.cr_track == ui.track) {         /* again: as it was */
+        for (int i = 0; i < VS_MAX_STEPS; ++i) s[i] = ui.cr_undo[i];
+        ui.cr_key = -1;
+        scat(b, ": RESTORED", sizeof b); vs_ui_notice(b, now, 1000);
+        return;
+    }
+    for (int i = 0; i < VS_MAX_STEPS; ++i) ui.cr_undo[i] = s[i];
+    ui.cr_key = (int8_t)key; ui.cr_track = (uint8_t)ui.track;
+    ui.cr_rng = 0x9e3779b9u * (uint32_t)(key + 1) ^ (now | 1u);
+    for (int c = 0; c < ui.cr_amount; ++c) {
+        int i = (int)(cr_rand() % (unsigned)len), m = ui.cr_mode ? ui.cr_mode : 1 + (int)(cr_rand() % 6u);
+        for (int k = 0; k < len && !(s[i] & VS_STEP_ON) == (m != 5); ++k) i = (i + 1) % len;   /* a hit (SPAWN: a gap) */
+        uint8_t v = s[i];
+        if (m == 1) {                                          /* DRIFT: a hit moves a step */
+            int j = (i + (cr_rand() & 1u ? 1 : len - 1)) % len;
+            if ((v & VS_STEP_ON) && !(s[j] & VS_STEP_ON)) { s[j] = v; s[i] = 0; }
+        } else if (m == 2 && (v & VS_STEP_ON)) {               /* SLIP: its note moves */
+            int nt = (v >> 4) + (cr_rand() & 1u ? 1 : -1) * (1 + (int)(cr_rand() & 1u));
+            nt = nt < 0 ? 0 : (nt > 15 ? 15 : nt);
+            s[i] = (uint8_t)((v & 0x0fu) | (unsigned)nt << 4);
+        } else if (m == 3 && (v & VS_STEP_ON)) {               /* STUTTER: 1-3 extra hits */
+            s[i] = (uint8_t)((v & ~VS_STEP_RATCHET) | (cr_rand() % 3u) << 2);
+        } else if (m == 4 && (v & VS_STEP_ON)) s[i] = 0;       /* ERASE */
+        else if (m == 5 && !(v & VS_STEP_ON)) {                /* SPAWN: a hit, its neighbour's note */
+            s[i] = (uint8_t)(VS_STEP_ON | (s[(i + len - 1) % len] & VS_STEP_NOTE));
+        } else if (m == 6 && (v & VS_STEP_ON)) s[i] = v ^ VS_STEP_ACCENT;
+    }
+    scat(b, ": CORRUPTED", sizeof b); vs_ui_notice(b, now, 900);
+}
+
 /* the next (d = 1) or previous category; no row is lit until a knob turns */
 static void cat_step(int *page, int pages, int d)
 {
@@ -506,6 +551,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         }
         else if (ui.view == VIEW_USHER && !(held & (1u << VS_B_HOME))) continue;   /* the room is for watching */
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+        else if (ui.view == VIEW_BASS && !held) corrupt(i, now);      /* CORRUPT */
         else if (ui.keys && !(held & ~(1u << VS_B_LFO))) {   /* KEYS: key i = scale note i */
             int acc = (in->buttons & (1u << VS_B_LFO)) != 0;
             if (acc) ui.lfo_used = 1;
@@ -542,7 +588,14 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     } else
-    if (ui.view == VIEW_MIX || ui.view == VIEW_BASS) {
+    if (ui.view == VIEW_BASS) {                   /* CORRUPT: K1 track, K2 amount, K3 mode */
+        if (in->enc[2]) { ui.track = (ui.track + (in->enc[2] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS; ui.cr_key = -1; }
+        if (in->enc[3]) { int a = ui.cr_amount + (in->enc[3] > 0 ? 1 : -1); ui.cr_amount = (uint8_t)(a < 1 ? 1 : (a > 16 ? 16 : a)); }
+        if (in->enc[4]) ui.cr_mode = (uint8_t)((ui.cr_mode + (in->enc[4] > 0 ? 1 : 6)) % 7);
+        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
+        for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
+    } else
+    if (ui.view == VIEW_MIX) {
         int pick = in->enc[2], d = in->enc[3];
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         if (pick) ui.track = (ui.track + (pick > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
@@ -668,6 +721,9 @@ static const char *usher_say(uint32_t now, int *speaking)
     *speaking = 1;
     if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
     if (ui.possessed) return "SOMETHING ELSE\nIS PLAYING NOW.";
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    if (ui.view == VIEW_BASS) return ui.cr_key >= 0 ? "IT IS SPREADING.\nTOUCH IT AGAIN TO MAKE IT FORGET." : "GIVE IT A KEY.\nIT WILL ROT FROM THERE.";
+#endif
     if (ui.perf & VS_PERF_BLAST) return "YES.\nLOUDER.";
     if (ui.perf & VS_PERF_STUTTER) return "AGAIN. AGAIN.\nAGAIN. AGAIN.";
     if (ui.perf & VS_PERF_FILL) return "EVERYTHING\nAT ONCE.";

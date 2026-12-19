@@ -321,6 +321,84 @@ static void draw_glo(uint32_t now)
     category("GLOBAL", "GLOBAL", 0, 1, r, -2, now);
 }
 
+/* --- CORRUPT (SCL): the selected track, rotting a key at a time --- */
+static void glitch_rows(int y0, int y1, int n, int amp)   /* slice and shove a few rows */
+{
+    for (int k = 0; k < n; ++k) {
+        int y = y0 + (int)(vs_gfx_rand() % (unsigned)(y1 - y0)), h = 1 + (int)(vs_gfx_rand() % 4u);
+        int dx = (int)(vs_gfx_rand() % (unsigned)(2 * amp + 1)) - amp;
+        for (int r = y; r < y + h && r < y1; ++r) {
+            uint8_t *row = &vs_fb[r * VS_W], tmp[VS_W];
+            for (int x = 0; x < VS_W; ++x) { int sx = x - dx; tmp[x] = row[sx < 0 ? 0 : (sx >= VS_W ? VS_W - 1 : sx)]; }
+            for (int x = 0; x < VS_W; ++x) row[x] = tmp[x];
+        }
+    }
+}
+static void draw_corrupt(uint32_t now)
+{
+    struct vs_state *s = vs_state();
+    const uint8_t *st = s->pattern[s->current].steps[ui.track];
+    int len = track_len(ui.track), fresh = (int)(now - ui.cr_at) < 600 ? 600 - (int)(now - ui.cr_at) : 0;
+    int live = ui.cr_key >= 0 && ui.cr_track == ui.track;
+    top("CORRUPT", now);
+    /* the title: black band, the word in red, static creeping in */
+    vs_gfx_rect(0, 18, VS_W, 38, INK);
+    vs_gfx_text_bold(8, 23, "CORRUPT", BG, 4);
+    for (int i = 0; i < 40 + fresh / 4; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % VS_W), 18 + (int)(vs_gfx_rand() % 38u), BG);
+    for (int e = 0; e < 2; ++e) {                            /* his eyes, watching it rot */
+        int ex = 190 + e * 24 + (fresh ? (int)(vs_gfx_rand() % 3u) - 1 : 0), ey = 26;
+        vs_gfx_rect(ex, ey, 18, 9, BG);
+        int px = ex + 6 + (int)(ui.cr_rng >> (8 + e) & 3u);
+        vs_gfx_rect(px, ey + 2, 5, 5, INK);
+        vs_gfx_rect(ex + 8, ey + 9, 2, 8 + (int)((now / 60u + (unsigned)e * 7u) % 12u), BG);   /* the tears */
+    }
+    glitch_rows(18, 56, 1 + fresh / 100, 3 + fresh / 60);
+    /* the track and how far gone it is */
+    int rot = 0, on = 0;
+    for (int i = 0; i < len; ++i) { on += st[i] & VS_STEP_ON; if (live && st[i] != ui.cr_undo[i]) ++rot; }
+    char b[16], n[4];
+    sint(n, ui.track + 1, 1); scopy(b, n, sizeof b); scat(b, " ", sizeof b); scat(b, vs_track_name((unsigned)ui.track), sizeof b);
+    vs_gfx_text_bold(4, 62, b, INK, 3);
+    sint(n, live ? rot * 100 / len : 0, 1); scopy(b, n, sizeof b); scat(b, "% ROT", sizeof b);
+    bold_right(VS_W - 4, 62, b, INK, 2);
+    if (live) { scopy(b, "KEY ", sizeof b); sint(n, ui.cr_key + 1, 1); scat(b, n, sizeof b); bold_right(VS_W - 4, 80, b, INK, 1); }
+    /* the steps: rotten ones in a checker, the playhead under */
+    unsigned pos = vs_track_position((unsigned)ui.track);
+    int page = (int)pos / 16 * 16;
+    for (int i = 0; i < 16; ++i) {
+        int x = 6 + (i & 7) * 29, y = 94 + (i >> 3) * 30, k = page + i;
+        if (k >= len) { dotted(x, y + 10, 26); continue; }
+        int hit = st[k] & VS_STEP_ON, bad = live && st[k] != ui.cr_undo[k];
+        if (bad) {
+            for (int yy = 0; yy < 22; ++yy) for (int xx = 0; xx < 26; ++xx)
+                if (((xx >> 1) + (yy >> 1) + (int)(now / 90u)) & 1) vs_gfx_pixel(x + xx, y + yy, INK);
+            if (hit) vs_gfx_rect(x + 7, y + 6, 12, 10, INK);
+            else vs_gfx_rect(x + 7, y + 6, 12, 10, BG);
+        } else if (hit) vs_gfx_rect(x, y, 26, 22, INK);
+        else frame2(x, y, 26, 22, INK);
+        if ((unsigned)k == pos && vs_running()) vs_gfx_rect(x, y + 24, 26, 3, INK);
+    }
+    /* the knobs */
+    static const char *const nm[3] = { "TRACK", "AMOUNT", "MODE" };
+    for (int r = 0; r < 3; ++r) {
+        int y = 156 + r * 22, sel = ui.knob_focus == r;
+        if (sel) vs_gfx_rect(0, y - 2, VS_W, 21, INK);
+        uint8_t c = sel ? BG : INK;
+        char kn[3] = { 'K', (char)('1' + r), 0 };
+        vs_gfx_text(4, y + 4, kn, c, 1);
+        vs_gfx_text_bold(20, y + 1, nm[r], c, 2);
+        if (r == 0) scopy(b, vs_track_name((unsigned)ui.track), sizeof b);
+        else if (r == 1) sint(b, ui.cr_amount, 1);
+        else scopy(b, cr_modes[ui.cr_mode], sizeof b);
+        bold_right(VS_W - 4, y + 1, b, c, 2);
+        if (r == 1) for (int i = 0; i < 16; ++i)               /* AMOUNT as 16 teeth */
+            vs_gfx_rect(110 + i * 5, y + (i < ui.cr_amount ? 3 : 11), 3, i < ui.cr_amount ? 12 : 4, c);
+    }
+    if (fresh) glitch_rows(56, 222, fresh / 50, fresh / 25);
+    bottom(now, "KEYS 1-16: CORRUPT  AGAIN: UNDO");
+    (void)on;
+}
+
 /* --- KEYS (a tap of EDIT): the white keys play the track in key and scale --- */
 static void draw_key(uint32_t now)
 {
@@ -679,7 +757,7 @@ void vs_ui_draw(uint32_t now)
     case VIEW_SOUND: draw_sound(now); break;
     case VIEW_FX: draw_fx(now); break;
     case VIEW_FILE: draw_files(now); break;
-    case VIEW_BASS: draw_faders(now, 0); break;
+    case VIEW_BASS: draw_corrupt(now); break;
     case VIEW_MIX: draw_faders(now, 1); break;
     case VIEW_SENDS: draw_sends(now); break;
     case VIEW_SONG: draw_song(now); break;

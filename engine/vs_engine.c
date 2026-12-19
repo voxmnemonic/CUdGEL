@@ -551,7 +551,11 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->choke = (p[VS_CHOKE] * 4) >> 7;
     int g = p[VS_GATE];
     c->gate = g ? 441 + g * g * 26460 / 16129 : 0;
+#if VS_SYNTH
+    c->bass = 0;                                           /* the clean build has no low-end boost */
+#else
     c->bass = st.bass[t] * st.bass[t] * 3120;             /* up to 3.0: about +12 dB */
+#endif
     c->pmulN = powseg_q30(c->pmul); c->amulN = powseg_q30(c->amul);
     c->fmmulN = powseg_q30(c->fmmul); c->nzmulN = powseg_q30(c->nzmul);
 #if VS_SYNTH
