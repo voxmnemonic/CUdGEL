@@ -747,6 +747,7 @@ static void draw_home(uint32_t now)
         edge = t < 280u ? 280 - (int)t : (t > 1420u ? (int)t - 1420 : 0);
         if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = -1;   /* flickering between */
     }
+    if (ui.possessed) { form = 1; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
     if (form >= 0) other_face(form, cx, fy, top_y, now);
     /* his eyes */
     int asleep = !vs_running() && now - ui.stopped_at > 120000u;
@@ -765,7 +766,13 @@ static void draw_home(uint32_t now)
             vs_gfx_rect(ex + 5, ey + 12 + pos, 6, 3, BG);          /* the drop */
         }
     }
-    if (edge || (form >= 0 && (vs_gfx_rand() & 7u) == 0)) glitch_rows(0, 166, 2 + edge / 40, 4 + edge / 14);
+    if (edge || (form >= 0 && (vs_gfx_rand() & 3u) == 0)) {          /* tearing: slices thrown wide, a few blocks flipped */
+        glitch_rows(0, 166, 4 + edge / 20, 10 + edge / 6);
+        for (int k = 0; k < 1 + edge / 70; ++k) {
+            int bx = (int)(vs_gfx_rand() % 200u), by = (int)(vs_gfx_rand() % 150u), bw = 12 + (int)(vs_gfx_rand() % 40u), bh = 2 + (int)(vs_gfx_rand() % 10u);
+            for (int y = by; y < by + bh; ++y) for (int x = bx; x < bx + bw && x < VS_W; ++x) { uint8_t *q = &vs_fb[y * VS_W + x]; *q = *q == INK ? BG : INK; }
+        }
+    }
     /* his words, flipping in */
     vs_gfx_rect(0, 166, VS_W, VS_H - 166, BG);
     static const char *shown; static uint32_t shown_at;
@@ -838,6 +845,57 @@ static void draw_boot(uint32_t now)
     }
 }
 
+/* --- The whole-mix performance moves take the screen: a black bar across it
+ * with one word, and each its own damage. SWARM (fill): the screen crawls
+ * with specks. RELAPSE (beat repeat): one slice of the screen repeats down it,
+ * stepping with the beat. RUPTURE (blast): it shakes and flashes negative on
+ * the kick. POSSESSED (hold LFO): all of it at once, torn rows, and the white
+ * face bursting through whatever page is up. */
+static void flip_block(int bx, int by, int bw, int bh)
+{
+    for (int y = by; y < by + bh && y < VS_H; ++y)
+        for (int x = bx; x < bx + bw && x < VS_W; ++x) { uint8_t *q = &vs_fb[y * VS_W + x]; *q = *q == INK ? BG : INK; }
+}
+static void perf_overlay(uint32_t now)
+{
+    int pos = ui.possessed, kick = (int)vs_track_activity(0);
+    unsigned pf = ui.perf;
+    if (!pos && !pf) return;
+    if (pos && ui.view != VIEW_USHER && (now % 700u) < 170u) draw_home(now);   /* he comes through */
+    if (pf & VS_PERF_FILL || pos)                        /* SWARM */
+        for (int k = 0; k < 260 + kick * 2; ++k) {
+            int x = (int)(vs_gfx_rand() % VS_W), y = (int)(vs_gfx_rand() % VS_H);
+            vs_gfx_rect(x, y, 2, 2, (k & 3) ? INK : BG);
+        }
+    if (pf & VS_PERF_STUTTER || pos) {                   /* RELAPSE: one slice, over and over */
+        int band = 26, src = (int)((now / 125u) * 37u % (unsigned)(VS_H - band));
+        for (int y = 0; y < VS_H; ++y) {
+            int sy = src + (y % band);
+            if (((y / band) & 1) == 0 && y / band != src / band) {
+                int dx = ((y / band) * 9 + (int)(now / 125u)) % 13 - 6;
+                for (int x = 0; x < VS_W; ++x) { int sx = x - dx; vs_fb[y * VS_W + x] = vs_fb[sy * VS_W + (sx < 0 ? 0 : sx >= VS_W ? VS_W - 1 : sx)]; }
+            }
+        }
+    }
+    if (pf & VS_PERF_BLAST || pos) {                     /* RUPTURE */
+        vs_crt_state.shake = (int)(vs_gfx_rand() % 9u) - 4;
+        if (kick > 150) vs_crt_state.invert ^= 1;
+    }
+    if (pos) {
+        glitch_rows(0, VS_H, 14, 40);
+        for (int k = 0; k < 6; ++k) flip_block((int)(vs_gfx_rand() % VS_W), (int)(vs_gfx_rand() % VS_H), 10 + (int)(vs_gfx_rand() % 70u), 2 + (int)(vs_gfx_rand() % 14u));
+        if ((vs_gfx_rand() & 15u) == 0) vs_crt_state.invert ^= 1;
+    }
+    const char *word = pos ? "POSSESSED" : (pf & VS_PERF_BLAST) ? "RUPTURE" : (pf & VS_PERF_STUTTER) ? "RELAPSE" : "SWARM";
+    int jy = pos ? (int)(vs_gfx_rand() % 9u) - 4 : 0, y = 98 + jy;
+    vs_gfx_rect(0, y, VS_W, 46, INK);
+    vs_gfx_rect(0, y + 2, VS_W, 1, BG); vs_gfx_rect(0, y + 43, VS_W, 1, BG);
+    int tw = vs_gfx_text_bold_width(word, 4), jx = pos || (pf & VS_PERF_BLAST) ? (int)(vs_gfx_rand() % 7u) - 3 : 0;
+    if (pf & VS_PERF_STUTTER && !pos && ((now / 125u) & 1u)) jx += 3;   /* the word stammers on the repeat */
+    vs_gfx_text_bold((VS_W - tw) / 2 + jx, y + 7, word, BG, 4);
+    if (pos) glitch_rows(y, y + 46, 3, 8);
+}
+
 void vs_ui_draw(uint32_t now)
 {
     ++ui.frame;
@@ -867,8 +925,5 @@ void vs_ui_draw(uint32_t now)
     case VIEW_KEY: draw_key(now); break;
     default: draw_glo(now); break;
     }
-    if (ui.possessed) {
-        vs_crt_state.shake = (vs_gfx_rand() & 3u) ? 0 : (int)(vs_gfx_rand() % 5u) - 2;
-        if ((vs_gfx_rand() & 31u) == 0) vs_crt_state.invert ^= 1;
-    }
+    perf_overlay(now);
 }
