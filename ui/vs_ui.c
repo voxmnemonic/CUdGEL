@@ -26,7 +26,6 @@ static const char *const usher_lines[] = {
     "THE MACHINE DREAMS\nIN SQUARE WAVES.",
     "SOMETHING IN THE\nREVERB IS LISTENING.",
     "THE FEEDBACK IS HUNGRY.\nDO NOT FEED IT.",
-    "VELVET HIDES\nTHE WIRING.",
     "THE BASS ALREADY\nKNOWS HOW THIS ENDS.",
     "TURN IT UP UNTIL\nTHE ROOM ANSWERS.",
     "SWING IS A RUMOR THE\nGRID TELLS ABOUT\nITSELF.",
@@ -402,7 +401,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     ui.prev_buttons = in->buttons; ui.prev_keys = in->keys;
 
     if (ui.view == VIEW_BOOT) {
-        if (now - ui.boot_start > 4200u || press || kpress) ui.view = VIEW_SEQ;
+        if (now - ui.boot_start > 9500u || press || kpress) ui.view = VIEW_SEQ;   /* any key skips it */
         if (!press && !kpress) return;
     }
 

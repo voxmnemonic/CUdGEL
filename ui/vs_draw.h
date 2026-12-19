@@ -665,6 +665,32 @@ static const char *home_line(uint32_t now)
     return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
 
+/* Words, wrapped at 19 letters a line and centred between y0 and y1, big if
+ * they fit; only the first n letters (n < -9999: all), the rest kept as
+ * room so the lines do not move as they are typed. While flip < 260 the
+ * letters spin before they settle, like a departures board. */
+static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
+{
+    char ln[8][24]; int len[8] = { 0 }, nl = 0;
+    for (const char *p = say; *p && nl < 8;) {
+        if (*p == ' ' || *p == '\n') { ++p; continue; }
+        int wl = 0;
+        while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
+        if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 8) break; }
+        else if (len[nl]) ln[nl][len[nl]++] = ' ';
+        for (int k = 0; k < wl && len[nl] < 23; ++k, --n) ln[nl][len[nl]++] = n > 0 || n < -9999 ? p[k] : ' ';   /* not typed yet: room kept */
+        p += wl;
+    }
+    int lines = nl < 8 ? nl + 1 : 8, scale = lines * 20 <= y1 - y0 ? 2 : 1, lh = scale == 2 ? 20 : 12;
+    int y = y0 + (y1 - y0 - lines * lh) / 2 + 1;
+    for (int i = 0; i < lines; ++i, y += lh) {
+        ln[i][len[i]] = 0;
+        for (int k = 0; k < len[i] && flip < 260; ++k)
+            if (ln[i][k] != ' ' && (int)(vs_gfx_rand() % 260u) > flip) ln[i][k] = (char)('A' + vs_gfx_rand() % 26u);
+        vs_gfx_text_center(VS_W / 2, y, ln[i], c, scale);
+    }
+}
+
 /* HOME: the Magic Maker, the whole screen. The hood swells on the kick and
  * its folds sway; the static in his face thickens with the volume; his eyes
  * flare on hard hits and the drops run faster down the tears. His lines
@@ -819,36 +845,18 @@ static void draw_home(uint32_t now)
     static const char *shown; static uint32_t shown_at;
     const char *say = home_line(now);
     if (say != shown) { shown = say; shown_at = now; }
-    int flipping = now - shown_at < 260u;
-    char ln[4][24]; int len[4] = { 0, 0, 0, 0 }, nl = 0;
-    for (const char *p = say; *p && nl < 4;) {
-        if (*p == ' ' || *p == '\n') { ++p; continue; }
-        int wl = 0;
-        while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
-        if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 4) break; }
-        else if (len[nl]) ln[nl][len[nl]++] = ' ';
-        for (int k = 0; k < wl && len[nl] < 23; ++k) ln[nl][len[nl]++] = p[k];
-        p += wl;
-    }
-    int lines = nl < 4 ? nl + 1 : 4, scale = lines > 3 ? 1 : 2, lh = scale == 2 ? 21 : 12;
-    int y0 = 166 + (228 - 166 - lines * lh) / 2 + 1;
-    for (int i = 0; i < lines; ++i) {
-        ln[i][len[i]] = 0;
-        if (flipping)                                               /* the letters spin before they settle */
-            for (int c = 0; c < len[i]; ++c)
-                if (ln[i][c] != ' ' && (int)(vs_gfx_rand() % 260u) > (int)(now - shown_at)) ln[i][c] = (char)('A' + vs_gfx_rand() % 26u);
-        vs_gfx_text_center(VS_W / 2, y0 + i * lh, ln[i], INK, scale);
-    }
-    {   /* BLuDGEON, small along the bottom: the knob turned last is inverted */
+    words(say, 166, 216, -99999, now - shown_at < 260u ? (int)(now - shown_at) : 260, INK);
+    {   /* BLuDGEON along the bottom: the knob turned last is inverted */
         static const char *const nm[3] = { "DRV", "CRSH", "SNRL" };
         static const uint8_t bp[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
-        vs_gfx_rect(0, 229, VS_W, 11, INK);
-        vs_gfx_text_bold(3, 231, "BLuDGEON", BG, 1);
+        vs_gfx_rect(0, 218, VS_W, 22, INK);
+        vs_gfx_text_bold(4, 221, "BLuDGEON", BG, 2);
         for (int k = 0; k < 3; ++k) {
-            char b[10], n[4]; scopy(b, nm[k], sizeof b); scat(b, " ", sizeof b); sint(n, mp[bp[k]], 1); scat(b, n, sizeof b);
-            int x = 62 + k * 60, on = ui.knob_focus == k && now - ui.knob_at < 1500u;
-            if (on) vs_gfx_rect(x - 2, 229, 58, 11, BG);
-            vs_gfx_text(x, 231, b, on ? INK : BG, 1);
+            char n[4]; sint(n, mp[bp[k]], 1);
+            int x = 122 + k * 40, on = ui.knob_focus == k && now - ui.knob_at < 1500u;
+            if (on) vs_gfx_rect(x - 3, 219, 39, 20, BG);
+            vs_gfx_text_bold(x, 220, nm[k], on ? INK : BG, 1);
+            vs_gfx_text_bold(x, 230, n, on ? INK : BG, 1);
         }
     }
     vs_crt_state.shake = kick > 220 || rage > 300 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
@@ -907,7 +915,9 @@ static void draw_boot(uint32_t now)
                 for (int y = top + sft - 36; y < top + sft && y < VS_H; ++y) if (y >= top && (y & 7) != 0) vs_fb[y * VS_W + x] = BG;
         }
     }
-    if (t > 3500u) vs_gfx_text_center(VS_W / 2, 199, "ALL GRIDS LEAD BACK HERE", BG, 1);
+    if (t > 3000u)                                           /* then the creed, typed out of the dark */
+        words("I SEEK THE MAGIC MAKER SO I MAY KNOW HIS NAME AND EVADE HIS BEWITCHMENT. HE SPEAKS THROUGH THE TERROR OF OUR BARENESS.",
+              24, 216, (int)(t - 3000u) / 30, 260, BG);
 }
 
 /* --- The whole-mix performance moves take the screen: a black bar across it

@@ -52,13 +52,13 @@ int main(void)
     step();
     /* boot sequence: draw every frame so the fire evolves as on hardware */
     const struct { uint32_t at; const char *name; } boots[] = {
-        { 1000, "boot_a" }, { 1600, "boot_b" }, { 2150, "boot_c" }, { 2600, "boot_d" }, { 3500, "boot_e" } };
+        { 1000, "boot_a" }, { 1600, "boot_b" }, { 2150, "boot_c" }, { 2600, "boot_d" }, { 3500, "boot_e" }, { 5200, "boot_f" }, { 8000, "boot_g" } };
     unsigned bi = 0;
-    for (now = 0; now <= 3600; now += 33) {
+    for (now = 0; now <= 8100; now += 33) {
         vs_ui_draw(now);
-        if (bi < 5 && now >= boots[bi].at) { dump(boots[bi].name); ++bi; }
+        if (bi < 7 && now >= boots[bi].at) { dump(boots[bi].name); ++bi; }
     }
-    now = 4300; step();
+    now = 8200; step();
     press_button(VS_B_PLAY);
     tick_ms(1800);
     dump("seq");
