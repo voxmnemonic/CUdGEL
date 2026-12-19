@@ -48,7 +48,7 @@ int main(void)
     fake_used[7] = 1; fake_slot[7] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[7].name[k] = "RUST CHAPEL "[k];
     struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info };
     vs_ui_init(&h);
-    in.knob = 600;
+    in.knob = 600; in.battery = 600;     /* about 3 of 4 bars */
     step();
     /* boot sequence: draw every frame so the fire evolves as on hardware */
     const struct { uint32_t at; const char *name; } boots[] = {

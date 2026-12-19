@@ -43,6 +43,11 @@ static void bar(int x, int y, int w, int h, int v, int max, uint8_t c)
     if (f > 0) vs_gfx_rect(x, y, f, h, c);
 }
 
+/* Battery ADC readings for an empty and a full cell (a guess until it is
+ * measured: about 3.5 V and 4.15 V through a 1:2 divider on a 3.3 V ADC).
+ * The GLOBAL page shows the live reading. */
+#define VS_BAT_EMPTY 540
+#define VS_BAT_FULL  645
 /* Header: small heavy type on the left, the eye and the tempo on the right. */
 static void top(const char *left, uint32_t now)
 {
@@ -51,6 +56,14 @@ static void top(const char *left, uint32_t now)
     int w = vs_gfx_text_bold_width(b, 1);
     vs_gfx_text_bold(VS_W - 4 - w, 4, b, INK, 1);
     int ex = VS_W - 4 - w - 10, ey = 7;          /* the eye: open and blinking while running */
+    if (ui.bat16) {                              /* the battery: four bars, the last one blinks when low */
+        int lv = (ui.bat16 / 16 - VS_BAT_EMPTY) * 4 / (VS_BAT_FULL - VS_BAT_EMPTY) + 1;
+        lv = lv < 0 ? 0 : (lv > 4 ? 4 : lv);
+        int bx = ex - 5 - 23;
+        vs_gfx_frame(bx, 3, 17, 9, INK); vs_gfx_rect(bx + 17, 5, 2, 5, INK);
+        if (lv > 1 || (now / 400) & 1)
+            for (int i = 0; i < (lv ? lv : 1); ++i) vs_gfx_rect(bx + 2 + i * 4, 5, 3, 5, INK);
+    }
     vs_gfx_hline(ex - 5, ey, 11, INK);
     if (vs_running() && (now / 120) % 16 != 0) {
         vs_gfx_rect(ex - 2, ey - 2, 5, 5, INK); vs_gfx_rect(ex - 1, ey - 1, 3, 3, BG); vs_gfx_pixel(ex, ey, INK);
@@ -343,7 +356,9 @@ static void draw_glo(uint32_t now)
     int pv = vs_pattern_pending() != 0xff ? (int)vs_pattern_pending() : s->current;
     sint(r[3].value, pv + 1, 2); r[3].v = pv; r[3].max = 15;
     if (vs_pattern_pending() != 0xff && ((now / 200) & 1)) scopy(r[3].value, "--", sizeof r[3].value);
-    category("GLOBAL", "GLOBAL", 0, 1, r, -2, now);
+    char hd[20] = "GLOBAL";                      /* the raw battery reading, for calibrating the icon */
+    if (ui.bat16) { char n[6]; scopy(hd, "GLOBAL  BATT ", sizeof hd); sint(n, ui.bat16 / 16, 1); scat(hd, n, sizeof hd); }
+    category(hd, "GLOBAL", 0, 1, r, -2, now);
 }
 
 /* --- CORRUPT (SCL): the selected track, rotting a key at a time --- */

@@ -67,6 +67,7 @@ static struct {
     int hold_key, hold_step, hold_track; uint8_t hold_was_on, hold_edit;
     /* LFO: a tap opens the track's LFOs (again: the other one); held on its own, Possession */
     uint32_t lfo_at; uint8_t lfo_used, possessed, lfo_page;
+    uint16_t bat16;                                     /* battery ADC x16, smoothed (0: no reading) */
     uint8_t solo, solo_mute;                          /* ARP + black key: soloed tracks; the mutes from before */
     uint32_t enc_at[7];                               /* when each encoder last moved: fast turns go further */
     int song_cur, song_top; uint8_t song_from;        /* SONG page: cursor, scroll, start entry */
@@ -392,6 +393,10 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     struct vs_state *st = vs_state();
     if (ui.boot_start == 0xffffffffu) ui.boot_start = now;
     uint32_t held = in->buttons, press = in->buttons & ~ui.prev_buttons;
+    if (in->battery) {                                  /* the battery: smoothed hard, it is a noisy divider */
+        int b = in->battery * 16;
+        ui.bat16 = (uint16_t)(ui.bat16 ? ui.bat16 + (b - ui.bat16) / 32 : b);
+    }
     uint32_t kpress = in->keys & ~ui.prev_keys;
     uint32_t release = ui.prev_buttons & ~in->buttons;
     ui.prev_buttons = in->buttons; ui.prev_keys = in->keys;

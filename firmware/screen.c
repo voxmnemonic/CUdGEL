@@ -348,6 +348,7 @@ void groove_screen_control(void)
     in.buttons = c.buttons;
     for (unsigned i = 0; i < 7; ++i) in.enc[i] = c.encoders[i];
     in.knob = c.knob;
+    in.battery = c.battery;
     uint32_t now = fm1_millis();
     /* MASTER knob -> SDK output level. The output stage scales by this, so
      * without it the FM-1 is silent (the stock screen did the same). */
