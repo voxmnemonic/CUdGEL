@@ -154,7 +154,9 @@ unsigned vs_sound_param(unsigned track, unsigned entry);
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);
 void vs_synth_migrate(struct vs_state *s);
-unsigned vs_scale_step(int d);                   /* the step notes' scale: move it, and/or read it */
+unsigned vs_scale_step(int d);
+unsigned vs_key_step(int d);                     /* the key: 0-11 = C-B, 12 = each track's TUNE */
+void vs_octave(unsigned track, int d);           /* TUNE an octave up (d > 0) or down */                   /* the step notes' scale: move it, and/or read it */
 const char *vs_scale_name(unsigned scale);
 const char *vs_mparam_name(unsigned p);
 void vs_param_format(unsigned track, unsigned p, char out[8]);

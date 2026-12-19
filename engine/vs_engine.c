@@ -182,6 +182,7 @@ struct vs_coef {
     int32_t a_inc, a_sus, f_inc, f_sus;                            /* Q30: attack per sample, sustain */
     int32_t a_dec, a_rel, f_dec, f_rel;                            /* Q30 per-sample decays */
     int32_t cut, f_amt, f_acc, res_k;                              /* cutoff index Q16, env depths, Q16 */
+    uint32_t key_mul;                                              /* Q16: down to the project's key */
 #endif
 };
 
@@ -279,7 +280,9 @@ static int32_t stop_gain = Q30; static int stop_fading;
 static int32_t master_lp_l, master_lp_r, mdc_xl, mdc_yl, mdc_xr, mdc_yr;
 static uint32_t noise_state = 0x13572468u;
 
+#if !VS_SYNTH
 static int8_t scope[256]; static volatile uint8_t scope_w; static uint8_t scope_div;
+#endif
 static volatile uint8_t activity[VS_TRACKS];
 static volatile uint8_t hit_count[VS_TRACKS];   /* +1 per trigger: the UI flashes on a change */
 static volatile uint8_t peak_view; static int32_t peak_hold;
@@ -441,6 +444,30 @@ VS_CTRL static void scale_build(void)
         scale_mul[i] = ((uint32_t)semi_q15[s % 12] * 2u) << (s / 12);
     }
 }
+/* The project's key (BASS and PLCK only; drums keep their TUNE): kept in the
+ * unused GLOBAL "length" byte, 0-11 = C-B, anything else = each track's own
+ * TUNE. A melodic track's root drops to the key's note at or below its TUNE. */
+static int key_shift(int tune, unsigned t)
+{
+    unsigned k = st.mparam[VS_M_LENGTH];
+    if (k >= 12 || (t != VS_SYNTH_T && t != 6)) return 0;
+    int off = (int)((tune_semi(tune) + 4 + 12 - k) % 12);    /* semitones down... */
+    return off > tune_semi(tune) ? off - 12 : off;            /* ...or up, at the very bottom */
+}
+VS_CTRL unsigned vs_key_step(int d)
+{
+    unsigned k = st.mparam[VS_M_LENGTH] < 12 ? st.mparam[VS_M_LENGTH] : 12;
+    if (d) { k = (k + (d > 0 ? 1u : 12u)) % 13u; st.mparam[VS_M_LENGTH] = (uint8_t)k; vs_engine_apply_all(); }
+    return k;
+}
+/* TUNE up or down an octave (12 semitones) */
+VS_CTRL void vs_octave(unsigned t, int d)
+{
+    int s = tune_semi(st.param[t][VS_TUNE]) + (d > 0 ? 12 : -12), v = 0;
+    if (s < 0 || s > 84) return;
+    while (tune_semi(v) < s) ++v;
+    vs_param_set(t, VS_TUNE, v);
+}
 VS_CTRL unsigned vs_scale_step(int d)
 {
     int sc = st.mparam[VS_M_PATTERN] < VS_NSCALES ? st.mparam[VS_M_PATTERN] : 0;
@@ -528,6 +555,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->pmulN = powseg_q30(c->pmul); c->amulN = powseg_q30(c->amul);
     c->fmmulN = powseg_q30(c->fmmul); c->nzmulN = powseg_q30(c->nzmul);
 #if VS_SYNTH
+    {   int ks = key_shift(p[VS_TUNE], t);
+        c->key_mul = ks > 0 ? semi_q15[12 - ks] : (uint32_t)semi_q15[-ks] * 2u; }
     c->syn = t == VS_SYNTH_T;
     c->wave = 0;
     if (c->syn) {
@@ -689,33 +718,33 @@ static const uint8_t default_master[VS_NMPARAM] = {
 #define N(d)  (VS_STEP_ON | (d) << 4)                    /* note: minor-scale degree */
 #define NA(d) (VS_STEP_ON | VS_STEP_ACCENT | (d) << 4)
 
+#if !VS_SYNTH
 VS_CTRL static void set_steps(struct vs_pattern *p, unsigned t, unsigned len, const uint8_t *s, unsigned n)
 {
     p->length[t] = (uint8_t)len;
     for (unsigned i = 0; i < n && i < VS_MAX_STEPS; ++i) p->steps[t][i] = s[i];
 }
+#endif
 
 #if VS_SYNTH
-/* Five heavy demo patterns, 4-8 (clean build). One string per track, its
- * length the track's length: . off, x hit, X accent, r 2 hits, R 3 accented,
- * 0-9 a-f a note (scale degree), A-P an accented note. Tracks: KICK SNAR
- * BASS HATC HATO TOM PLCK STMP. */
-static const char heavy[5][VS_TRACKS][17] = {
-    {   /* 4 FACTORY LINE: EBM, a galloping bass under a straight kick */
-        "X...x...X...x...", "....X.......X...", ".000.000.000.0D3", "x.x.x.x.x.x.x.xr",
-        "..X...X...X...X.", "................", "7...7...a...9...", "....X.......X..R" },
-    {   /* 5 PISTON: half time, distorted toms hammering */
-        "X.....x...X.....", "........X.......", "A......0..0...5.", "x...x...x...x...",
-        "..........X.....", "..x..x....x.Rx.r", "e.....c.....", "........X......R" },
-    {   /* 6 RIVET GUN: fast, ratcheted hats, the bass opening up */
-        "X...X...X...X...", "....x.......x.r.", ".0.0.0.A.0.0.3.5", "rxrxrxrxrxrxrxRx",
-        "..X...X...X...X.", "...........x.RxR", "A..7..9..b..", "....X.......X..." },
-    {   /* 7 FURNACE: broken beat, the snare ghosting */
-        "X..x..X...x..x..", "....X..x.x..X...", "A..0..3...0..5.4", "x.xx.x.xx.x.xx.r",
-        "......X.......X.", "..........R.....", "....7.....a.....", "....X.......X..." },
-    {   /* 8 CATHEDRAL OF RUST: slow doom, every track a different length */
-        "X.......x.x.....", "........X.......", "A.......5...4.3.", "x....x..x.",
-        "......X.........", "x..x..x..R..", "M.....K.....I.", "........X......." },
+/* The demo patterns (clean build): one string per pattern, its tracks KICK
+ * SNAR BASS HATC HATO TOM PLCK STMP split by '|', each as long as the track:
+ * . off, x hit, X accent, r 2 hits, R 3 hits, 0-9 a-f a note (scale degree),
+ * A-P an accented note. 1-3 as before; 4-8 the heavy ones. */
+static const char *const demo_pat[8] = {
+    /* 1 EBM DRIVE */  "X...x...X...x..x|....X.......X...|.000.00H.000.542|.x.x.x.x.x.x.x.r|..x...X...x...X.|.......x..xX....|H.9.b.9.e.b9|....X.......X...",
+    /* 2 BLOWOUT */    "X..x..X..x..X.r.|....X.......X..R|A..0..5..0..D.4.|xXxXxXxrxXxXxXxR|..x.......x.....|x.x.xx.x.x.xXrxR|..7....a..9....G|....x.......X.r.",
+    /* 3 BOOM */       "X.........x.....|........X.......|A.........0...65|....x.......x...|................|..............R.|O.....d.....b.......9.....b.....|........X.......",
+    /* 4 FACTORY LINE: EBM, a galloping bass under a straight kick */
+    "X...x...X...x...|....X.......X...|.000.000.000.0D3|x.x.x.x.x.x.x.xr|..X...X...X...X.|................|7...7...a...9...|....X.......X..R",
+    /* 5 PISTON: half time, distorted toms hammering */
+    "X.....x...X.....|........X.......|A......0..0...5.|x...x...x...x...|..........X.....|..x..x....x.Rx.r|e.....c.....|........X......R",
+    /* 6 RIVET GUN: fast, ratcheted hats, the bass opening up */
+    "X...X...X...X...|....x.......x.r.|.0.0.0.A.0.0.3.5|rxrxrxrxrxrxrxRx|..X...X...X...X.|...........x.RxR|A..7..9..b..|....X.......X...",
+    /* 7 FURNACE: broken beat, the snare ghosting */
+    "X..x..X...x..x..|....X..x.x..X...|A..0..3...0..5.4|x.xx.x.xx.x.xx.r|......X.......X.|..........R.....|....7.....a.....|....X.......X...",
+    /* 8 CATHEDRAL OF RUST: slow doom, every track a different length */
+    "X.......x.x.....|........X.......|A.......5...4.3.|x....x..x.|......X.........|x..x..x..R..|M.....K.....I.|........X.......",
 };
 /* a few locks for character: pattern, step, track, parameter, value */
 static const uint8_t heavy_locks[][5] = {
@@ -725,32 +754,38 @@ static const uint8_t heavy_locks[][5] = {
     { 6, 9, 1, VS_TUNE, 75 }, { 6, 10, 5, VS_DTYPE, 80 },
     { 7, 8, 1, VS_VRB, 127 }, { 7, 0, 0, VS_DECAY, 110 }, { 7, 0, 2, VS_RES, 110 },
 };
-VS_CTRL static void demo_heavy(void)
+VS_CTRL static void load_demo(void)
 {
-    for (unsigned q = 0; q < 5; ++q)
+    for (unsigned i = 0; i < VS_PATTERNS; ++i)
         for (unsigned t = 0; t < VS_TRACKS; ++t) {
-            const char *c = heavy[q][t];
+            st.pattern[i].length[t] = 16;
+            for (unsigned s = 0; s < VS_MAX_STEPS; ++s) st.pattern[i].steps[t][s] = 0;
+        }
+    for (unsigned q = 0; q < 8; ++q) {
+        const char *c = demo_pat[q];
+        for (unsigned t = 0; t < VS_TRACKS; ++t, ++c) {
             unsigned n = 0;
-            for (; c[n]; ++n) {
-                char ch = c[n]; uint8_t v = 0;
+            for (; *c && *c != '|'; ++c, ++n) {
+                char ch = *c; uint8_t v = 0;
                 if (ch == 'x') v = ON;
                 else if (ch == 'X') v = ACC;
                 else if (ch == 'r') v = R2;
-                else if (ch == 'R') v = R3 | VS_STEP_ACCENT;
+                else if (ch == 'R') v = R3;
                 else if (ch >= '0' && ch <= '9') v = N(ch - '0');
                 else if (ch >= 'a' && ch <= 'f') v = N(ch - 'a' + 10);
                 else if (ch >= 'A' && ch <= 'P') v = NA(ch - 'A');
-                st.pattern[3 + q].steps[t][n] = v;
+                st.pattern[q].steps[t][n] = v;
             }
-            st.pattern[3 + q].length[t] = (uint8_t)n;
+            st.pattern[q].length[t] = (uint8_t)n;
         }
+    }
     for (unsigned i = 0; i < sizeof heavy_locks / sizeof heavy_locks[0]; ++i) {
         const uint8_t *l = heavy_locks[i];
         struct vs_lock *d = &st.lock[l[0]][i & (VS_LOCKS - 1)];
         d->step = l[1]; d->track = l[2]; d->param = l[3]; d->value = l[4];
     }
 }
-#endif
+#else
 
 VS_CTRL static void load_demo(void)
 {
@@ -818,10 +853,8 @@ VS_CTRL static void load_demo(void)
     set_steps(r, 2, 16, bass3, 16);
     set_steps(r, 6, 32, plck3, 32);
     set_steps(r, 7, 16, stmp3, 16);
-#if VS_SYNTH
-    demo_heavy();
-#endif
 }
+#endif
 
 VS_CTRL void vs_engine_load_defaults(void)
 {
@@ -944,6 +977,9 @@ VS_CTRL void vs_note_name(unsigned t, unsigned note, char out[5])
 {
     static const char nm[] = "C C#D D#E F F#G G#A A#B ";
     int c = tune_semi(t < VS_TRACKS ? st.param[t][VS_TUNE] : 0) + STEP_SEMIS[note & 15u] + 4;
+#if VS_SYNTH
+    if (t < VS_TRACKS) c -= key_shift(st.param[t][VS_TUNE], t);
+#endif
     int k = 0;
     out[k++] = nm[(c % 12) * 2];
     if (nm[(c % 12) * 2 + 1] != ' ') out[k++] = '#';
@@ -971,11 +1007,13 @@ unsigned vs_track_activity(unsigned t) { return t < VS_TRACKS ? activity[t] : 0;
 unsigned vs_track_hits(unsigned t) { return t < VS_TRACKS ? hit_count[t] : 0; }
 unsigned vs_output_peak(void) { return peak_view; }
 
+#if !VS_SYNTH       /* the clean build has no scope */
 VS_CTRL void vs_scope_read(int8_t out[120])
 {
     uint8_t w = scope_w;
     for (unsigned i = 0; i < 120; ++i) out[i] = scope[(uint8_t)(w - 120 + i)];
 }
+#endif
 
 #if VS_SYNTH
 VS_CTRL void vs_record_hit(unsigned t, unsigned accent) { vs_record_note(t, accent, 0); }
@@ -1037,7 +1075,11 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
     v->hold_left = c->hold;
     v->sub_ph = 0;
     v->note = (int)(note & 15u);
+#if VS_SYNTH
+    v->pitch_mul = (uint32_t)(((uint64_t)STEP_MUL[note & 15u] * c->key_mul) >> 16);
+#else
     v->pitch_mul = STEP_MUL[note & 15u];
+#endif
     if (c->vary > 0) {
         int32_t r1 = white_s(&v->rng), r2 = white_s(&v->rng);
         v->pitch_mul = (uint32_t)(((uint64_t)v->pitch_mul * (uint32_t)(65536 + (MULQ(c->vary, MULQ(r1, K_Q24(0.12), 24), 24) >> 8))) >> 16);
@@ -1693,11 +1735,13 @@ VS_SHARED void fx_run(int32_t *out, unsigned len, int blast)
 
         int32_t pk = iabs(L) > iabs(R) ? iabs(L) : iabs(R);
         peak_hold = pk > peak_hold ? pk : MULQ(peak_hold, K_Q30(0.9999), 30);
+#if !VS_SYNTH
         if (++scope_div >= 6) {
             scope_div = 0;
             scope[scope_w] = (int8_t)clampi32(MULQ(L, 120, 24), -127, 127);
             scope_w = (uint8_t)(scope_w + 1);
         }
+#endif
     }
 }
 

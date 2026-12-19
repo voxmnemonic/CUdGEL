@@ -206,6 +206,7 @@ void vs_gfx_row_rgb565(int y, uint16_t *out)
     }
 }
 
+#if !(defined(__GCC_PI32V2__) && defined(VS_UI_CLEAN) && VS_UI_CLEAN)   /* host and browser only */
 void vs_gfx_row_rgba(int y, uint8_t *out)
 {
     uint8_t lut[VS_NCOLORS][3];
@@ -221,3 +222,4 @@ void vs_gfx_row_rgba(int y, uint8_t *out)
         out[4 * x] = c[0]; out[4 * x + 1] = c[1]; out[4 * x + 2] = c[2]; out[4 * x + 3] = 255;
     }
 }
+#endif

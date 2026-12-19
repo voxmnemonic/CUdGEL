@@ -221,7 +221,7 @@ static void draw_seq(uint32_t now)
 static void bottom_mm(uint32_t now, int hint_k)
 {
     (void)hint_k;
-    if (ui.live || ui.keys || ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0])) { bottom(now, ui.keys ? "WHITE KEYS PLAY  LFO: ACCENT" : ""); return; }
+    if (ui.live || ui.keys || ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0])) { bottom(now, ui.keys ? "REC + PLAY: RECORD  LFO: ACCENT" : ""); return; }
     int speaking;
     const char *say = usher_say(now, &speaking);
     char line[80]; int n = 0;
@@ -238,7 +238,7 @@ static void bottom_mm(uint32_t now, int hint_k)
  * One category at a time, named big; only its four parameters, one row per
  * knob (K1-K4 turn them directly); the row turned last is inverted. ENV (FX)
  * and OCT+ step to the next category, OCT- back. */
-struct row { const char *name; char value[8]; int v, max, locked; };
+struct row { const char *name; char value[12]; int v, max, locked; };
 
 static void category(const char *head, const char *group, int gi, int gn, const struct row *r, int curve, uint32_t now)
 {
@@ -321,17 +321,25 @@ static void draw_glo(uint32_t now)
     category("GLOBAL", "GLOBAL", 0, 1, r, -2, now);
 }
 
-/* --- EDIT held: the scale card (turn any knob; a tap of EDIT is KEYS) --- */
-static void scale_card(uint32_t now)
+/* --- KEYS (a tap of EDIT): the white keys play the track in key and scale --- */
+static void draw_key(uint32_t now)
 {
-    if (!(ui.prev_buttons & (1u << VS_B_EDIT)) || now - ui.edit_at < 250u) return;
-    vs_gfx_rect(14, 64, 212, 108, INK);
-    vs_gfx_frame(18, 68, 204, 100, BG);
-    vs_gfx_text_bold(26, 76, "SCALE", BG, 1);
-    bold_right(214, 76, ui.keys ? "KEYS ON" : "KEYS OFF", BG, 1);
-    const char *n = vs_scale_name(vs_scale_step(0));
-    vs_gfx_text_bold(VS_W / 2 - vs_gfx_text_bold_width(n, 3) / 2, 102, n, BG, 3);
-    vs_gfx_text_center(VS_W / 2, 150, "TURN A KNOB: SCALE", BG, 1);
+    static const char *const nn[13] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "--" };
+    unsigned k = vs_key_step(0), sc = vs_scale_step(0);
+    struct row r[4];
+    char band[24];
+    scopy(band, k < 12 ? nn[k] : "", sizeof band); if (k < 12) scat(band, " ", sizeof band);
+    scat(band, vs_scale_name(sc), sizeof band);
+    r[0].name = "KEY"; scopy(r[0].value, k < 12 ? nn[k] : "TUNE", sizeof r[0].value); r[0].v = (int)k; r[0].max = 12;
+    r[1].name = "SCALE"; scopy(r[1].value, vs_scale_name(sc), sizeof r[1].value); r[1].v = (int)sc; r[1].max = 8;
+    r[2].name = "OCTAVE"; vs_note_name((unsigned)ui.track, 0, r[2].value);
+    r[2].v = vs_state()->param[ui.track][VS_TUNE]; r[2].max = 127;
+    r[3].name = "TRACK"; scopy(r[3].value, vs_track_name((unsigned)ui.track), sizeof r[3].value); r[3].v = ui.track; r[3].max = 7;
+    for (int i = 0; i < 4; ++i) r[i].locked = 0;
+    char head[24]; scopy(head, "KEYS  ", sizeof head); scat(head, vs_track_name((unsigned)ui.track), sizeof head);
+    category(head, band, 0, 1, r, -2, now);
+    vs_gfx_rect(0, 51, VS_W, 10, BG);
+    vs_gfx_text(4, 52, "WHITE KEYS PLAY  OCT: OCTAVE", INK, 1);
 }
 
 /* --- the grid's knob card: what K1-K4 just changed, big, for a moment --- */
@@ -676,9 +684,9 @@ void vs_ui_draw(uint32_t now)
     case VIEW_SENDS: draw_sends(now); break;
     case VIEW_SONG: draw_song(now); break;
     case VIEW_USHER: draw_home(now); break;
+    case VIEW_KEY: draw_key(now); break;
     default: draw_glo(now); break;
     }
-    scale_card(now);
     if (ui.possessed) {
         vs_crt_state.shake = (vs_gfx_rand() & 3u) ? 0 : (int)(vs_gfx_rand() % 5u) - 2;
         if ((vs_gfx_rand() & 31u) == 0) vs_crt_state.invert ^= 1;

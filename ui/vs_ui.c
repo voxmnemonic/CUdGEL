@@ -8,7 +8,7 @@
 #include "vs_config.h"   /* build variants (written by assemble_firmware.sh) */
 #endif
 
-enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_SENDS, VIEW_SONG };
+enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_SENDS, VIEW_SONG, VIEW_KEY };
 
 static const uint8_t white_keys[16] = { 0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26 };
 static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
@@ -374,15 +374,21 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (press & (1u << VS_B_OCT_DOWN)) cat_step(pg, np, -1);
         press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
     }
-    /* A tap of EDIT on its own: KEYS, the white keys play the selected track
-     * in the scale (and record its notes while REC and PLAY are on). Held
-     * with another control, EDIT does what it always did. */
+    /* A tap of EDIT on its own: the KEYS page (again: the grid). There the
+     * white keys play the selected track in the key and scale, and record its
+     * notes while REC and PLAY are on. Held with another control, EDIT does
+     * what it always did. */
     if (press & (1u << VS_B_EDIT)) { ui.edit_at = now; ui.edit_used = 0; }
     if ((held & (1u << VS_B_EDIT)) && ((press & ~(1u << VS_B_EDIT)) || kpress)) ui.edit_used = 1;
     if ((release & (1u << VS_B_EDIT)) && !ui.edit_used && now - ui.edit_at < 500u) {
-        ui.keys = !ui.keys;
-        vs_ui_notice(ui.keys ? "KEYS: WHITE KEYS PLAY NOTES" : "KEYS OFF: WHITE KEYS = STEPS", now, 1400);
+        ui.view = ui.view == VIEW_KEY ? VIEW_SEQ : VIEW_KEY;
     }
+    if (ui.view == VIEW_KEY && !(held & (1u << VS_B_EDIT))) {    /* OCT+/OCT-: the track an octave up/down */
+        if (press & (1u << VS_B_OCT_UP)) vs_octave((unsigned)ui.track, 1);
+        if (press & (1u << VS_B_OCT_DOWN)) vs_octave((unsigned)ui.track, -1);
+        press &= ~((1u << VS_B_OCT_UP) | (1u << VS_B_OCT_DOWN));
+    }
+    ui.keys = ui.view == VIEW_KEY;
     /* EDIT + SEQ: clear the whole pattern, every track (press twice) */
     if ((press & (1u << VS_B_SEQ)) && (held & (1u << VS_B_EDIT)) && confirmed(10, now, "CLEAR PATTERN: AGAIN")) {
         for (int t = 0; t < VS_TRACKS; ++t) {
@@ -525,11 +531,13 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
      * Map that onto the four-knob logic below, as if that track's knob turned.
      * (Sound, FX and GLOBAL show one category of four: K1-K4 turn them.) */
     struct vs_input mapped = *in;
-    if (held & (1u << VS_B_EDIT)) {               /* EDIT held: any knob picks the scale */
-        int d = in->enc[2] + in->enc[3] + in->enc[4] + in->enc[5];
-        if (d) { vs_scale_step(d); ui.edit_used = 1; }
+    if (ui.view == VIEW_KEY) {                    /* K1 key, K2 scale, K3 octave, K4 track */
+        if (in->enc[2]) vs_key_step(in->enc[2]);
+        if (in->enc[3]) vs_scale_step(in->enc[3]);
+        if (in->enc[4]) vs_octave((unsigned)ui.track, in->enc[4]);
+        if (in->enc[5]) ui.track = (ui.track + (in->enc[5] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
-        in = &mapped;
+        for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     } else
     if (ui.view == VIEW_MIX || ui.view == VIEW_BASS) {
         int pick = in->enc[2], d = in->enc[3];
