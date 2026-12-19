@@ -233,102 +233,91 @@ static void bottom_mm(uint32_t now, int hint_k)
     vs_gfx_text(x, 229, line, INK, 1);
 }
 
-/* --- the picker: the sound, FX and GLOBAL pages ---
- * Every parameter in one list; K1 moves the bar, K2 changes what is under it. */
-typedef const char *(*name_fn)(unsigned);
-static const char *glo_name(unsigned i) { static const char *const n[4] = { "TEMPO", "SWING", "LENGTH", "PATTERN" }; return i < 4 ? n[i] : ""; }
+/* --- the category pages: sound, FX and GLOBAL ---
+ * One category at a time, named big; only its four parameters, one row per
+ * knob (K1-K4 turn them directly); the row turned last is inverted. ENV (FX)
+ * and OCT+ step to the next category, OCT- back. */
+struct row { const char *name; char value[8]; int v, max, locked; };
 
-static void picker(const char *head, const char *group, name_fn name, int n, int cur,
-                   const char *value, int v, int max, int locked, int curve, uint32_t now)
+static void category(const char *head, const char *group, int gi, int gn, const struct row *r, int curve, uint32_t now)
 {
     top(head, now);
-    int gx = 4 + chip(4, 19, group, 1, 1) + 6;
-    if (n > 4) {        /* sound and FX: taps pick, any knob sets */
-        vs_gfx_text(gx, 21, ui.view == VIEW_FX ? "FX: NEXT" : "ENV: NEXT", INK, 1);
-        vs_gfx_text(VS_W - 4 - vs_gfx_text_width("OCT: GROUP", 1), 21, "OCT: GROUP", INK, 1);
-    } else vs_gfx_text(gx, 21, "K1 PICK  K2 SET", INK, 1);
-    /* two above, the picked one, two below */
-    int y = 36;
-    for (int d = -2; d <= 2; ++d) {
-        int i = cur + d;
-        if (d == 0) {
-            vs_gfx_rect(0, y, VS_W, 32, INK);
-            vs_gfx_text_bold(4, y + 4, ">", BG, 3);
-            vs_gfx_text_bold(24, y + 4, name((unsigned)cur), BG, 3);
-            y += 34;
-            continue;
+    int bw = curve != -2 ? 184 : VS_W;                     /* the category, as a solid band */
+    vs_gfx_rect(0, 18, bw, 30, INK);
+    vs_gfx_text_bold(6, 22, group, BG, 3);
+    if (gn > 1) {                                           /* where it sits among the categories */
+        int dx = bw - 6 - gn * 7;
+        for (int i = 0; i < gn; ++i) {
+            if (i == gi) vs_gfx_rect(dx + i * 7, 29, 5, 9, BG);
+            else vs_gfx_rect(dx + i * 7 + 1, 36, 3, 2, BG);
         }
-        if (i >= 0 && i < n) {
-            vs_gfx_text_bold(14, y + 2, name((unsigned)i), INK, 2);
-            if (n > 4 && (i & 3) == 0 && d > 0) vs_gfx_hline(14, y, 60, INK);   /* a new group starts */
-        }
-        y += 20;
     }
-    dotted(0, 152, VS_W);
-    int vx0 = 4;
-    if (curve != -2) { curve_box(curve, 4, 158, 56, 40); vx0 = 66; }
-    int vx = vx0;
-    if (locked) {
-        char b[20], nb[4]; scopy(b, "LOCK STEP ", sizeof b); sint(nb, ui.hold_step + 1, 2); scat(b, nb, sizeof b);
-        vx += chip(vx0, 158, b, 1, 1) + 6;
+    if (curve != -2) curve_box(curve, 190, 18, 46, 30);
+    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
+    bold_right(VS_W - 4, 52, "K1-K4 TURN", INK, 1);
+    for (int k = 0; k < 4; ++k) {
+        int y = 63 + k * 40, on = ui.knob_focus == k;
+        uint8_t fg = on ? BG : INK;
+        if (on) vs_gfx_rect(0, y - 1, VS_W, 39, INK);
+        else if (k) dotted(0, y - 2, VS_W);
+        char kn[3] = { 'K', (char)('1' + k), 0 };
+        vs_gfx_text(4, y + 5, kn, fg, 1);
+        int nx = vs_gfx_text_bold(20, y + 2, r[k].name, fg, 2) + 6;
+        if (r[k].locked) nx += chip(nx, y + 2, r[k].locked == 1 ? "LOCK" : "HELD", r[k].locked == 1, 1) + 4;
+        int sc = vs_gfx_text_bold_width(r[k].value, 3) <= VS_W - 4 - nx ? 3 : 2;
+        bold_right(VS_W - 4, y + (sc == 3 ? 0 : 2), r[k].value, fg, sc);
+        bar(20, y + 27, VS_W - 24, 6, r[k].v, r[k].max, fg);
     }
-    int sc = 5;
-    while (sc > 2 && vs_gfx_text_bold_width(value, sc) > VS_W - 4 - vx) --sc;
-    bold_right(VS_W - 4, 158 + (5 - sc) * 4, value, INK, sc);
-    bar(vx0, 204, VS_W - 4 - vx0, 10, v, max, INK);
     bottom_mm(now, 0);
-}
-
-static const char *sound_name(unsigned i)
-{
-    return vs_param_label((unsigned)ui.track, vs_sound_param((unsigned)ui.track, i));
 }
 
 static void draw_sound(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    int k = ui.pick & 3, e = ui.sound_page * 4 + k, p = (int)vs_sound_param((unsigned)ui.track, (unsigned)e);
-    int val = s->param[ui.track][p], locked = 0;
-    if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
-        int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
-        if (lv >= 0) { val = lv; locked = 1; }
-        else locked = 2;                                   /* held, not locked yet: still say so */
-    }
-    char value[8]; vs_value_format((unsigned)ui.track, (unsigned)p, val, value);
-    char head[32], n[4];
-    scopy(head, vs_track_name((unsigned)ui.track), sizeof head); scat(head, "  SOUND  ", sizeof head);
     const char *group = vs_sound_page((unsigned)ui.track, (unsigned)ui.sound_page);
-    if (group) scopy(head, "BASS  SYNTH  ", sizeof head);
-    else group = sound_pages[ui.sound_page];
-    sint(n, e + 1, 1); scat(head, n, sizeof head); scat(head, "/36", sizeof head);
-    int curve = ui.sound_page == 5 || ui.sound_page == 6 ? ui.track : -2;
-    picker(head, group, sound_name, N_SOUND * 4, e, value, val, 127, locked, curve, now);
+    char head[24]; scopy(head, vs_track_name((unsigned)ui.track), sizeof head);
+    scat(head, group ? "  SYNTH" : "  SOUND", sizeof head);
+    if (!group) group = sound_pages[ui.sound_page];
+    struct row r[4];
+    for (int k = 0; k < 4; ++k) {
+        int p = (int)vs_sound_param((unsigned)ui.track, (unsigned)(ui.sound_page * 4 + k)), val = s->param[ui.track][p];
+        r[k].locked = 0;
+        if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
+            int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
+            if (lv >= 0) { val = lv; r[k].locked = 1; } else r[k].locked = 2;   /* held: turning locks it */
+        }
+        r[k].name = vs_param_label((unsigned)ui.track, (unsigned)p);
+        vs_value_format((unsigned)ui.track, (unsigned)p, val, r[k].value);
+        r[k].v = val; r[k].max = 127;
+    }
+    category(head, group, ui.sound_page, N_SOUND, r, ui.sound_page == 5 || ui.sound_page == 6 ? ui.track : -2, now);
 }
 
 static void draw_fx(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    int p = ui.fx_page * 4 + (ui.pick & 3);
-    char value[8]; vs_mparam_format((unsigned)p, value);
-    char head[32], n[4];
-    scopy(head, "FX  ", sizeof head); sint(n, p + 1, 1); scat(head, n, sizeof head); scat(head, "/20", sizeof head);
-    picker(head, fx_pages[ui.fx_page], vs_mparam_name, N_FX * 4, p, value, s->mparam[p], 127, 0, ui.fx_page >= 3 ? -1 : -2, now);
+    struct row r[4];
+    for (int k = 0; k < 4; ++k) {
+        int p = ui.fx_page * 4 + k;
+        r[k].name = vs_mparam_name((unsigned)p); vs_mparam_format((unsigned)p, r[k].value);
+        r[k].v = s->mparam[p]; r[k].max = 127; r[k].locked = 0;
+    }
+    category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, ui.fx_page >= 3 ? -1 : -2, now);
 }
 
 static void draw_glo(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    int k = ui.pick & 3, v = 0, max = 127;
-    char value[8];
-    if (k == 0) { sint(value, s->mparam[VS_M_TEMPO], 1); v = s->mparam[VS_M_TEMPO] - 40; max = 210; }
-    else if (k == 1) { vs_mparam_format(VS_M_SWING, value); v = s->mparam[VS_M_SWING]; }
-    else if (k == 2) { v = track_len(ui.track); sint(value, v, 1); max = 64; }
-    else {
-        v = vs_pattern_pending() != 0xff ? (int)vs_pattern_pending() : s->current;
-        sint(value, v + 1, 2); max = 15;
-        if (vs_pattern_pending() != 0xff && ((now / 200) & 1)) scopy(value, "--", sizeof value);
-    }
-    picker("GLOBAL", "GLOBAL", glo_name, 4, k, value, v, max, 0, -2, now);
+    static const char *const n[4] = { "TEMPO", "SWING", "LENGTH", "PATTERN" };
+    struct row r[4];
+    for (int k = 0; k < 4; ++k) { r[k].name = n[k]; r[k].max = 127; r[k].locked = 0; }
+    sint(r[0].value, s->mparam[VS_M_TEMPO], 1); r[0].v = s->mparam[VS_M_TEMPO] - 40; r[0].max = 210;
+    vs_mparam_format(VS_M_SWING, r[1].value); r[1].v = s->mparam[VS_M_SWING];
+    r[2].v = track_len(ui.track); sint(r[2].value, r[2].v, 1); r[2].max = 64;
+    int pv = vs_pattern_pending() != 0xff ? (int)vs_pattern_pending() : s->current;
+    sint(r[3].value, pv + 1, 2); r[3].v = pv; r[3].max = 15;
+    if (vs_pattern_pending() != 0xff && ((now / 200) & 1)) scopy(r[3].value, "--", sizeof r[3].value);
+    category("GLOBAL", "GLOBAL", 0, 1, r, -2, now);
 }
 
 /* --- the grid's knob card: what K1-K4 just changed, big, for a moment --- */

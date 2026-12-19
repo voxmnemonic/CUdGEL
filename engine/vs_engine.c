@@ -661,6 +661,63 @@ VS_CTRL static void set_steps(struct vs_pattern *p, unsigned t, unsigned len, co
     for (unsigned i = 0; i < n && i < VS_MAX_STEPS; ++i) p->steps[t][i] = s[i];
 }
 
+#if VS_SYNTH
+/* Five heavy demo patterns, 4-8 (clean build). One string per track, its
+ * length the track's length: . off, x hit, X accent, r 2 hits, R 3 accented,
+ * 0-9 a-f a note (scale degree), A-P an accented note. Tracks: KICK SNAR
+ * BASS HATC HATO TOM PLCK STMP. */
+static const char heavy[5][VS_TRACKS][17] = {
+    {   /* 4 FACTORY LINE: EBM, a galloping bass under a straight kick */
+        "X...x...X...x...", "....X.......X...", ".000.000.000.0D3", "x.x.x.x.x.x.x.xr",
+        "..X...X...X...X.", "................", "7...7...a...9...", "....X.......X..R" },
+    {   /* 5 PISTON: half time, distorted toms hammering */
+        "X.....x...X.....", "........X.......", "A......0..0...5.", "x...x...x...x...",
+        "..........X.....", "..x..x....x.Rx.r", "e.....c.....", "........X......R" },
+    {   /* 6 RIVET GUN: fast, ratcheted hats, the bass opening up */
+        "X...X...X...X...", "....x.......x.r.", ".0.0.0.A.0.0.3.5", "rxrxrxrxrxrxrxRx",
+        "..X...X...X...X.", "...........x.RxR", "A..7..9..b..", "....X.......X..." },
+    {   /* 7 FURNACE: broken beat, the snare ghosting */
+        "X..x..X...x..x..", "....X..x.x..X...", "A..0..3...0..5.4", "x.xx.x.xx.x.xx.r",
+        "......X.......X.", "..........R.....", "....7.....a.....", "....X.......X..." },
+    {   /* 8 CATHEDRAL OF RUST: slow doom, every track a different length */
+        "X.......x.x.....", "........X.......", "A.......5...4.3.", "x....x..x.",
+        "......X.........", "x..x..x..R..", "M.....K.....I.", "........X......." },
+};
+/* a few locks for character: pattern, step, track, parameter, value */
+static const uint8_t heavy_locks[][5] = {
+    { 3, 0, 0, VS_DRIVE, 110 }, { 3, 14, 2, VS_TONE, 60 },
+    { 4, 12, 5, VS_DRIVE, 120 }, { 4, 0, 2, VS_PAMT, 127 },
+    { 5, 7, 2, VS_TONE, 75 }, { 5, 15, 2, VS_TONE, 90 }, { 5, 14, 1, VS_VRB, 110 },
+    { 6, 9, 1, VS_TUNE, 75 }, { 6, 10, 5, VS_DTYPE, 80 },
+    { 7, 8, 1, VS_VRB, 127 }, { 7, 0, 0, VS_DECAY, 110 }, { 7, 0, 2, VS_RES, 110 },
+};
+VS_CTRL static void demo_heavy(void)
+{
+    for (unsigned q = 0; q < 5; ++q)
+        for (unsigned t = 0; t < VS_TRACKS; ++t) {
+            const char *c = heavy[q][t];
+            unsigned n = 0;
+            for (; c[n]; ++n) {
+                char ch = c[n]; uint8_t v = 0;
+                if (ch == 'x') v = ON;
+                else if (ch == 'X') v = ACC;
+                else if (ch == 'r') v = R2;
+                else if (ch == 'R') v = R3 | VS_STEP_ACCENT;
+                else if (ch >= '0' && ch <= '9') v = N(ch - '0');
+                else if (ch >= 'a' && ch <= 'f') v = N(ch - 'a' + 10);
+                else if (ch >= 'A' && ch <= 'P') v = NA(ch - 'A');
+                st.pattern[3 + q].steps[t][n] = v;
+            }
+            st.pattern[3 + q].length[t] = (uint8_t)n;
+        }
+    for (unsigned i = 0; i < sizeof heavy_locks / sizeof heavy_locks[0]; ++i) {
+        const uint8_t *l = heavy_locks[i];
+        struct vs_lock *d = &st.lock[l[0]][i & (VS_LOCKS - 1)];
+        d->step = l[1]; d->track = l[2]; d->param = l[3]; d->value = l[4];
+    }
+}
+#endif
+
 VS_CTRL static void load_demo(void)
 {
     for (unsigned i = 0; i < VS_PATTERNS; ++i) {
@@ -727,6 +784,9 @@ VS_CTRL static void load_demo(void)
     set_steps(r, 2, 16, bass3, 16);
     set_steps(r, 6, 32, plck3, 32);
     set_steps(r, 7, 16, stmp3, 16);
+#if VS_SYNTH
+    demo_heavy();
+#endif
 }
 
 VS_CTRL void vs_engine_load_defaults(void)
