@@ -217,6 +217,29 @@ jobs:
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" firmware
           echo "Emulator: ${emu}" >> "$GITHUB_STEP_SUMMARY"
 
+  # A manual run on another branch: its firmware goes to 'firmware-preview'
+  # (raw.githubusercontent.com serves it), so a build can be tried before merging.
+  preview:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: velvet-static-${{ github.sha }}
+          path: out
+      - name: Push to the firmware-preview branch
+        run: |
+          mkdir pub && cd pub && git init -q -b firmware-preview
+          cp ../out/velvet-static*.fwsc .
+          printf '# Velvet Static preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Preview build ${GITHUB_SHA:0:12} from ${GITHUB_REF_NAME}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" firmware-preview
+
   pages:
     needs: build
     if: github.ref == 'refs/heads/main'
