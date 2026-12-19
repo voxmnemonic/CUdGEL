@@ -127,7 +127,11 @@ static int param_step(int p)
 {
     switch (p) {
     case VS_DTYPE: return 22;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    case VS_RATIO: return ui.track == 6 ? 43 : 8;   /* 2OSC: WAVE 2 */
+#else
     case VS_RATIO: return 8;
+#endif
     case VS_CHOKE: return 32;
     case VS_NZTYPE: return 43;
     default: return 1;
@@ -539,7 +543,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (in->keys >> black_keys[8] & 1u) perf |= VS_PERF_FILL;
     if (in->keys >> black_keys[9] & 1u) perf |= VS_PERF_STUTTER;
     if (in->keys >> black_keys[10] & 1u) perf |= VS_PERF_BLAST;
+#if defined(VS_UI_CLEAN) && VS_UI_CLEAN
+    vs_perf(perf | (ui.possessed ? VS_PERF_POSSESS | VS_PERF_GLITCH : 0u));   /* the window crawls on */
+#else
     vs_perf(perf | (ui.possessed ? VS_PERF_STUTTER | VS_PERF_GLITCH : 0u));
+#endif
     if (perf == 7u && ui.perf != 7u) ui.seam_until = now + 2500u;   /* easter egg */
     ui.perf = perf;
 

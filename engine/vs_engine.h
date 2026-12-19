@@ -98,7 +98,7 @@ struct vs_state {
 #define VS_NAME_LEN 12
 
 /* Performance macros, held from the panel. */
-enum { VS_PERF_FILL = 1, VS_PERF_STUTTER = 2, VS_PERF_BLAST = 4, VS_PERF_GLITCH = 8 };
+enum { VS_PERF_FILL = 1, VS_PERF_STUTTER = 2, VS_PERF_BLAST = 4, VS_PERF_GLITCH = 8, VS_PERF_POSSESS = 16 };   /* POSSESS: clean build */
 
 /* --- Lifecycle --- */
 void vs_engine_init(void);                         /* defaults + demo kit */
@@ -154,7 +154,7 @@ const char *vs_param_name(unsigned p);
 unsigned vs_sound_param(unsigned track, unsigned entry);
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);
-void vs_synth_migrate(struct vs_state *s);
+void vs_synth_migrate(struct vs_state *s, unsigned version);
 unsigned vs_scale_step(int d);
 unsigned vs_key_step(int d);                     /* the key: 0-11 = C-B, 12 = each track's TUNE */
 void vs_octave(unsigned track, int d);           /* TUNE an octave up (d > 0) or down */                   /* the step notes' scale: move it, and/or read it */

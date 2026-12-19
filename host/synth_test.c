@@ -70,7 +70,29 @@ int main(void)
     peak_ms(800);
     double r = peak_ms(100);
     if (h < 0.02 || r > 0.0005) fail("a held key does not sustain, then release", h, r);
-    printf("synth: sustain %.3f/%.3f, release to %.5f, attack %.3f of %.3f, brightness %.3f -> %.3f, held %.3f then %.5f\n",
-           a, b, d, e, f, open, shut, h, r);
+    /* 2OSC: the folder brightens the hit, and its envelope lets it settle */
+    const unsigned O = 6;
+    vs_param_set(O, VS_GATE, 127); vs_param_set(O, VS_CLICK, 100); vs_param_set(O, VS_TONE, 127);
+    vs_param_set(O, VS_BITS, 0);
+    peak_ms(1500);
+    vs_trigger(O, 127); peak_ms(5); double u1 = bright_ms(20); peak_ms(1500);
+    vs_param_set(O, VS_BITS, 1); vs_param_set(O, VS_MIX, 127); vs_param_set(O, VS_VARY, 80);
+    vs_trigger(O, 127); peak_ms(5); double u2 = bright_ms(20); peak_ms(500); double u3 = bright_ms(20); peak_ms(1500);
+    if (u2 < u1 * 2 || u3 > u2 * 0.7) fail("2OSC's folder does not fold, then settle", u2 / u1, u3 / u2);
+    /* POSSESSED: the loop crawls on through the pattern instead of sticking on one step */
+    vs_transport(1);
+    peak_ms(200);
+    vs_perf(VS_PERF_POSSESS | VS_PERF_GLITCH);
+    unsigned seen = 0, last = 99, moves = 0, backs = 0;
+    for (int i = 0; i < 400; ++i) {           /* about 8 s, a step is ~120 ms */
+        peak_ms(20);
+        unsigned q = vs_track_position(0);
+        if (q != last) { if (last != 99 && ((q + 16 - last) & 15) > 8) ++backs; ++moves; seen |= 1u << (q & 15); last = q; }
+    }
+    vs_perf(0); vs_transport(0); peak_ms(300);
+    int npos = 0; for (int k = 0; k < 16; ++k) npos += seen >> k & 1;
+    if (npos < 12 || backs < 4) fail("POSSESSED does not crawl through the pattern", npos, backs);
+    printf("synth: sustain %.3f/%.3f, release to %.5f, attack %.3f of %.3f, brightness %.3f -> %.3f, held %.3f then %.5f, fold %.3f -> %.3f -> %.3f, possessed %d steps %u loops back\n",
+           a, b, d, e, f, open, shut, h, r, u1, u2, u3, npos, backs);
     return 0;
 }

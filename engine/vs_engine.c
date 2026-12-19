@@ -19,6 +19,7 @@
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
 #define VS_SYNTH 1
 #define VS_SYNTH_T 2
+#define VS_SYN2_T 6     /* 2OSC: two oscillators and a wavefolder, on the old PLCK track */
 #else
 #define VS_SYNTH 0
 #endif
@@ -131,7 +132,11 @@ static const char *const div_text[12] = {
     "1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/2T", "1/4D", "1/2"
 };
 static const char *const track_names[VS_TRACKS] = {
+#if VS_SYNTH
+    "KICK", "SNAR", "BASS", "HATC", "HATO", "TOM", "2OSC", "STMP"
+#else
     "KICK", "SNAR", "BASS", "HATC", "HATO", "TOM", "PLCK", "STMP"
+#endif
 };
 static const char *const param_names[VS_NPARAM] = {
     "TUNE", "DECAY", "P.AMT", "P.DEC",
@@ -178,7 +183,9 @@ struct vs_coef {
     int32_t cho, dly, vrb, duck, level, pan_l, pan_r;              /* Q24 */
     int32_t bass;                                                  /* Q24 low-shelf gain, 0..3 */
 #if VS_SYNTH
-    int syn, wave;                                                 /* the synth; SINE SAW SQR */
+    int syn, wave, wave2;                                          /* the synth; SINE SAW SQR */
+    uint32_t osc2_mul; int32_t osc2_mix;                           /* 2OSC: OSC 2's pitch against OSC 1 (Q16), level (Q24) */
+    int32_t fold, fold_amt, fold_inc, fold_dec;                    /* 2OSC: fold gain Q16, its envelope (Q16, Q30) */
     int32_t a_inc, a_sus, f_inc, f_sus;                            /* Q30: attack per sample, sustain */
     int32_t a_dec, a_rel, f_dec, f_rel;                            /* Q30 per-sample decays */
     int32_t cut, f_amt, f_acc, res_k;                              /* cutoff index Q16, env depths, Q16 */
@@ -201,6 +208,8 @@ struct vs_voice {
     int32_t fenv, fbump;                                           /* filter env Q30, accent bump Q16 */
     int astage, fstage;                                            /* 0 off, 1 attack, 2 decay/sustain, 3 release */
     int live;                                                      /* played from a key: held while it is down */
+    uint32_t ph2;                                                  /* 2OSC: OSC 2's phase */
+    int32_t dfe; int dstage;                                       /* 2OSC: the fold envelope (Q30), 1 attack, 2 decay */
 #endif
 };
 
@@ -242,6 +251,12 @@ static uint32_t tick;                 /* 16th-note counter since start */
 static int countdown;                 /* samples to next tick */
 static int current_step_len = 5000;
 static uint32_t stutter_tick; static int stutter_on;
+#if VS_SYNTH
+/* POSSESSED: a window of the pattern looped, crawling forward a step on each
+ * pass, its size breathing (4, 2, 1 ...), now and then played backwards */
+static uint32_t poss_base; static uint8_t poss_on, poss_i, poss_pass, poss_rev;
+static const uint8_t poss_w[8] = { 4, 4, 2, 4, 3, 2, 1, 1 };
+#endif
 static volatile uint8_t pos_view[VS_TRACKS];
 static volatile uint32_t skip_tick[VS_TRACKS];
 static volatile uint8_t skip_valid[VS_TRACKS];
@@ -492,6 +507,22 @@ VS_CTRL static uint32_t powseg_q30(uint32_t x)
 #if VS_SYNTH
 /* attack: 0 = at once, else up to 2 s, linear */
 VS_CTRL static int32_t syn_attack(int v) { return v ? (int32_t)(Q30 / (1 + v * v * 88200 / 16129)) : Q30; }
+#if VS_SYNTH
+/* 2OSC's first patch: two sines an octave apart, folded hard on the hit and
+ * settling, through an open low-pass */
+VS_CTRL static void syn2_patch(uint8_t *p)
+{
+    static const uint8_t patch[][2] = {
+        { VS_NZTYPE, 0 }, { VS_SUB, 0 }, { VS_ACCENT, 70 },
+        { VS_RATIO, 0 }, { VS_INDEX, 95 }, { VS_FMDEC, 12 }, { VS_FDBK, 70 },
+        { VS_TONE, 92 }, { VS_RES, 40 }, { VS_PAMT, 64 }, { VS_PUNCH, 20 },
+        { VS_SNAP, 0 }, { VS_PDEC, 60 }, { VS_NOISE, 0 }, { VS_NZDEC, 50 },
+        { VS_HOLD, 0 }, { VS_DECAY, 62 }, { VS_CLICK, 20 }, { VS_NZTONE, 55 },
+        { VS_BITS, 24 }, { VS_MIX, 100 }, { VS_RATE, 0 }, { VS_VARY, 72 },
+        { VS_DRIVE, 20 }, { VS_GATE, 0 } };
+    for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) p[patch[i][0]] = patch[i][1];
+}
+#endif
 /* the cutoff table in RAM for the audio side: tab_svf_g_q16, every 4th step */
 static const uint32_t syn_g[34] VS_AUDIO_DATA = {
     700, 818, 955, 1115, 1302, 1520, 1775, 2073, 2421, 2828, 3302, 3857,
@@ -528,6 +559,11 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->punch = p[VS_PUNCH] * 184938;
     c->accent = p[VS_ACCENT] * 132104;
     c->vary = p[VS_VARY] * 132104;
+#if VS_SYNTH
+    if (t == VS_SYN2_T)   /* 2OSC: the GRIT slots run the folder */
+        dirt_setup(&c->d, p[VS_DRIVE], p[VS_DTYPE], p[VS_SHAPE], p[VS_BIAS], 127, 0, 0, 60);
+    else
+#endif
     dirt_setup(&c->d, p[VS_DRIVE], p[VS_DTYPE], p[VS_SHAPE], p[VS_BIAS], p[VS_MIX],
                p[VS_BITS], p[VS_RATE], 60);
     {   /* resonant low-pass (trapezoidal SVF): cutoff = TONE, resonance = RES */
@@ -562,8 +598,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
 #if VS_SYNTH
     {   int ks = key_shift(p[VS_TUNE], t);
         c->key_mul = ks > 0 ? semi_q15[12 - ks] : (uint32_t)semi_q15[-ks] * 2u; }
-    c->syn = t == VS_SYNTH_T;
-    c->wave = 0;
+    c->syn = t == VS_SYNTH_T || t == VS_SYN2_T;
+    c->wave = 0; c->osc2_mix = 0; c->fold = 0; c->fold_amt = 0;
     if (c->syn) {
         c->wave = (p[VS_NZTYPE] * 3) >> 7;
         c->a_inc = syn_attack(p[VS_HOLD]); c->a_dec = (int32_t)tab_dec_d_q30[p[VS_DECAY]];
@@ -577,6 +613,17 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
         /* the drum parts it does not use */
         c->pamt_q16 = 0; c->snap = 0; c->noise = 0; c->click = 0; c->hold = 0; c->punch = 0; c->nz_type = 0;
         if (!g) c->gate = 0;                                 /* LENGTH 0: a step */
+    }
+    if (t == VS_SYN2_T) {   /* OSC 2 in the FM slots; the folder and its envelope in GRIT's */
+        c->index = 0; c->fdbk = 0; c->vary = 0;
+        c->wave2 = (p[VS_RATIO] * 3) >> 7;
+        {   unsigned u = (unsigned)((p[VS_INDEX] * 49) >> 7);             /* 0..48, 24 = unison */
+            uint32_t mul = ((uint32_t)semi_q15[u % 12] * 2u << (u / 12)) >> 2;
+            c->osc2_mul = (uint32_t)(((uint64_t)mul * (65536u + (uint32_t)p[VS_FMDEC] * 15u)) >> 16); }
+        c->osc2_mix = p[VS_FDBK] * 132104;
+        c->fold = p[VS_BITS] ? 65536 + p[VS_BITS] * 3612 : 0;   /* FOLD: x1..x8 into the folder */
+        c->fold_amt = p[VS_MIX] * 3612;                          /* FOLD ENV: up to x7 more at its peak */
+        c->fold_inc = syn_attack(p[VS_RATE]); c->fold_dec = (int32_t)tab_dec_d_q30[p[VS_VARY]];
     }
 #endif
 }
@@ -889,6 +936,7 @@ VS_CTRL void vs_engine_load_defaults(void)
             { VS_DRIVE, 45 }, { VS_VARY, 0 } };
         for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) st.param[VS_SYNTH_T][patch[i][0]] = patch[i][1];
     }
+    syn2_patch(st.param[VS_SYN2_T]);
 #endif
     load_demo();
 }
@@ -1105,6 +1153,7 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
         v->car = was_car; v->mod = was_mod; v->sub_ph = was_sub;
         v->penv = 0; v->click = 0;
         v->astage = v->fstage = 1;
+        v->dstage = 1; v->dfe = 0;
         v->fbump = accent_step ? c->f_acc : 0;
         if (!c->gate) v->gate_left = (int)((m.step_q8 >> 8) - (m.step_q8 >> 11));   /* 7/8 of a step */
     }
@@ -1143,6 +1192,18 @@ VS_RARE void step_tick(void)
     }
     if (!(perf & VS_PERF_STUTTER)) stutter_on = 0;
     uint32_t at = stutter_on ? stutter_tick : tick;
+#if VS_SYNTH
+    if (perf & VS_PERF_POSSESS) {
+        if (!poss_on) { poss_on = 1; poss_base = stutter_on ? stutter_tick : tick; poss_i = 0; poss_pass = 0; poss_rev = 0; }
+        unsigned w = poss_w[poss_pass & 7u];
+        at = poss_base + (poss_rev ? w - 1u - poss_i : poss_i);
+        if (++poss_i >= w) {                        /* a pass done: creep on, breathe, maybe turn round */
+            poss_i = 0; ++poss_pass; ++poss_base;
+            poss_rev = (white() & 0x300000) == 0;
+        }
+        stutter_on = 1;                             /* locks and the rest treat it as a repeat */
+    } else if (poss_on) { poss_on = 0; if (!(perf & VS_PERF_STUTTER)) stutter_on = 0; }
+#endif
     /* GLITCH on a repeat: now and then a dropout, a 1/32 roll, or a semitone slip */
     uint32_t gl = (stutter_on && (perf & VS_PERF_GLITCH)) ? (uint32_t)white() >> 8 : 0;
     if ((gl & 0x8007u) == 0x8000u) return;
@@ -1328,6 +1389,14 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
                 if (mod_env) mod_env = MULQ(mod_env, fmmul, 30);
                 if (fade != Q30) amp = MULQ(amp, fade, 30);
             }
+            if (c->fold) {      /* the fold envelope: up, then away, whatever the gate does (per run) */
+                int32_t d = v->dfe;
+                for (unsigned k = 0; k < len; ++k) {
+                    if (v->dstage == 1) { if (d >= Q30 - c->fold_inc) { d = Q30; v->dstage = 2; } else d += c->fold_inc; }
+                    else d = MULQ(d, c->fold_dec, 30);
+                }
+                v->dfe = d;
+            }
             if (as == 3 && amp < ENV_FLOOR) as = 0;
             v->astage = as; v->fstage = fs; v->fenv = fe;
         } else
@@ -1408,13 +1477,27 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         {
             int32_t ak = a_s, sk = s_s;
 #if VS_SYNTH
-            const int wave = c->wave;
+            const int wave = c->wave, wave2 = c->wave2;
+            const int32_t mix2 = c->osc2_mix;
+            const int32_t fg = c->fold ? c->fold + MULQ(c->fold_amt, v->dfe, 30) : 0;   /* fold gain, Q16 */
+            uint32_t ph2 = v->ph2, inc2 = mix2 ? (uint32_t)(((uint64_t)inc * c->osc2_mul) >> 16) : 0;
+            const int32_t dinc2 = mix2 ? (int32_t)(((int64_t)dinc * (int64_t)c->osc2_mul) >> 16) : 0;
 #endif
             for (unsigned k = 0; k < n; ++k) {
 #if VS_SYNTH
                 const uint32_t cph = car_ph + (fm ? (uint32_t)xb[k] : 0u);
                 int32_t car = wave == 0 ? lut_sin(cph) :
                               wave == 1 ? (int32_t)cph >> 7 : ((int32_t)cph < 0 ? -K_Q24(0.7) : K_Q24(0.7));
+                if (mix2) {     /* 2OSC: OSC 2 on top */
+                    int32_t c2 = wave2 == 0 ? lut_sin(ph2) :
+                                 wave2 == 1 ? (int32_t)ph2 >> 7 : ((int32_t)ph2 < 0 ? -K_Q24(0.7) : K_Q24(0.7));
+                    car = (car >> 1) + (MULQ(c2, mix2, 24) >> 1);
+                    ph2 += inc2; inc2 += (uint32_t)dinc2;
+                }
+                if (fg) {       /* 2OSC: the wavefolder, a triangle that reflects at +-1 */
+                    uint32_t u = ((uint32_t)MULQ(car, fg, 16) + (1u << 24)) & ((1u << 26) - 1u);
+                    car = u < (2u << 24) ? (int32_t)u - (1 << 24) : (3 << 24) - (int32_t)u;
+                }
 #else
                 int32_t car = lut_sin(car_ph + (fm ? (uint32_t)xb[k] : 0u));
 #endif
@@ -1429,6 +1512,9 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
                 xb[k] = x;
                 inc += (uint32_t)dinc; ak += da;
             }
+#if VS_SYNTH
+            v->ph2 = ph2;
+#endif
         }
         v->car = car_ph; v->mod = mod_ph; v->sub_ph = sub_ph; v->fb1 = fb1; v->fb2 = fb2;
     }
@@ -1919,11 +2005,42 @@ static const uint8_t syn_slot[VS_NPARAM] = {
     /* SEND   */ VS_CHO, VS_DLY, VS_VRB, VS_DUCK,
     /* OUT    */ VS_LEVEL, VS_PAN, VS_CHOKE, VS_GATE };
 static const char *const syn_pages[9] = { "OSC", "FM", "FILTER", "F.ENV", "AMP", "DIRT", "GRIT", "SEND", "OUT" };
-unsigned vs_sound_param(unsigned t, unsigned i) { return t == VS_SYNTH_T && i < VS_NPARAM ? syn_slot[i] : i; }
-const char *vs_sound_page(unsigned t, unsigned page) { return t == VS_SYNTH_T && page < 9 ? syn_pages[page] : 0; }
+/* 2OSC: OSC 2 where the FM was, the folder before DIRT where GRIT was */
+static const uint8_t syn2_slot[VS_NPARAM] = {
+    /* OSC    */ VS_NZTYPE, VS_TUNE, VS_SUB, VS_ACCENT,
+    /* OSC 2  */ VS_RATIO, VS_INDEX, VS_FMDEC, VS_FDBK,
+    /* FILTER */ VS_TONE, VS_RES, VS_PAMT, VS_PUNCH,
+    /* F.ENV  */ VS_SNAP, VS_PDEC, VS_NOISE, VS_NZDEC,
+    /* AMP    */ VS_HOLD, VS_DECAY, VS_CLICK, VS_NZTONE,
+    /* FOLD   */ VS_BITS, VS_MIX, VS_RATE, VS_VARY,
+    /* DIRT   */ VS_DRIVE, VS_DTYPE, VS_SHAPE, VS_BIAS,
+    /* SEND   */ VS_CHO, VS_DLY, VS_VRB, VS_DUCK,
+    /* OUT    */ VS_LEVEL, VS_PAN, VS_CHOKE, VS_GATE };
+static const char *const syn2_pages[9] = { "OSC", "OSC 2", "FILTER", "F.ENV", "AMP", "FOLD", "DIRT", "SEND", "OUT" };
+unsigned vs_sound_param(unsigned t, unsigned i)
+{
+    if (i >= VS_NPARAM) return i;
+    return t == VS_SYNTH_T ? syn_slot[i] : t == VS_SYN2_T ? syn2_slot[i] : i;
+}
+const char *vs_sound_page(unsigned t, unsigned page)
+{
+    if (page >= 9) return 0;
+    return t == VS_SYNTH_T ? syn_pages[page] : t == VS_SYN2_T ? syn2_pages[page] : 0;
+}
 const char *vs_param_label(unsigned t, unsigned p)
 {
-    if (t == VS_SYNTH_T) switch (p) {
+    if (t == VS_SYN2_T) switch (p) {
+    case VS_RATIO: return "WAVE 2";
+    case VS_INDEX: return "PITCH 2";
+    case VS_FMDEC: return "DETUNE";
+    case VS_FDBK: return "LEVEL 2";
+    case VS_BITS: return "FOLD";
+    case VS_MIX: return "FOLD ENV";
+    case VS_RATE: return "FLD ATK";
+    case VS_VARY: return "FLD DEC";
+    default: break;
+    }
+    if (t == VS_SYNTH_T || t == VS_SYN2_T) switch (p) {
     case VS_NZTYPE: return "WAVE";
     case VS_TONE: return "CUTOFF";
     case VS_PAMT: return "ENV AMT";
@@ -1943,17 +2060,24 @@ const char *vs_param_label(unsigned t, unsigned p)
     return vs_param_name(p);
 }
 /* A save from before the synth: its BASS becomes a synth patch close to the
- * FM bass it had (a sine through the same filter, the same decay). */
-VS_CTRL void vs_synth_migrate(struct vs_state *s)
+ * FM bass it had (a sine through the same filter, the same decay). Saves
+ * from before 2OSC (v8, v9) get 2OSC's first patch in PLCK's place. */
+VS_CTRL void vs_synth_migrate(struct vs_state *s, unsigned version)
 {
     uint8_t *p = s->param[VS_SYNTH_T];
-    p[VS_NZTYPE] = 0; p[VS_PAMT] = 64; p[VS_PUNCH] = 0;
-    p[VS_SNAP] = 0; p[VS_PDEC] = 0; p[VS_NOISE] = 0; p[VS_NZDEC] = 0;
-    p[VS_NZTONE] = p[VS_DECAY]; p[VS_HOLD] = 0; p[VS_CLICK] = 0;
+    const int old = version < 9u;                   /* before the synth: BASS becomes one */
+    if (old) {
+        p[VS_NZTYPE] = 0; p[VS_PAMT] = 64; p[VS_PUNCH] = 0;
+        p[VS_SNAP] = 0; p[VS_PDEC] = 0; p[VS_NOISE] = 0; p[VS_NZDEC] = 0;
+        p[VS_NZTONE] = p[VS_DECAY]; p[VS_HOLD] = 0; p[VS_CLICK] = 0;
+    }
+    syn2_patch(s->param[VS_SYN2_T]);                /* before 2OSC (v10): PLCK's drum settings mean nothing to it */
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) {
             struct vs_lock *l = &s->lock[q][i];
-            if (l->step == 0xff || l->track != VS_SYNTH_T) continue;
+            if (l->step == 0xff) continue;
+            if (l->track == VS_SYN2_T) { l->step = 0xff; continue; }
+            if (!old || l->track != VS_SYNTH_T) continue;
             switch (l->param) {
             case VS_NZTYPE: case VS_PAMT: case VS_PUNCH: case VS_SNAP: case VS_PDEC: case VS_NOISE:
             case VS_NZDEC: case VS_NZTONE: case VS_HOLD: case VS_CLICK: l->step = 0xff; break;
@@ -1962,10 +2086,22 @@ VS_CTRL void vs_synth_migrate(struct vs_state *s)
         }
 }
 static const char *const wave_text[3] = { "SINE", "SAW", "SQUARE" };
-VS_CTRL static int syn_format(unsigned p, int v, char *out)
+VS_CTRL static int syn_format(unsigned t, unsigned p, int v, char *out)
 {
     switch (p) {
     case VS_NZTYPE: put_str(out, wave_text[(v * 3) >> 7]); return 1;
+    case VS_INDEX: case VS_FMDEC: case VS_FDBK: case VS_RATIO: case VS_BITS: case VS_MIX: case VS_RATE: case VS_VARY:
+        if (t != VS_SYN2_T) return 0;
+        switch (p) {
+        case VS_RATIO: put_str(out, wave_text[(v * 3) >> 7]); break;
+        case VS_INDEX: { int sm = ((v * 49) >> 7) - 24; if (sm > 0) { out[0] = '+'; put_int(out + 1, sm); } else put_int(out, sm); break; }
+        case VS_FMDEC: put_suffix(out, v * 50 / 127, " CT"); break;
+        case VS_BITS: if (!v) put_str(out, "OFF"); else put_suffix(out, (v * 100 + 63) / 127, "%"); break;
+        case VS_RATE: put_ms(out, v * v * 2000 / 16129); break;
+        case VS_VARY: put_ms(out, disp_decay_ms[v]); break;
+        default: put_suffix(out, (v * 100 + 63) / 127, "%"); break;
+        }
+        return 1;
     case VS_PAMT: if (v == 64) put_str(out, "0"); else if (v > 64) { out[0] = '+'; put_int(out + 1, v - 64); } else put_int(out, v - 64); return 1;
     case VS_SNAP: case VS_HOLD: put_ms(out, v * v * 2000 / 16129); return 1;
     case VS_PDEC: case VS_NZDEC: case VS_NZTONE: put_ms(out, disp_decay_ms[v]); return 1;
@@ -1986,7 +2122,7 @@ VS_CTRL void vs_value_format(unsigned t, unsigned p, int v, char out[8])
     if (v < 0) v = 0;
     if (v > 127) v = 127;
 #if VS_SYNTH
-    if (t == VS_SYNTH_T && syn_format(p, v, out)) return;
+    if ((t == VS_SYNTH_T || t == VS_SYN2_T) && syn_format(t, p, v, out)) return;
 #endif
     switch (p) {
     case VS_TUNE: vs_note_name(t, 0, out); break;

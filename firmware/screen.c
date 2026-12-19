@@ -33,9 +33,10 @@
 #define VS_PMAGIC       0x50564c56u   /* "VLVP": project slot */
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
 /* 9 (clean build): the same layout, but BASS is a synth; older saves load and
- * their bass is turned into a synth patch */
-#define VS_VERSION      9u
-#define VS_SAME_SIZE(v) ((v) == VS_VERSION || (v) == 8u)
+ * their bass is turned into a synth patch. 10: PLCK became 2OSC; older saves
+ * get its first patch. */
+#define VS_VERSION      10u
+#define VS_SAME_SIZE(v) ((v) == VS_VERSION || (v) == 9u || (v) == 8u)
 #else
 #define VS_VERSION      8u   /* 8: song appended; v7, v6, v5 and v4 saves still load */
 #define VS_SAME_SIZE(v) ((v) == VS_VERSION)
@@ -74,7 +75,7 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
 #if defined(VS_UI_CLEAN) && VS_UI_CLEAN
-    if (h->version != VS_VERSION) vs_synth_migrate(s);
+    if (h->version != VS_VERSION) vs_synth_migrate(s, h->version);
 #endif
     return 0;
 }
