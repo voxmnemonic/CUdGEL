@@ -78,6 +78,10 @@ VS_INLINE int32_t lut_sin(uint32_t phase)             /* Q24 */
 }
 VS_INLINE int32_t iabs(int32_t x) { return x < 0 ? -x : x; }
 VS_INLINE int32_t clampi32(int32_t x, int32_t lo, int32_t hi) { return x < lo ? lo : (x > hi ? hi : x); }
+/* Shift toward zero. A plain >> rounds toward minus infinity, so in a
+ * feedback loop the smallest negative values never decay: the reverb kept
+ * ringing at about -44 dB forever. Rounding toward zero always loses energy. */
+VS_INLINE int32_t shr_tz(int32_t x, unsigned s) { return x < 0 ? -((-x) >> s) : x >> s; }
 VS_INLINE int32_t soft_i(int32_t x)                   /* tanh-like, Q24 in/out */
 {
     int32_t a = iabs(x);
@@ -1372,7 +1376,7 @@ VS_SHARED void fx_run(int32_t *out, unsigned len, int blast)
                     for (; j < stop; ++j, ++ci) {
                         int32_t o = (int32_t)b[ci] * 2048;
                         lp = o + MULQ(lp - o, damp, 24);
-                        b[ci] = (int16_t)clampi32((bus_duck[j] + MULQ(lp, fb, 24)) >> 11, -32767, 32767);
+                        b[ci] = (int16_t)clampi32(shr_tz(bus_duck[j] + MULQ(lp, fb, 24), 11), -32767, 32767);
                         acc[j] += o;
                     }
                     if (ci >= clen) ci = 0;
@@ -1388,7 +1392,7 @@ VS_SHARED void fx_run(int32_t *out, unsigned len, int blast)
                     unsigned stop = j + (alen - ai) < nh ? j + (alen - ai) : nh;   /* up to the wrap */
                     for (; j < stop; ++j, ++ai) {
                         int32_t o = (int32_t)b[ai] * 2048;
-                        b[ai] = (int16_t)clampi32((acc[j] + (o >> 1)) >> 11, -32767, 32767);
+                        b[ai] = (int16_t)clampi32(shr_tz(acc[j] + (o >> 1), 11), -32767, 32767);
                         acc[j] = o - acc[j];
                     }
                     if (ai >= alen) ai = 0;

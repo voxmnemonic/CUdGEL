@@ -11,16 +11,18 @@ gcc $SAN -o build/screens host/screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx
 ./build/render_demo build/demo.wav 24
 gcc $SAN -o build/stop_test host/stop_test.c engine/vs_engine.c -lm && ./build/stop_test
 gcc $SAN -o build/long_kick host/long_kick.c engine/vs_engine.c -lm && ./build/long_kick
+gcc $SAN -o build/tail_test host/tail_test.c engine/vs_engine.c -lm && ./build/tail_test
 ./build/solo_hits build
 ./build/screens
 # The readability look draws every screen through the same panel script
 gcc $SAN -DVS_UI_CLEAN=1 -o build/screens_clean host/screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm
 ./build/screens_clean
 # Golden checksums of every output sample: any change to the sound shows up here.
-# (Envelopes run at control rate and the reverb at half rate since the CPU work;
+# (Envelopes run at control rate and the reverb at half rate since the CPU work,
+# and the reverb loops round toward zero so tails die out;
 # tools/ab_diff.py compares renders when a change to the sound is intended.)
 gcc $SAN -o build/bench host/bench.c host/bench_core.c engine/vs_engine.c -lm
-for want in "0 1 c82650dd" "1 1 db59d3ff" "2 1 49a5e55b" "3 1 4c079c88" "3 2 f1220cfa"; do
+for want in "0 1 c262bf56" "1 1 5ad0eea8" "2 1 49a5e55b" "3 1 37d2d2e7" "3 2 1daee3e1"; do
   set -- $want
   got=$(./build/bench $1 $2 | awk '{print $3}')
   [ "$got" = "$3" ] || { echo "bench scenario $1 scale $2: checksum $got, want $3"; exit 1; }
