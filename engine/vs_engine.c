@@ -458,7 +458,7 @@ VS_CTRL unsigned vs_scale_step(int d)
     if (d) { sc = (sc + (d > 0 ? 1 : -1) + VS_NSCALES) % VS_NSCALES; st.mparam[VS_M_PATTERN] = (uint8_t)sc; scale_build(); }
     return (unsigned)sc;
 }
-const char *vs_scale_name(unsigned sc) { return scale_names[sc < VS_NSCALES ? sc : 0]; }
+VS_CTRL const char *vs_scale_name(unsigned sc) { return scale_names[sc < VS_NSCALES ? sc : 0]; }
 #define STEP_SEMIS scale_now
 #define STEP_MUL scale_mul
 
@@ -580,7 +580,7 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     }
 }
 
-static __attribute__((noinline)) void recompute_track(unsigned t) { compute_coef(&coef[t], st.param[t], t); lock_buf[t] = -1; }
+VS_CTRL static __attribute__((noinline)) void recompute_track(unsigned t) { compute_coef(&coef[t], st.param[t], t); lock_buf[t] = -1; }
 
 /* ---- parameter locks (control context) ---- */
 VS_CTRL int vs_lock_get(unsigned pat, unsigned s, unsigned t, unsigned p)
@@ -884,13 +884,13 @@ VS_CTRL void vs_engine_new_project(void)
 static const uint8_t lfo_16ths[VS_LFO_RATES] = { 1, 2, 4, 8, 16, 32, 64, 128 };
 static const char *const lfo_rate_text[VS_LFO_RATES] = { "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
 static const char *const lfo_shape_text[VS_LFO_SHAPES] = { "SINE", "TRI", "SAW", "SQUARE", "RANDOM" };
-const char *vs_lfo_rate_name(unsigned r) { return lfo_rate_text[r < VS_LFO_RATES ? r : 0]; }
-const char *vs_lfo_shape_name(unsigned s) { return lfo_shape_text[s < VS_LFO_SHAPES ? s : 0]; }
+VS_CTRL const char *vs_lfo_rate_name(unsigned r) { return lfo_rate_text[r < VS_LFO_RATES ? r : 0]; }
+VS_CTRL const char *vs_lfo_shape_name(unsigned s) { return lfo_shape_text[s < VS_LFO_SHAPES ? s : 0]; }
 static int16_t lfo_out[VS_TRACKS][2], lfo_rnd[VS_TRACKS][2];
 static uint16_t lfo_last[VS_TRACKS][2];
 static uint8_t lfo_was;                               /* tracks the LFOs moved last time */
 static uint32_t lfo_t0, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
-int vs_lfo_value(unsigned t, unsigned i) { return t < VS_TRACKS && i < 2 ? lfo_out[t][i] : 0; }
+VS_CTRL int vs_lfo_value(unsigned t, unsigned i) { return t < VS_TRACKS && i < 2 ? lfo_out[t][i] : 0; }
 VS_CTRL void vs_lfo_tick(uint32_t now)
 {
     if (running != lfo_run) { lfo_run = running; if (running) lfo_t0 = now; }   /* PLAY: in step with the bar */
@@ -950,7 +950,7 @@ VS_CTRL void vs_engine_init(void)
 }
 
 void vs_flash_busy(int busy) { flash_busy = (uint8_t)(busy != 0); }
-void vs_curve_request(int target) { curve_target = (int8_t)(target < 0 ? -1 : (target < VS_TRACKS ? target : 0)); }
+VS_CTRL void vs_curve_request(int target) { curve_target = (int8_t)(target < 0 ? -1 : (target < VS_TRACKS ? target : 0)); }
 VS_CTRL unsigned vs_curve_read(int8_t out[64])
 {
     int ct = curve_target;
@@ -1011,8 +1011,8 @@ VS_CTRL static void ring_push(struct vs_ring *r, unsigned t, unsigned v)   /* t:
     r->head = next;
 }
 
-void vs_trigger(unsigned t, unsigned v) { if (t < VS_TRACKS) ring_push(&ring_ui, t, v ? v : 1); }
-void vs_trigger_note(unsigned t, unsigned v, unsigned note) { if (t < VS_TRACKS) ring_push(&ring_ui, t | (note & 15u) << 3, v ? v : 1); }
+VS_CTRL void vs_trigger(unsigned t, unsigned v) { if (t < VS_TRACKS) ring_push(&ring_ui, t, v ? v : 1); }
+VS_CTRL void vs_trigger_note(unsigned t, unsigned v, unsigned note) { if (t < VS_TRACKS) ring_push(&ring_ui, t | (note & 15u) << 3, v ? v : 1); }
 VS_CTRL void vs_note_name(unsigned t, unsigned note, char out[5])
 {
     static const char nm[] = "C C#D D#E F F#G G#A A#B ";
@@ -1023,7 +1023,7 @@ VS_CTRL void vs_note_name(unsigned t, unsigned note, char out[5])
     if (nm[(c % 12) * 2 + 1] != ' ') out[k++] = '#';
     out[k++] = (char)('0' + c / 12); out[k] = 0;
 }
-void vs_trigger_midi(unsigned t, unsigned v) { if (t < VS_TRACKS) ring_push(&ring_midi, t, v ? v : 1); }
+VS_CTRL void vs_trigger_midi(unsigned t, unsigned v) { if (t < VS_TRACKS) ring_push(&ring_midi, t, v ? v : 1); }
 /* External MIDI clock (MIDI task): one call per grid pulse, every 6th clock
  * after Start. While pulses keep coming the steps wait for them. */
 static volatile uint8_t clk_grid, clk_base;
@@ -1895,7 +1895,7 @@ VS_CTRL static void put_int(char *o, int v)
     while (n) o[k++] = tmp[--n];
     o[k] = 0;
 }
-static void put_str(char *o, const char *s) { int i = 0; while (s[i] && i < 7) { o[i] = s[i]; ++i; } o[i] = 0; }
+VS_CTRL static void put_str(char *o, const char *s) { int i = 0; while (s[i] && i < 7) { o[i] = s[i]; ++i; } o[i] = 0; }
 VS_CTRL static void put_suffix(char *o, int v, const char *suf)
 {
     put_int(o, v); int i = 0; while (o[i]) ++i;
@@ -1910,8 +1910,8 @@ VS_CTRL static void put_ms(char *o, int ms)
     o[i++] = '.'; o[i++] = (char)('0' + ds % 10); o[i++] = 'S'; o[i] = 0;
 }
 
-const char *vs_param_name(unsigned p) { return p < VS_NPARAM ? param_names[p] : ""; }
-const char *vs_mparam_name(unsigned p) { return p < VS_NMPARAM ? mparam_names[p] : ""; }
+VS_CTRL const char *vs_param_name(unsigned p) { return p < VS_NPARAM ? param_names[p] : ""; }
+VS_CTRL const char *vs_mparam_name(unsigned p) { return p < VS_NMPARAM ? mparam_names[p] : ""; }
 /* The BASS synth's pages: which parameter slot each entry uses */
 static const uint8_t syn_slot[VS_NPARAM] = {
     /* OSC    */ VS_NZTYPE, VS_TUNE, VS_SUB, VS_ACCENT,
@@ -2033,9 +2033,9 @@ VS_CTRL static int syn_format(unsigned t, unsigned p, int v, char *out)
     default: return 0;
     }
 }
-const char *vs_track_name(unsigned t) { return t < VS_TRACKS ? track_names[t] : ""; }
+VS_CTRL const char *vs_track_name(unsigned t) { return t < VS_TRACKS ? track_names[t] : ""; }
 
-void vs_param_format(unsigned t, unsigned p, char out[8]) { vs_value_format(t, p, st.param[t][p], out); }
+VS_CTRL void vs_param_format(unsigned t, unsigned p, char out[8]) { vs_value_format(t, p, st.param[t][p], out); }
 
 VS_CTRL void vs_value_format(unsigned t, unsigned p, int v, char out[8])
 {
