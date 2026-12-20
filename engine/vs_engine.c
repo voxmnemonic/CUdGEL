@@ -409,7 +409,7 @@ VS_CTRL static __attribute__((noinline)) void dirt_setup(struct vs_dirt *d, int 
 /* ------------------------------------------------------------------ */
 /* TUNE: semitones from E0 (20.6 Hz), 0..84; step notes: a minor scale above it */
 static const uint16_t semi_q15[12] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858 };
-static int tune_semi(int v) { return (v * 84 + 63) / 127; }
+VS_CTRL static int tune_semi(int v) { return (v * 84 + 63) / 127; }
 /* The step notes' scale, kept in the unused GLOBAL "pattern"
  * byte of the master parameters: 0 = natural minor, as before. */
 #define VS_NSCALES 9
@@ -431,7 +431,7 @@ VS_CTRL static void scale_build(void)
 /* The project's key (BASS and PLCK only; drums keep their TUNE): kept in the
  * unused GLOBAL "length" byte, 0-11 = C-B, anything else = each track's own
  * TUNE. A melodic track's root drops to the key's note at or below its TUNE. */
-static int key_shift(int tune, unsigned t)
+VS_CTRL static int key_shift(int tune, unsigned t)
 {
     unsigned k = st.mparam[VS_M_LENGTH];
     if (k >= 12 || (t != VS_SYNTH_T && t != 6)) return 0;
@@ -922,14 +922,14 @@ VS_CTRL void vs_lfo_tick(uint32_t now)
     lfo_was = moved;
 }
 
-void vs_engine_apply_all(void)
+VS_CTRL void vs_engine_apply_all(void)
 {
     scale_build();
     for (unsigned t = 0; t < VS_TRACKS; ++t) recompute_track(t);
     recompute_master();
 }
 
-void vs_engine_init(void)
+VS_CTRL void vs_engine_init(void)
 {
     sin_unfold();
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
@@ -961,30 +961,30 @@ struct vs_state *vs_state(void) { return &st; }
 /* ------------------------------------------------------------------ */
 /* Control-context API                                                 */
 /* ------------------------------------------------------------------ */
-static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+VS_CTRL static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-void vs_param_set(unsigned t, unsigned p, int v)
+VS_CTRL void vs_param_set(unsigned t, unsigned p, int v)
 {
     if (t >= VS_TRACKS || p >= VS_NPARAM) return;
     st.param[t][p] = (uint8_t)clampi(v, 0, 127);
     recompute_track(t);
 }
 
-void vs_fx_route(unsigned t, int on)
+VS_CTRL void vs_fx_route(unsigned t, int on)
 {
     if (t >= VS_TRACKS) return;
     if (on) st.fx_on |= (uint8_t)(1u << t); else st.fx_on &= (uint8_t)~(1u << t);
     recompute_track(t);
 }
 
-void vs_bass_set(unsigned t, int v)
+VS_CTRL void vs_bass_set(unsigned t, int v)
 {
     if (t >= VS_TRACKS) return;
     st.bass[t] = (uint8_t)clampi(v, 0, 127);
     recompute_track(t);
 }
 
-void vs_mparam_set(unsigned p, int v)
+VS_CTRL void vs_mparam_set(unsigned p, int v)
 {
     if (p >= VS_NMPARAM) return;
     if (p == VS_M_TEMPO) v = clampi(v, 40, 250);
@@ -994,7 +994,7 @@ void vs_mparam_set(unsigned p, int v)
     recompute_master();
 }
 
-static void ring_push(struct vs_ring *r, unsigned t, unsigned v)   /* t: track | note << 3 */
+VS_CTRL static void ring_push(struct vs_ring *r, unsigned t, unsigned v)   /* t: track | note << 3 */
 {
     uint8_t h = r->head, next = (uint8_t)((h + 1) & 63);
     if (next == r->tail) return;              /* full: drop */
@@ -1024,7 +1024,7 @@ static uint32_t clk_idle = 1u << 30;
 void vs_clock_step(void) { ++clk_grid; }
 void vs_transport(int run) { clk_base = clk_grid; run_request = run ? 1 : 0; }
 void vs_song_from(unsigned e) { song_from = (uint8_t)(e < VS_SONG_LEN ? e : 0); }
-void vs_song_status(unsigned *e, unsigned *b)
+VS_CTRL void vs_song_status(unsigned *e, unsigned *b)
 {
     int on = running && st.song_on && st.song_len;
     *e = on ? song_pos : 0xffu; *b = on ? song_bar : 0u;
@@ -1033,7 +1033,7 @@ int vs_running(void) { return running; }
 void vs_perf(unsigned mask) { perf_mask = mask; }
 static volatile unsigned hold_mask;                 /* tracks whose key is down (KEYS mode) */
 void vs_hold(unsigned mask) { hold_mask = mask; }
-void vs_pattern_select(unsigned i)
+VS_CTRL void vs_pattern_select(unsigned i)
 {
     if (i >= VS_PATTERNS) return;
     if (!running) { st.current = (uint8_t)i; pattern_pending = 0xff; }
@@ -1825,7 +1825,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
             /* an event is due: this one sample goes exactly as the events fall */
             len = 1;
             if (running) {
-                if (--countdown <= 0 && ext && (int8_t)(clk_n - (uint8_t)tick) <= 0) countdown = 64;   /* wait for the clock */
+                if (--countdown <= 0 && ext && (int8_t)(clk_n - (uint8_t)tick) <= 0) countdown = 16;   /* wait for the clock */
                 else if (countdown <= 0) {
                     int odd = (int)(tick & 1u);
                     int64_t sw = 65536 + (odd ? -m.swing_q16 : m.swing_q16);
@@ -1941,17 +1941,17 @@ static const uint8_t syn2_slot[VS_NPARAM] = {
     /* SEND   */ VS_CHO, VS_DLY, VS_VRB, VS_DUCK,
     /* OUT    */ VS_LEVEL, VS_PAN, VS_CHOKE, VS_GATE };
 static const char *const syn2_pages[9] = { "OSC", "OSC 2", "FILTER", "F.ENV", "AMP", "FOLD", "DIRT", "SEND", "OUT" };
-unsigned vs_sound_param(unsigned t, unsigned i)
+VS_CTRL unsigned vs_sound_param(unsigned t, unsigned i)
 {
     if (i >= VS_NPARAM) return i;
     return t == VS_SYNTH_T ? syn_slot[i] : t == VS_SYN2_T ? syn2_slot[i] : i;
 }
-const char *vs_sound_page(unsigned t, unsigned page)
+VS_CTRL const char *vs_sound_page(unsigned t, unsigned page)
 {
     if (page >= 9) return 0;
     return t == VS_SYNTH_T ? syn_pages[page] : t == VS_SYN2_T ? syn2_pages[page] : 0;
 }
-const char *vs_param_label(unsigned t, unsigned p)
+VS_CTRL const char *vs_param_label(unsigned t, unsigned p)
 {
     if (t == VS_SYN2_T) switch (p) {
     case VS_RATIO: return "WAVE 2";
