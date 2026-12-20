@@ -10,7 +10,7 @@ When it starts, the title bleeds away and the boot types out a line about the Ma
 | Control | What it does |
 |---|---|
 | **PLAY** | Start and stop. Press it again while stopped to silence everything |
-| **Black keys 1–8** | Pick a track: KICK, SNAR, BASS, HATC (closed hat), HATO (open hat), TOM, 2OSC (a two-oscillator synth) and STMP (stomp). The main encoder picks the track too |
+| **Black keys 1–8** | Pick a track: KICK, SNAR, BASS, HATC (closed hat), HATO (open hat), TOM, 2OSC (a two-oscillator synth) and STMP (stomp). The main encoder picks the track too (on the sound and FX pages it turns the pages instead) |
 | **Black keys 9–11** | Performance effects, while held (see [Playing live](#playing-live)) |
 | **White keys** | The 16 steps of the selected track. On some pages they do other jobs, written on the screen |
 | **OCT− / OCT+** | Steps 1–16, 17–32, 33–48 and 49–64. On the sound, FX and LFO pages they step through the groups |
@@ -49,7 +49,7 @@ The knobs shape the selected track right from the grid: **K1** drive, **K2** dis
 
 <img src="screens/sound.png" width="240" alt="The BASS synth's FILTER page: CUTOFF, RES, ENV AMT, ACC>CUT">
 
-The sound page shows the selected track's settings four at a time, one per knob. Press **ENV again** or **OCT+** for the next group, and **OCT−** for the previous one. Tap a black key to hear the track while you turn, even when stopped.
+The sound page shows the selected track's settings four at a time, one per knob. Press **ENV again** or **OCT+** for the next group, and **OCT−** for the previous one, or turn the main encoder through them. Tap a black key to hear the track while you turn, even when stopped.
 
 | Track | Groups |
 |---|---|
@@ -57,6 +57,7 @@ The sound page shows the selected track's settings four at a time, one per knob.
 | BASS (subtractive synth) | OSC, FM, FILTER, F.ENV, AMP, DIRT, GRIT, SEND, OUT |
 | 2OSC (two oscillators and a wavefolder) | OSC, OSC 2, FILTER, F.ENV, AMP, FOLD, DIRT, SEND, OUT |
 
+- **BODY** on the drums: TUNE, DECAY, **P.AMT** and P.DEC. P.AMT is the pitch drop: each hit starts higher (up to 6 octaves, shown as OC) and falls to TUNE in the time P.DEC sets. Turn it up for the deep, booming kick; at 0 the hit stays on one pitch. On BASS and 2OSC the same knob is ENV AMT, how far the filter envelope opens (or closes, below 0) the cutoff.
 - **DIRT** is distortion: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias. A small picture of the curve sits next to the title.
 - **GRIT** crushes the bits and the sample rate.
 - **SEND** sets how much of the track goes to the chorus, delay and reverb. Turning a send up switches the track's effects on.
@@ -66,7 +67,7 @@ The sound page shows the selected track's settings four at a time, one per knob.
 
 <img src="screens/fx.png" width="240" alt="The FX DELAY page: TIME 1/8D, FDBK, TONE, DIRT">
 
-All tracks share the effects: **CHORUS**, **DELAY** (synced to the tempo), **REVERB**, **M.DIRT** (distortion on the whole mix) and **OUTPUT**. Press FX again, or OCT+/−, to move through them.
+All tracks share the effects: **CHORUS**, **DELAY** (synced to the tempo), **REVERB**, **M.DIRT** (distortion on the whole mix) and **OUTPUT**. Press FX again, OCT+/−, or turn the main encoder to move through them.
 
 ## Global and song (GLO)
 
@@ -111,6 +112,10 @@ Hold these for as long as you want the effect:
 - **Black key 11, RUPTURE:** slams the distortion.
 - **LFO on its own, POSSESSED:** a small piece of the pattern loops and crawls forward, sometimes backwards. Let go and the pattern comes back right on the beat.
 
+<img src="screens/punch.png" width="240" alt="The punch-in lane: SWARM, RELAPSE and RUPTURE rows of 16 steps">
+
+**The punch-in lane:** tap **SEQ** on the grid to sequence SWARM, RELAPSE and RUPTURE instead of holding them. Each pattern has one bar of each, and it loops. Tap a punch key (black key 9, 10 or 11) to pick its row, then tap white keys to set its steps. While the pattern plays, a step that is on works just like holding the key, and you can still play the keys on top. Tap SEQ again to go back to the grid.
+
 ## Corrupt (tap SCL)
 
 <img src="screens/corrupt.png" width="240" alt="CORRUPT on HATC: the changed steps marked, STEPS 5, MODE ALL">
@@ -128,7 +133,7 @@ Corrupt messes up the selected track on purpose. Every white key is a different 
 
 SAVE opens **Files**, with 16 project slots.
 - **K1** picks a slot. **K3** moves along the project name and **K4** changes the letter.
-- White key **1** loads, **2** saves, **3** clears the slot and **4** starts a new, empty project. Pressing SAVE again also saves.
+- White key **1** loads, **2** saves, **3** clears the slot and **4** starts a new, empty project with a clean kit: the same eight sounds without the heavy distortion, crush, ducking or effect sends, so you start dry and add the dirt yourself. Pressing SAVE again also saves.
 - When an action needs confirming, the screen asks you to press it again.
 
 **Nothing saves by itself.** Changes you haven't saved are gone when you power off. After a save or a load, the FM-1 starts up with that project next time.
@@ -141,6 +146,14 @@ Uploading samples with the M-VAVE workbench overwrites CUdGEL's saves.
 The Magic Maker, full screen. He watches the music and has things to say. Press HOME again to go back.
 
 **BLuDGEON**, along the bottom, distorts the whole mix: **K1** DRV (drive), **K2** CRSH (bit crush) and **K3** SNRL (a harder, nastier clip). The more you push them, the worse he takes it: his face fills with static, the screen tears, and his other faces break through. These are the master distortion settings from the FX page, so they save with the project.
+
+## MIDI
+
+CUdGEL listens on every MIDI input (USB, DIN, Bluetooth) and every channel.
+- **Notes 36 to 43** play tracks 1 to 8.
+- **Start**, **Continue** and **Stop** run and stop the sequencer. Continue starts from the top of the pattern, like Start.
+- **Clock:** send MIDI clock and CUdGEL follows it. Every step waits for its clock pulse, and TEMPO changes to the incoming tempo (the delay and LFOs follow it too). Swing still works. Half a second after the clock stops, CUdGEL goes back to its own TEMPO.
+- **Program Change 0 to 15** picks pattern 1 to 16. While playing, the change waits for the end of the bar, like picking a pattern on the panel.
 
 ## Secrets
 

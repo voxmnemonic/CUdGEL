@@ -86,12 +86,11 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 
 ## Limits to keep in mind
 
-- **Flash is full.** The image must stay under 453,921 bytes. v1.0.0 is 453,836 bytes: **85 bytes left**. Any new feature has to free flash first (shorter strings, a smaller table, dropping a rarely used screen element). Every build's summary shows the bytes left.
+- **Flash is full.** The image must stay under 453,921 bytes. v1.0.0 was 453,836 bytes (85 bytes left); every build's summary shows what is left now. Any new feature has to free flash first (shorter strings, a smaller table, dropping a rarely used screen element).
 - **RAM:** boot needs about 117 KB of free heap; the build summary shows the heap.
 - Integer and fixed-point maths only. A float in the audio interrupt froze the device.
 - `vs_render` and its helpers must stay in RAM (`FM1_AUDIO_CODE`); check `ram-check.txt` in the build output.
-- **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (11 in v1.0.0), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_synth_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
-- No external MIDI clock sync yet.
+- **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (12 since the punch-in lane), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_synth_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
 - The update identity is still fm1_open's `FM-1_8000014`. Pick a distinct one before wide distribution so installers can tell CUdGEL apart from stock fm1_open builds.
 
 ## Maintenance workflow

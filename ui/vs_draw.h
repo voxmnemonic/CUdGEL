@@ -247,6 +247,28 @@ static void draw_seq(uint32_t now)
     bottom(now, ui.live ? "THE GRID FOLLOWS THE PLAYHEAD" : "K1 DRV K2 TYP K3 DEC K4 TUNE  HOLD EDIT");
 }
 
+/* --- PUNCH: a lane of SWARM, RELAPSE and RUPTURE under the pattern, one bar long --- */
+static void draw_punch(uint32_t now)
+{
+    static const char *const names[3] = { "SWARM", "RELAPSE", "RUPTURE" };
+    struct vs_state *s = vs_state();
+    unsigned lane = vs_lane_now(), at = lane >> 4;
+    char b[28], n[4];
+    scopy(b, "PAT ", sizeof b); sint(n, s->current + 1, 2); scat(b, n, sizeof b); scat(b, "   PUNCH-IN LANE", sizeof b);
+    top(b, now);
+    for (int r = 0; r < 3; ++r) {
+        int y = 24 + r * 64;
+        chip(4, y, names[r], r == ui.punch_row, 2);
+        for (int i = 0; i < 16; ++i) {
+            int x = 5 + i * 14 + (i >> 2) * 2;
+            if (s->punch[s->current][r * 2 + (i >> 3)] >> (i & 7) & 1u) vs_gfx_rect(x, y + 26, 12, 22, INK);
+            else frame2(x, y + 26, 12, 22, INK);
+            if (lane && (int)at == i) vs_gfx_rect(x, y + 51, 12, 3, INK);   /* the playhead */
+        }
+    }
+    bottom(now, "PUNCH KEY: ROW  KEYS: STEPS");
+}
+
 /* The footer when there is nothing to tell: the Magic Maker's line,
  * crawling past like a ticker. */
 static void bottom_mm(uint32_t now, int hint_k)
@@ -934,7 +956,7 @@ static void flip_block(int bx, int by, int bw, int bh)
 static void perf_overlay(uint32_t now)
 {
     int pos = ui.possessed, kick = (int)vs_track_activity(0);
-    unsigned pf = ui.perf;
+    unsigned pf = ui.view == VIEW_PUNCH ? 0 : ui.perf | (vs_lane_now() & 7u);   /* the lane shakes the screen, no word */
     if (!pos && !pf) return;
     if (pos && ui.view != VIEW_USHER && (now % 700u) < 170u) draw_home(now);   /* he comes through */
     if (pf & VS_PERF_FILL || pos)                        /* SWARM */
@@ -961,6 +983,7 @@ static void perf_overlay(uint32_t now)
         for (int k = 0; k < 6; ++k) flip_block((int)(vs_gfx_rand() % VS_W), (int)(vs_gfx_rand() % VS_H), 10 + (int)(vs_gfx_rand() % 70u), 2 + (int)(vs_gfx_rand() % 14u));
         if ((vs_gfx_rand() & 15u) == 0) vs_crt_state.invert ^= 1;
     }
+    if (!pos && !(pf & ui.perf)) return;
     const char *word = pos ? "POSSESSED" : (pf & VS_PERF_BLAST) ? "RUPTURE" : (pf & VS_PERF_STUTTER) ? "RELAPSE" : "SWARM";
     int jy = pos ? (int)(vs_gfx_rand() % 9u) - 4 : 0, y = 98 + jy;
     vs_gfx_rect(0, y, VS_W, 46, INK);
@@ -998,6 +1021,7 @@ void vs_ui_draw(uint32_t now)
     case VIEW_SONG: draw_song(now); break;
     case VIEW_USHER: draw_home(now); break;
     case VIEW_KEY: draw_key(now); break;
+    case VIEW_PUNCH: draw_punch(now); break;
     default: draw_glo(now); break;
     }
     perf_overlay(now);
