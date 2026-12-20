@@ -82,6 +82,12 @@ int main(void)
     in.keys &= ~(1u << black_keys[10]); step(); tick_ms(800);
     in.buttons |= 1u << VS_B_LFO; hold_for(900); shot("possessed");
     in.buttons &= ~(1u << VS_B_LFO); step(); tick_ms(800);
+    tap(VS_B_SEQ);                                   /* SEQ again: the punch-in lane */
+    key(black_keys[8]); for (int s = 12; s < 16; ++s) key(white_keys[s]);  /* SWARM on the last beat */
+    key(black_keys[9]); key(white_keys[7]); key(white_keys[15]);           /* RELAPSE */
+    key(black_keys[10]); key(white_keys[4]); key(white_keys[12]);          /* RUPTURE */
+    key(black_keys[9]); tick_ms(1500); shot("punch");
+    tap(VS_B_SEQ);
     tap(VS_B_HOME); tick_ms(2000); shot("home");
     puts("doc screens written");
     return 0;
