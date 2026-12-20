@@ -780,11 +780,6 @@ static const uint8_t demo_lfos[][6] = {
 };
 VS_CTRL static void load_demo(void)
 {
-    for (unsigned i = 0; i < VS_PATTERNS; ++i)
-        for (unsigned t = 0; t < VS_TRACKS; ++t) {
-            st.pattern[i].length[t] = 16;
-            for (unsigned s = 0; s < VS_MAX_STEPS; ++s) st.pattern[i].steps[t][s] = 0;
-        }
     for (unsigned q = 0; q < 8; ++q) {
         const char *c = demo_pat[q];
         for (unsigned t = 0; t < VS_TRACKS; ++t, ++c) {
@@ -816,8 +811,14 @@ VS_CTRL static void load_demo(void)
     }
 }
 
-VS_CTRL void vs_engine_load_defaults(void)
+/* The shipped kit and master, every pattern empty (length 16), no locks or LFOs */
+VS_CTRL static void kit_defaults(void)
 {
+    for (unsigned i = 0; i < VS_PATTERNS; ++i)
+        for (unsigned t = 0; t < VS_TRACKS; ++t) {
+            st.pattern[i].length[t] = 16;
+            for (unsigned s = 0; s < VS_MAX_STEPS; ++s) st.pattern[i].steps[t][s] = 0;
+        }
     for (unsigned t = 0; t < VS_TRACKS; ++t)
         for (unsigned p = 0; p < VS_NPARAM; ++p) st.param[t][p] = default_kit[t][p];
     for (unsigned p = 0; p < VS_NMPARAM; ++p) st.mparam[p] = default_master[p];
@@ -846,23 +847,27 @@ VS_CTRL void vs_engine_load_defaults(void)
         for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) st.param[VS_SYNTH_T][patch[i][0]] = patch[i][1];
     }
     syn2_patch(st.param[VS_SYN2_T]);
-    load_demo();
 }
+VS_CTRL void vs_engine_load_defaults(void) { kit_defaults(); load_demo(); }
 
-/* NEW PROJECT: the default kit, nothing in any pattern, no song */
+/* NEW PROJECT: a tame kit to start from (the demo's sounds with the dirt,
+ * crush and sends taken out), nothing in any pattern, no song.
+ * Each entry: the tracks it sets (a bit each), the parameter, the value. */
+static const uint8_t tame_kit[][3] = {
+    { 0xff, VS_CHO, 0 }, { 0xff, VS_DLY, 0 }, { 0xff, VS_VRB, 0 }, { 0xff, VS_DUCK, 0 },
+    { 0xff, VS_DRIVE, 20 }, { 0xff, VS_DTYPE, 0 }, { 0xff, VS_BITS, 0 }, { 0xff, VS_RATE, 0 },
+    { 0x40, VS_MIX, 0 },                        /* 2OSC: no fold envelope, two plain saws */
+    { 0x04, VS_RES, 60 },                       /* BASS: less squelch */
+    { 0x10, VS_DECAY, 80 },                     /* HATO: rings on without the drive */
+};
 VS_CTRL void vs_engine_new_project(void)
 {
-    vs_engine_load_defaults();
-    for (unsigned i = 0; i < VS_PATTERNS; ++i)
-        for (unsigned t = 0; t < VS_TRACKS; ++t) {
-            st.pattern[i].length[t] = 16;
-            for (unsigned s = 0; s < VS_MAX_STEPS; ++s) st.pattern[i].steps[t][s] = 0;
-        }
-    for (unsigned q = 0; q < VS_PATTERNS; ++q)
-        for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
-    st.song_len = 0;
-    for (unsigned t = 0; t < VS_TRACKS; ++t)
-        for (unsigned i = 0; i < 2; ++i) st.lfo[t][i][0] = 0;
+    kit_defaults();
+    st.song_len = 0; st.fx_on = 0;
+    st.mparam[VS_M_DRIVE] = 0; st.mparam[VS_M_OUT] = 122;   /* no master dirt; OUT makes up its gain */
+    for (unsigned i = 0; i < sizeof tame_kit / sizeof tame_kit[0]; ++i)
+        for (unsigned t = 0; t < VS_TRACKS; ++t)
+            if (tame_kit[i][0] >> t & 1u) st.param[t][tame_kit[i][1]] = tame_kit[i][2];
     static const char title[VS_NAME_LEN] = { 'N','E','W',' ','F','L','E','S','H',' ',' ',' ' };
     for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
 }

@@ -3,6 +3,11 @@
 Each release's section here becomes its GitHub Release notes. Add a
 `## vX.Y.Z` heading before pushing the tag (see docs/BUILDING.md).
 
+## Unreleased
+
+- NEW PROJECT starts from a clean kit: no effect sends, ducking, crush or master dirt, light soft drive, a plain two-saw 2OSC and a gentler BASS.
+- The main encoder turns the pages on the sound (ENV) and FX screens, alongside ENV/FX and OCT+/−.
+
 ## v1.0.0
 
 The first public release.
