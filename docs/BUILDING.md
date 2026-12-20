@@ -77,7 +77,6 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 - Flash is nearly full: the image must stay under 453,921 bytes, with about 1 KB left (452,940 bytes as of the IRON LITURGY demo). Free something before adding a big feature.
 - Integer and fixed-point maths only. A float in the audio interrupt froze the device.
 - `vs_render` and its helpers must stay in RAM (`FM1_AUDIO_CODE`); check `ram-check.txt` in the build output.
-- No external MIDI clock sync yet.
 - The update identity is still fm1_open's `FM-1_8000014`. Pick a distinct one before wide distribution so installers can tell CUdGEL apart from stock fm1_open builds.
 
 ## License obligations when distributing

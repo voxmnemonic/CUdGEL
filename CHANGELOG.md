@@ -7,6 +7,9 @@ Each release's section here becomes its GitHub Release notes. Add a
 
 - NEW PROJECT starts from a clean kit: no effect sends, ducking, crush or master dirt, light soft drive, a plain two-saw 2OSC and a gentler BASS.
 - The main encoder turns the pages on the sound (ENV) and FX screens, alongside ENV/FX and OCT+/−.
+- MIDI clock: the sequencer follows incoming clock, step for step, and TEMPO takes its rate. Swing still applies.
+- MIDI Program Change 0–15 picks pattern 1–16 (at the end of the bar while playing).
+- Punch-in lane: tap SEQ on the grid for a bar of SWARM, RELAPSE and RUPTURE steps per pattern. A punch key picks the row, white keys set its steps. Saves are v12; older ones load with an empty lane.
 
 ## v1.0.0
 
