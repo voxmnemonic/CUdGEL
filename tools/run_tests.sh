@@ -26,7 +26,7 @@ done
 # The BASS synth: LENGTH, SUSTAIN, RELEASE, ATTACK, the filter envelope
 gcc $SAN -o build/synth_test host/synth_test.c engine/vs_engine.c -lm
 ./build/synth_test
-T=build/fm1-velvet-static
+T=build/fm1-cudgel
 [ -d "$T" ] || tools/assemble_firmware.sh "$T"
 # a tree from an earlier run: bring in today's sources (as assemble_firmware.sh does)
 cp engine/vs_engine.c engine/vs_engine.h engine/vs_tables.h ui/vs_gfx.c ui/vs_gfx.h ui/vs_ui.h ui/vs_draw.h "$T/app/velvet/"

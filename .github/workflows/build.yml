@@ -7,6 +7,9 @@
 # fixed SHA-256 and unpacked with innoextract (the installer is never run).
 # fm1_open's Build.ps1 then checks every compiler file against its manifest.
 #
+# Pull requests get the host tests and a full firmware build (so a change that
+# no longer fits in flash fails before it is merged), but publish nothing.
+#
 # One-time setup for the emulator link: Settings -> Pages -> Source: GitHub Actions.
 name: Build firmware
 
@@ -14,7 +17,12 @@ on:
   push:
     branches: [main]
     tags: ['v*']          # a version tag publishes a GitHub Release (see docs/BUILDING.md)
+  pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -22,12 +30,23 @@ permissions:
 env:
   # The firmware file people download. Bump the number for a new release.
   FW_NAME: CUdGEL-FM1-v1.fwsc
+  # Largest image that fits the FM-1's app area (see docs/BUILDING.md, "Limits").
+  FLASH_LIMIT: 453921
   JIELI_URL: https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
   JIELI_SHA256: 399bd518a28e47a7a0394506cebd5bf658748a58cd6b7c02512e24b4b88c5a5e
   INNOEXTRACT_URL: https://constexpr.org/innoextract/files/innoextract-1.9-windows.zip
   INNOEXTRACT_SHA256: 6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065
 
 jobs:
+  # Engine, UI, flash and MIDI checks on Linux (tools/run_tests.sh), about a minute.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host tests (ASan/UBSan, golden checksums, screens, flash, device type-check)
+        run: tools/run_tests.sh
+
   build:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -75,13 +94,13 @@ jobs:
       - name: Assemble fm1_open + CUdGEL
         shell: bash
         run: |
-          tools/assemble_firmware.sh build/fm1-velvet-static
+          tools/assemble_firmware.sh build/fm1-cudgel
 
       - name: Build
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Push-Location build/fm1-velvet-static
+          Push-Location build/fm1-cudgel
           pwsh -NoProfile -File ./sdk/Build.ps1 -FirmwareOnly
           if ($LASTEXITCODE) { throw "Build.ps1 failed ($LASTEXITCODE)" }
           Pop-Location
@@ -90,7 +109,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $elf = 'build/fm1-velvet-static/build/dx7/sdk.elf'
+          $elf = 'build/fm1-cudgel/build/dx7/sdk.elf'
           if (Test-Path $elf) {
             $nm = & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size $elf
             Write-Host '--- 64-bit / soft helpers linked (a call to any of these is slow):'
@@ -132,7 +151,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force diag | Out-Null
-          $b = 'build/fm1-velvet-static/build/dx7'
+          $b = 'build/fm1-cudgel/build/dx7'
           foreach ($f in 'sdk.map','firmware-report.json') { if (Test-Path "$b/$f") { Copy-Item "$b/$f" diag/ } }
           if (Test-Path "$b/sdk.elf") {
             & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort "$b/sdk.elf" > diag/symbols.txt
@@ -149,16 +168,17 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $b = 'build/fm1-velvet-static/build/dx7'
+          $b = 'build/fm1-cudgel/build/dx7'
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item "$b/generated/FM1_OFFICIAL_OPEN.fwsc" "out/$env:FW_NAME"
           $r = Get-Content "$b/firmware-report.json" -Raw | ConvertFrom-Json
-          Write-Host "heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes"
+          $left = [long]$env:FLASH_LIMIT - [long]$r.allocated_image_bytes
+          Write-Host "heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes, flash left: $left bytes"
           foreach ($f in 'firmware-report.json','build-identity.json','sdk.map') {
             if (Test-Path "$b/$f") { Copy-Item "$b/$f" out/ }
           }
           # fm1_open's third-party terms must ship with every build
-          if (Test-Path build/fm1-velvet-static/THIRD_PARTY.md) { Copy-Item build/fm1-velvet-static/THIRD_PARTY.md out/ }
+          if (Test-Path build/fm1-cudgel/THIRD_PARTY.md) { Copy-Item build/fm1-cudgel/THIRD_PARTY.md out/ }
           # Audio code must run from RAM. List library calls made from it so a
           # Flash-resident helper (e.g. a soft divide) is easy to spot.
           if (Test-Path "$b/sdk.map") {
@@ -167,7 +187,7 @@ jobs:
           }
           $sha = (Get-FileHash "out/$env:FW_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
           $size = (Get-Item "out/$env:FW_NAME").Length
-          @("### $env:FW_NAME", "", "| | |", "|---|---|", "| SHA-256 | ``$sha`` |", "| Size | $size bytes |") -join "`n" >> $env:GITHUB_STEP_SUMMARY
+          @("### $env:FW_NAME", "", "| | |", "|---|---|", "| SHA-256 | ``$sha`` |", "| Size | $size bytes |", "| Image | $($r.allocated_image_bytes) of $env:FLASH_LIMIT bytes ($left left) |", "| Heap | $($r.runtime_heap_bytes) bytes |") -join "`n" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
         with:
@@ -279,7 +299,16 @@ jobs:
 
           pre=''
           case "$TAG" in *-*) pre='--prerelease' ;; esac
-          gh release create "$TAG" rel/* --title "CUdGEL ${TAG}" --notes-file notes.md --verify-tag $pre
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Made by hand on GitHub (Releases -> Draft a new release -> new tag):
+            # attach the files, and fill in the notes only if they were left empty.
+            gh release upload "$TAG" rel/* --clobber
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+              gh release edit "$TAG" --notes-file notes.md
+            fi
+          else
+            gh release create "$TAG" rel/* --title "CUdGEL ${TAG}" --notes-file notes.md --verify-tag $pre
+          fi
           echo "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
 
   pages:

@@ -9,7 +9,7 @@
 # or in CI with the community workflow (see README.md).
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-OUT=${1:-"$HERE/build/fm1-velvet-static"}
+OUT=${1:-"$HERE/build/fm1-cudgel"}
 FM1_OPEN_URL=https://github.com/m-vave/fm1_open.git
 FM1_OPEN_COMMIT=4c7496d   # "Fix Quick Edit display and support JieLi 2.5.3" (V14)
 # python3 on Linux/macOS; plain "python" on Windows runners

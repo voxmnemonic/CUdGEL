@@ -1,7 +1,11 @@
 # Changelog
 
-Each release's section here becomes its GitHub Release notes. Add a
-`## vX.Y.Z` heading before pushing the tag (see docs/BUILDING.md).
+Each release's section here becomes its GitHub Release notes. Add each
+change under `## Unreleased` as it is merged; when cutting a release, rename
+that heading to the version (`## v1.0.1`) and start a new empty one above it
+(see docs/BUILDING.md).
+
+## Unreleased
 
 ## v1.0.0
 
