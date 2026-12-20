@@ -624,12 +624,15 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     for (int k = 2; k < 6; ++k) if (mapped.enc[k]) ui.knob_at = now;
     in = &mapped;
     for (int k = 0; k < 4; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
+    /* SELECT picks the track; on the sound and FX pages it turns the pages, like ENV/FX and OCT+/- */
+    int turn = in->enc[6];
     if (in->enc[0]) {
-        ui.track = (ui.track + (in->enc[0] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
+        if (ui.view == VIEW_SOUND || ui.view == VIEW_FX) turn = in->enc[0];
+        else ui.track = (ui.track + (in->enc[0] > 0 ? 1 : -1) + VS_TRACKS) % VS_TRACKS;
     }
     if (in->enc[1]) vs_mparam_set(VS_M_TEMPO, st->mparam[VS_M_TEMPO] + accel(1, in->enc[1], now));
-    if (in->enc[6]) {
-        int d = in->enc[6] > 0 ? 1 : -1;
+    if (turn) {
+        int d = turn > 0 ? 1 : -1;
         if (ui.view == VIEW_SOUND) ui.sound_page = (ui.sound_page + d + N_SOUND) % N_SOUND, ui.pick = 0;
         else if (ui.view == VIEW_FX) ui.fx_page = (ui.fx_page + d + N_FX) % N_FX, ui.pick = 0;
         else { ui.step_page += d; if (ui.step_page < 0) ui.step_page = 0; if (ui.step_page > 3) ui.step_page = 3; }

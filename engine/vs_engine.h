@@ -159,7 +159,7 @@ unsigned vs_sound_param(unsigned track, unsigned entry);
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);
 void vs_synth_migrate(struct vs_state *s, unsigned version);
-void vs_engine_new_project(void);   /* default sounds, every pattern empty, no song */
+void vs_engine_new_project(void);   /* a tame kit (no FX sends, no dirt), every pattern empty, no song */
 /* LFOs: the panel task calls vs_lfo_tick often; it moves each track's sound
  * around its settings without touching them. */
 void vs_lfo_tick(uint32_t now_ms);

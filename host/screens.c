@@ -220,7 +220,27 @@ int main(void)
         for (int q = 0; q < VS_PATTERNS; ++q) for (int t = 0; t < VS_TRACKS; ++t) for (int i = 0; i < VS_MAX_STEPS; ++i)
             hits += vs_state()->pattern[q].steps[t][i] & VS_STEP_ON;
         if (hits || vs_state()->name[0] != 'N' || vs_state()->song_len) { printf("FAIL: NEW PROJECT (%d hits)\n", hits); return 1; } }
+    {   /* ...with the tame kit: no FX sends, no ducking, no crush, no master dirt */
+        struct vs_state *st = vs_state();
+        for (int t = 0; t < VS_TRACKS; ++t)
+            if (st->param[t][VS_CHO] || st->param[t][VS_DLY] || st->param[t][VS_VRB] || st->param[t][VS_DUCK] ||
+                st->param[t][VS_BITS] || st->param[t][VS_RATE] || st->lfo[t][0][0] || st->lfo[t][1][0]) {
+                printf("FAIL: NEW PROJECT kit, track %d\n", t); return 1; }
+        if (st->fx_on || st->mparam[VS_M_DRIVE] || vs_lock_count(0)) { printf("FAIL: NEW PROJECT master\n"); return 1; } }
     tick_ms(300); dump("files_new");
+    /* SELECT on the sound page turns the pages (K1 then edits the next page's first entry), not the track */
+    press_button(VS_B_SEQ);
+    in.keys = 1u << 1; step(); in.keys = 0; step();       /* KICK */
+    press_button(VS_B_ENV);
+    {   struct vs_state *st = vs_state(); int p1 = -1, p2 = -1;
+        for (int p = 0; p < VS_NPARAM; ++p) st->param[0][p] = 64;
+        in.enc[2] = 1; step();
+        for (int p = 0; p < VS_NPARAM; ++p) if (st->param[0][p] != 64) p1 = p;
+        for (int p = 0; p < VS_NPARAM; ++p) st->param[0][p] = 64;
+        in.enc[0] = 1; step(); in.enc[2] = 1; step();
+        for (int p = 0; p < VS_NPARAM; ++p) if (st->param[0][p] != 64) p2 = p;
+        if (p1 < 0 || p2 != (p1 + 4) % VS_NPARAM) { printf("FAIL: SELECT turns the sound pages (%d -> %d)\n", p1, p2); return 1; }
+        in.enc[0] = -1; step(); }
     printf("ok\n");
     return 0;
 }
