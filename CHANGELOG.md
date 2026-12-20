@@ -3,6 +3,11 @@
 Each release's section here becomes its GitHub Release notes. Add a
 `## vX.Y.Z` heading before pushing the tag (see docs/BUILDING.md).
 
+## Unreleased
+
+- MIDI clock: the sequencer follows incoming clock, step for step, and TEMPO takes its rate. Swing still applies.
+- MIDI Program Change 0–15 picks pattern 1–16 (at the end of the bar while playing).
+
 ## v1.0.0
 
 The first public release.

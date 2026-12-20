@@ -132,6 +132,7 @@ void vs_trigger_note(unsigned track, unsigned velocity, unsigned note);  /* pane
 void vs_hold(unsigned track_mask);   /* keys down; a synth note played from one sustains until it lifts */
 void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" for a step note */
 void vs_transport(int run);                        /* 1 start, 0 stop */
+void vs_clock_step(void);                          /* MIDI task: every 6th MIDI clock after Start */
 int  vs_running(void);
 void vs_perf(unsigned mask);
 void vs_pattern_select(unsigned index);            /* queued to bar end if running */

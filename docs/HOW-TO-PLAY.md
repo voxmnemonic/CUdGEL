@@ -142,6 +142,14 @@ The Magic Maker, full screen. He watches the music and has things to say. Press 
 
 **BLuDGEON**, along the bottom, distorts the whole mix: **K1** DRV (drive), **K2** CRSH (bit crush) and **K3** SNRL (a harder, nastier clip). The more you push them, the worse he takes it: his face fills with static, the screen tears, and his other faces break through. These are the master distortion settings from the FX page, so they save with the project.
 
+## MIDI
+
+CUdGEL listens on every MIDI input (USB, DIN, Bluetooth) and every channel.
+- **Notes 36 to 43** play tracks 1 to 8.
+- **Start**, **Continue** and **Stop** run and stop the sequencer. Continue starts from the top of the pattern, like Start.
+- **Clock:** send MIDI clock and CUdGEL follows it. Every step waits for its clock pulse, and TEMPO changes to the incoming tempo (the delay and LFOs follow it too). Swing still works. Half a second after the clock stops, CUdGEL goes back to its own TEMPO.
+- **Program Change 0 to 15** picks pattern 1 to 16. While playing, the change waits for the end of the bar, like picking a pattern on the panel.
+
 ## Secrets
 
 Hold all three performance keys (9, 10 and 11) at the same time. Try pattern 13. Set the tempo to 66. Leave it stopped for two minutes.

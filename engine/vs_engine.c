@@ -1016,7 +1016,13 @@ VS_CTRL void vs_note_name(unsigned t, unsigned note, char out[5])
     out[k++] = (char)('0' + c / 12); out[k] = 0;
 }
 void vs_trigger_midi(unsigned t, unsigned v) { if (t < VS_TRACKS) ring_push(&ring_midi, t, v ? v : 1); }
-void vs_transport(int run) { run_request = run ? 1 : 0; }
+/* External MIDI clock (MIDI task): one call per grid pulse, every 6th clock
+ * after Start. While pulses keep coming the steps wait for them. */
+static volatile uint8_t clk_grid, clk_base;
+static uint8_t clk_seen, clk_n;   /* clk_n: grid steps since PLAY */
+static uint32_t clk_idle = 1u << 30;
+void vs_clock_step(void) { ++clk_grid; }
+void vs_transport(int run) { clk_base = clk_grid; run_request = run ? 1 : 0; }
 void vs_song_from(unsigned e) { song_from = (uint8_t)(e < VS_SONG_LEN ? e : 0); }
 void vs_song_status(unsigned *e, unsigned *b)
 {
@@ -1790,6 +1796,15 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
     }
     drain_ring(&ring_ui);
     drain_ring(&ring_midi);
+    /* MIDI clock: a grid pulse fires the step due (its swing still applies) */
+    uint8_t g = clk_grid;
+    clk_n = (uint8_t)(g - clk_base);
+    if (g != clk_seen) {
+        clk_seen = g; clk_idle = 0;
+        if (running && (int8_t)(clk_n - (uint8_t)tick) > 0)
+            countdown = 1 + ((tick & 1u) ? (int)(((m.step_q8 >> 8) * (uint32_t)m.swing_q16) >> 16) : 0);
+    } else if (clk_idle < (1u << 30)) clk_idle += frames;
+    int ext = clk_idle < 22050u;   /* pulses within half a second: follow them */
     int blast = (perf_mask & VS_PERF_BLAST) != 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t) act_peak[t] = 0;
 
@@ -1810,7 +1825,8 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
             /* an event is due: this one sample goes exactly as the events fall */
             len = 1;
             if (running) {
-                if (--countdown <= 0) {
+                if (--countdown <= 0 && ext && (int8_t)(clk_n - (uint8_t)tick) <= 0) countdown = 64;   /* wait for the clock */
+                else if (countdown <= 0) {
                     int odd = (int)(tick & 1u);
                     int64_t sw = 65536 + (odd ? -m.swing_q16 : m.swing_q16);
                     current_step_len = (int)(((int64_t)m.step_q8 * sw) >> 24);

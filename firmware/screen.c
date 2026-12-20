@@ -175,13 +175,30 @@ static int project_info(unsigned slot, char name[13])
 
 /* ---------------- MIDI (routing task) ----------------
  * Notes 36..43 on any channel play tracks 1..8. Start/Continue/Stop and MMC
- * drive the transport. External clock sync is not implemented yet. */
+ * drive the transport. MIDI clock: the steps follow it (24 a beat, one step
+ * every 6) and TEMPO takes its rate. Program Change 0..15 picks pattern 1..16
+ * (at the end of the bar while playing). */
+static uint8_t clk_ph, clk_bpm;
+static uint32_t clk_ms;
 void vs_device_midi(const uint8_t *m, size_t n)
 {
     if (!m || !n) return;
     uint8_t status = m[0];
-    if (status == 0xfa || status == 0xfb) { vs_transport(1); return; }
+    if (status == 0xf8) {
+        if (clk_ph % 6 == 0) vs_clock_step();
+        if (++clk_ph == 24) {                             /* a beat: measure it */
+            clk_ph = 0;
+            uint32_t now = fm1_millis(), d = now - clk_ms;
+            clk_ms = now;
+            unsigned b = d ? (60000u + d / 2) / d : 0;
+            if (b && b == clk_bpm && b != vs_state()->mparam[VS_M_TEMPO]) vs_mparam_set(VS_M_TEMPO, (int)b);
+            clk_bpm = (uint8_t)b;                         /* two beats agree before TEMPO moves */
+        }
+        return;
+    }
+    if (status == 0xfa || status == 0xfb) { clk_ph = 0; vs_transport(1); return; }
     if (status == 0xfc) { vs_transport(0); return; }
+    if ((status & 0xf0) == 0xc0 && n >= 2) { vs_pattern_select(m[1]); return; }
     if ((status & 0xf0) == 0x90 && n >= 3 && m[2]) {
         unsigned note = m[1];
         if (note >= 36 && note < 36 + VS_TRACKS) vs_trigger_midi(note - 36, m[2]);

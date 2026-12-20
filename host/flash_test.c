@@ -29,7 +29,8 @@ int fm1_screen_pending(void);
 void fm1_screen_fill(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t c) { (void)x; (void)y; (void)w; (void)h; (void)c; }
 int fm1_screen_pending(void) { return 0; }
 int fm1_screen_submit(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t *p, size_t c) { (void)x;(void)y;(void)w;(void)h;(void)p;(void)c; return 0; }
-uint32_t fm1_millis(void) { static uint32_t t; return t += 50; }
+static uint32_t host_ms;
+uint32_t fm1_millis(void) { return host_ms += 50; }
 void fm1_audio_stats_read(struct fm1_audio_stats *s) { memset(s, 0, sizeof *s); }
 /* Bluetooth API: only referenced (SDK link contract), never called here */
 int fm1_ble_set_role(enum fm1_ble_role r) { (void)r; return 0; }
@@ -163,6 +164,18 @@ int main(void)
     CHECK(vs_running(), "MIDI start runs transport");
     vs_device_midi((const uint8_t[]){0xfc}, 1); vs_render(buf, 128);
     CHECK(!vs_running(), "MIDI stop");
+    /* MIDI clock at 133 BPM (a beat every 451 ms): TEMPO follows once two beats agree */
+    vs_mparam_set(VS_M_TEMPO, 90);
+    for (unsigned beat = 0; beat < 4; ++beat) {
+        host_ms = 1000u + beat * 451u - 50u;            /* the next fm1_millis() call */
+        for (unsigned c = 0; c < 24; ++c) vs_device_midi((const uint8_t[]){0xf8}, 1);
+    }
+    CHECK(st->mparam[VS_M_TEMPO] == 133, "MIDI clock sets TEMPO");
+    vs_device_midi((const uint8_t[]){0xc2, 2}, 2);
+    CHECK(st->current == 2, "Program Change 2 picks pattern 3");
+    vs_device_midi((const uint8_t[]){0xc0, 20}, 2);
+    CHECK(st->current == 2, "Program Change past the patterns is ignored");
+    vs_device_midi((const uint8_t[]){0xc0, 0}, 2);
     groove_screen_control(); groove_screen_control();
     printf("flash, project slots + MIDI glue: all checks passed (state %zu bytes, slot %u bytes)\n",
            sizeof(struct vs_state), (unsigned)VS_SLOT_BYTES);
