@@ -13,8 +13,6 @@
  * with its own ADSR, and an amp ADSR. It reuses the slots of the drum
  * parameters it does not need (see syn_slot below), so saves and locks keep
  * their layout. */
-#define VS_SYNTH_T 2
-#define VS_SYN2_T 6     /* 2OSC: two oscillators and a wavefolder, on the old PLCK track */
 
 #define VS_INLINE static inline __attribute__((always_inline))
 /* One shared copy in RAM instead of an inlined copy at every call site:
@@ -56,16 +54,32 @@ static inline __attribute__((always_inline)) int32_t mulq(int32_t a, int32_t b, 
 /* ------------------------------------------------------------------ */
 /* Integer waveshapes                                                  */
 /* ------------------------------------------------------------------ */
-/* The sine turn (1024 steps and the first again), unfolded at boot from the
- * quarter in flash: RAM is cheaper than flash here, and the audio code
- * needs no quadrant logic. */
+/* The sine turn (1024 steps and the first again), the soft-clip and the
+ * square-root curves: worked out at boot into RAM, in integers, giving
+ * exactly the values tools/gen_tables.py checks. RAM is cheaper than flash
+ * here (2.5 KB less flash), and the audio code needs no quadrant logic. */
 static int16_t tab_sin_q15[1025];
+static int32_t tab_soft_q24[258];   /* soft(x), x in [0, 4], 256 steps (+1 guard) */
+static int32_t tab_sqrt_q24[258];   /* sqrt(x), x in [0, 1], 256 steps (+1 guard) */
 VS_CTRL static void sin_unfold(void)
 {
+    int64_t c = 1 << 30, sn = 0;               /* a turn of 1024 steps, rotated in Q30 */
     for (unsigned i = 0; i <= 256u; ++i) {
-        int16_t v = tab_sin_quarter_q15[i];
+        int16_t v = (int16_t)((sn * 32767 + (1 << 29)) >> 30);
+        int64_t c1 = (c * 1073721611 - sn * 6588356 + (1 << 29)) >> 30;
+        sn = (sn * 1073721611 + c * 6588356 + (1 << 29)) >> 30; c = c1;
         tab_sin_q15[i] = v; tab_sin_q15[512u - i] = v;
         tab_sin_q15[512u + i] = (int16_t)-v; tab_sin_q15[(1024u - i)] = (int16_t)-v;
+    }
+    for (uint32_t i = 0; i < 258u; ++i) {
+        /* soft(x) = x (27 + x^2) / (27 + 9 x^2), x = i / 64, rounded; 1 from x = 3 */
+        uint64_t den = 110592u + 9u * i * i, num = ((uint64_t)(i * (110592u + i * i)) << 19) + den;
+        tab_soft_q24[i] = i >= 192u ? Q24 : (int32_t)(num / (2u * den));
+        /* round(sqrt(i << 40)): Newton from above, then round to nearest */
+        uint64_t n = (uint64_t)i << 40, x = 1u << 25, y;
+        while (n && (y = (x + n / x) >> 1) < x) x = y;
+        if (!n) x = 0;
+        tab_sqrt_q24[i] = (int32_t)(x + (n - x * x > x));
     }
 }
 /* sin, Q24: 1024 steps per turn, linear interpolation between them */

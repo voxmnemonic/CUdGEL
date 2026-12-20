@@ -50,19 +50,24 @@ _Static_assert(sizeof(struct vs_header) + sizeof(struct vs_state) <= VS_SLOT_BYT
 _Static_assert(sizeof(struct vs_state) <= VS_SCRATCH_BYTES, "save copy exceeds scratch");
 static uint32_t save_sequence;
 
+/* How much of a save this version and size hold, or 0 for none we know */
+static size_t save_bytes(const struct vs_header *h)
+{
+    if (VS_SAME_SIZE(h->version) && h->size == sizeof(struct vs_state)) return sizeof(struct vs_state);
+    if (h->version == 11u && h->size == VS_STATE_V11_BYTES) return VS_STATE_V11_BYTES;
+    if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) return VS_STATE_V10_BYTES;
+    if (h->version == 7u && h->size == VS_STATE_V7_BYTES) return VS_STATE_V7_BYTES;
+    if (h->version == 6u && h->size == VS_STATE_V6_BYTES) return VS_STATE_V6_BYTES;
+    if (h->version == 5u && h->size == VS_STATE_V5_BYTES) return VS_STATE_V5_BYTES;   /* older saves */
+    if (h->version == 4u && h->size == VS_STATE_V4_BYTES) return VS_STATE_V4_BYTES;
+    return 0;
+}
 static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct vs_state *s)
 {
     if (fm1_flash_read(at, h, sizeof *h) != FM1_FLASH_OK) return -1;
     if (h->magic != magic) return -1;
-    size_t bytes;
-    if (VS_SAME_SIZE(h->version) && h->size == sizeof *s) bytes = sizeof *s;
-    else if (h->version == 11u && h->size == VS_STATE_V11_BYTES) bytes = VS_STATE_V11_BYTES;
-    else if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) bytes = VS_STATE_V10_BYTES;
-    else if (h->version == 7u && h->size == VS_STATE_V7_BYTES) bytes = VS_STATE_V7_BYTES;
-    else if (h->version == 6u && h->size == VS_STATE_V6_BYTES) bytes = VS_STATE_V6_BYTES;
-    else if (h->version == 5u && h->size == VS_STATE_V5_BYTES) bytes = VS_STATE_V5_BYTES;   /* older saves */
-    else if (h->version == 4u && h->size == VS_STATE_V4_BYTES) bytes = VS_STATE_V4_BYTES;
-    else return -1;
+    size_t bytes = save_bytes(h);
+    if (!bytes) return -1;
     if (fm1_flash_read(at + sizeof *h, s, bytes) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
     /* what an older save lacks starts empty: flat bass (v4), no song (v7), LFOs
@@ -160,13 +165,7 @@ static int project_info(unsigned slot, char name[13])
     name[0] = 0;
     if (slot >= VS_SLOTS || fm1_flash_read(at, &h, sizeof h) != FM1_FLASH_OK) return 0;
     if (h.magic != VS_PMAGIC) return 0;
-    if (!(VS_SAME_SIZE(h.version) && h.size == sizeof(struct vs_state)) &&
-        !(h.version == 11u && h.size == VS_STATE_V11_BYTES) &&
-        !(VS_V10_SIZE(h.version) && h.size == VS_STATE_V10_BYTES) &&
-        !(h.version == 7u && h.size == VS_STATE_V7_BYTES) &&
-        !(h.version == 6u && h.size == VS_STATE_V6_BYTES) &&
-        !(h.version == 5u && h.size == VS_STATE_V5_BYTES) &&
-        !(h.version == 4u && h.size == VS_STATE_V4_BYTES)) return 0;
+    if (!save_bytes(&h)) return 0;
     char raw[VS_NAME_LEN];
     if (fm1_flash_read(at + sizeof h + offsetof(struct vs_state, name), raw, sizeof raw) != FM1_FLASH_OK) return 0;
     int n = VS_NAME_LEN;

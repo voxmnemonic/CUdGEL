@@ -5,6 +5,7 @@ Each release's section here becomes its GitHub Release notes. Add a
 
 ## Unreleased
 
+- Every sound (ENV) and FX page has a small live picture next to its name, drawn from its four knobs: hits, pitch drops, waveforms, the filter, envelopes, echoes, reverb tails and crush. DIRT and M.DIRT keep their curves.
 - NEW PROJECT starts from a clean kit: no effect sends, ducking, crush or master dirt, light soft drive, a plain two-saw 2OSC and a gentler BASS.
 - The main encoder turns the pages on the sound (ENV) and FX screens, alongside ENV/FX and OCT+/−.
 - MIDI clock: the sequencer follows incoming clock, step for step, and TEMPO takes its rate. Swing still applies.
