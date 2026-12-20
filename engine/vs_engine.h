@@ -89,9 +89,11 @@ struct vs_state {
     struct vs_song_step song[VS_SONG_LEN];        /* song (added in v8: keep last) */
     uint8_t song_len, song_on, song_stop;          /* entries; song mode; stop at the end (else loop) */
     uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE (v11) */
+    uint8_t punch[VS_PATTERNS][6];      /* punch-in lane (v12): SWARM, RELAPSE, RUPTURE; [row*2 + s/8] bit s%8 = step s of each bar */
 };
-/* Older saves are this struct cut short: v8-v10 have no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
-#define VS_STATE_V10_BYTES (sizeof(struct vs_state) - VS_TRACKS * 8)
+/* Older saves are this struct cut short: v11 has no punch-in lane, v8-v10 no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
+#define VS_STATE_V11_BYTES (sizeof(struct vs_state) - VS_PATTERNS * 6)
+#define VS_STATE_V10_BYTES (VS_STATE_V11_BYTES - VS_TRACKS * 8)
 #define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
 #define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
 #define VS_STATE_V5_BYTES (VS_STATE_V6_BYTES - 1)
@@ -134,6 +136,7 @@ void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" f
 void vs_transport(int run);                        /* 1 start, 0 stop */
 int  vs_running(void);
 void vs_perf(unsigned mask);
+unsigned vs_lane_now(void);   /* the punch-in lane: bits 0-2 firing (as VS_PERF_*), 4-7 its step; 0 when stopped */
 void vs_pattern_select(unsigned index);            /* queued to bar end if running */
 unsigned vs_pattern_pending(void);                 /* 0xff when none */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */

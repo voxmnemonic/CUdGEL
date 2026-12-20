@@ -31,7 +31,9 @@
 /* 9: the same layout, but BASS is a synth; older saves load and
  * their bass is turned into a synth patch. 10: PLCK became 2OSC; older saves
  * get its first patch. */
-#define VS_VERSION      11u   /* 11: two LFOs a track, appended; v8-v10 saves load with them off */
+/* 11: two LFOs a track, appended; v8-v10 saves load with them off.
+ * 12: the punch-in lane, appended; v11 saves load with it empty. */
+#define VS_VERSION      12u
 #define VS_SAME_SIZE(v) ((v) == VS_VERSION)
 #define VS_V10_SIZE(v)  ((v) == 10u || (v) == 9u || (v) == 8u)
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
@@ -54,6 +56,7 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (h->magic != magic) return -1;
     size_t bytes;
     if (VS_SAME_SIZE(h->version) && h->size == sizeof *s) bytes = sizeof *s;
+    else if (h->version == 11u && h->size == VS_STATE_V11_BYTES) bytes = VS_STATE_V11_BYTES;
     else if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) bytes = VS_STATE_V10_BYTES;
     else if (h->version == 7u && h->size == VS_STATE_V7_BYTES) bytes = VS_STATE_V7_BYTES;
     else if (h->version == 6u && h->size == VS_STATE_V6_BYTES) bytes = VS_STATE_V6_BYTES;
@@ -62,11 +65,10 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     else return -1;
     if (fm1_flash_read(at + sizeof *h, s, bytes) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
-    if (bytes < VS_STATE_V5_BYTES) for (unsigned t = 0; t < VS_TRACKS; ++t) s->bass[t] = 0;   /* v4: flat */
+    /* what an older save lacks starts empty: flat bass (v4), no song (v7), LFOs
+     * off (v10; vs_synth_migrate sets them), no punch-in lane (v11) */
+    for (size_t i = bytes; i < sizeof *s; ++i) ((uint8_t *)s)[i] = 0;
     if (bytes < VS_STATE_V6_BYTES) s->fx_on = 0xff;     /* before routing: every track reached the FX */
-    if (bytes < sizeof *s)                              /* before LFOs: off (vs_synth_migrate sets them) */
-        for (unsigned t = 0; t < VS_TRACKS; ++t) for (unsigned i = 0; i < 8; ++i) s->lfo[t][i >> 2][i & 3] = 0;
-    if (bytes < VS_STATE_V10_BYTES) { s->song_len = 0; s->song_on = 0; s->song_stop = 0; }   /* before songs */
     if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
@@ -159,6 +161,7 @@ static int project_info(unsigned slot, char name[13])
     if (slot >= VS_SLOTS || fm1_flash_read(at, &h, sizeof h) != FM1_FLASH_OK) return 0;
     if (h.magic != VS_PMAGIC) return 0;
     if (!(VS_SAME_SIZE(h.version) && h.size == sizeof(struct vs_state)) &&
+        !(h.version == 11u && h.size == VS_STATE_V11_BYTES) &&
         !(VS_V10_SIZE(h.version) && h.size == VS_STATE_V10_BYTES) &&
         !(h.version == 7u && h.size == VS_STATE_V7_BYTES) &&
         !(h.version == 6u && h.size == VS_STATE_V6_BYTES) &&

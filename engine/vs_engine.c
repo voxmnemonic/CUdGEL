@@ -863,6 +863,7 @@ VS_CTRL void vs_engine_new_project(void)
     st.song_len = 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t)
         for (unsigned i = 0; i < 2; ++i) st.lfo[t][i][0] = 0;
+    { uint8_t *z = st.punch[0]; for (unsigned i = 0; i < sizeof st.punch; ++i) z[i] = 0; }
     static const char title[VS_NAME_LEN] = { 'N','E','W',' ','F','L','E','S','H',' ',' ',' ' };
     for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
 }
@@ -1025,6 +1026,8 @@ void vs_song_status(unsigned *e, unsigned *b)
 }
 int vs_running(void) { return running; }
 void vs_perf(unsigned mask) { perf_mask = mask; }
+static volatile unsigned lane_now;
+unsigned vs_lane_now(void) { return running ? lane_now : 0; }
 static volatile unsigned hold_mask;                 /* tracks whose key is down (KEYS mode) */
 void vs_hold(unsigned mask) { hold_mask = mask; }
 void vs_pattern_select(unsigned i)
@@ -1130,7 +1133,10 @@ VS_RARE void step_tick(void)
         st.current = pattern_pending; pattern_pending = 0xff;
     }
     p = &st.pattern[st.current];
-    unsigned perf = perf_mask;
+    unsigned b = tick & 15u, perf = 0;       /* the punch-in lane joins the held keys */
+    for (unsigned e = 0; e < 3; ++e) perf |= (st.punch[st.current][e * 2 + (b >> 3)] >> (b & 7u) & 1u) << e;
+    lane_now = perf | b << 4;
+    perf |= perf_mask;
     if ((perf & VS_PERF_STUTTER) && !stutter_on) {
         stutter_on = 1; stutter_tick = tick;
         for (unsigned back = 0; back < 4 && tick >= back; ++back) {   /* a step with hits in it */
@@ -1790,7 +1796,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
     }
     drain_ring(&ring_ui);
     drain_ring(&ring_midi);
-    int blast = (perf_mask & VS_PERF_BLAST) != 0;
+    int blast = ((perf_mask | vs_lane_now()) & VS_PERF_BLAST) != 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t) act_peak[t] = 0;
 
     for (unsigned n = 0; n < frames; ) {
@@ -1845,36 +1851,18 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
 /* ------------------------------------------------------------------ */
 /* Text                                                                */
 /* ------------------------------------------------------------------ */
-static const uint16_t disp_pdec_ms[128] = {
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2,
-    2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5,
-    5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10, 10,
-    11, 11, 12, 12, 13, 14, 14, 15, 16, 16, 17, 18, 19, 20, 21, 22,
-    23, 24, 26, 27, 28, 30, 31, 33, 34, 36, 38, 40, 42, 44, 46, 48,
-    51, 53, 56, 59, 62, 65, 68, 72, 75, 79, 83, 87, 92, 96, 101, 106,
-    112, 117, 123, 129, 136, 143, 150, 158, 165, 174, 183, 192, 201, 211, 222, 233,
-    245, 257, 270, 284, 298, 313, 329, 346, 363, 381, 401, 421, 442, 464, 487, 512
-};
-static const uint16_t disp_decay_ms[128] = {
-    2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5,
-    5, 6, 6, 6, 7, 7, 7, 8, 8, 9, 10, 10, 11, 11, 12, 13,
-    14, 15, 15, 16, 17, 18, 20, 21, 22, 23, 25, 26, 28, 30, 32, 34,
-    36, 38, 40, 43, 45, 48, 51, 54, 58, 61, 65, 69, 73, 78, 83, 88,
-    93, 99, 105, 112, 119, 126, 134, 142, 151, 160, 170, 181, 192, 204, 216, 230,
-    244, 259, 275, 292, 310, 329, 349, 371, 394, 418, 444, 472, 501, 532, 565, 600,
-    637, 676, 718, 763, 810, 860, 913, 970, 1030, 1093, 1161, 1233, 1309, 1390, 1476, 1567,
-    1664, 1767, 1877, 1993, 2116, 2247, 2386, 2534, 2691, 2857, 3034, 3222, 3421, 3633, 3857, 4096
-};
-static const uint16_t disp_chrate_c[128] = {
-    5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9,
-    9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15,
-    16, 16, 17, 18, 18, 19, 20, 20, 21, 22, 23, 24, 24, 25, 26, 27,
-    28, 29, 30, 31, 33, 34, 35, 36, 38, 39, 40, 42, 43, 45, 47, 48,
-    50, 52, 54, 56, 58, 60, 62, 65, 67, 69, 72, 75, 77, 80, 83, 86,
-    89, 92, 96, 99, 103, 107, 111, 115, 119, 123, 128, 133, 137, 143, 148, 153,
-    159, 165, 171, 177, 183, 190, 197, 204, 212, 220, 228, 236, 245, 254, 263, 273,
-    283, 293, 304, 315, 326, 338, 351, 364, 377, 391, 405, 420, 435, 451, 468, 485
-};
+/* The display curves: round(base * 2^(oct * v / 127)), oct in 1/4096 octaves
+ * (PDEC 1-512 ms, DECAY 2-4096 ms, CHRATE 0.05-4.85 Hz). Linear between the
+ * semitones of semi_q15: within a millisecond of the exact curve. */
+VS_CTRL static int disp_exp(int v, int base, int oct)
+{
+    int e = v * oct / 127, n = (e & 4095) * 12, i = n >> 12;
+    int lo = semi_q15[i], hi = i < 11 ? semi_q15[i + 1] : 65536;
+    return ((base << (e >> 12)) * (lo + ((hi - lo) * (n & 4095) >> 12)) + (1 << 14)) >> 15;
+}
+#define disp_pdec_ms(v) disp_exp(v, 1, 9 * 4096)
+#define disp_decay_ms(v) disp_exp(v, 2, 11 * 4096)
+#define disp_chrate_c(v) disp_exp(v, 5, 27033)
 
 VS_CTRL static void put_int(char *o, int v)
 {
@@ -2010,13 +1998,13 @@ VS_CTRL static int syn_format(unsigned t, unsigned p, int v, char *out)
         case VS_FMDEC: put_suffix(out, v * 50 / 127, " CT"); break;
         case VS_BITS: if (!v) put_str(out, "OFF"); else put_suffix(out, (v * 100 + 63) / 127, "%"); break;
         case VS_RATE: put_ms(out, v * v * 2000 / 16129); break;
-        case VS_VARY: put_ms(out, disp_decay_ms[v]); break;
+        case VS_VARY: put_ms(out, disp_decay_ms(v)); break;
         default: put_suffix(out, (v * 100 + 63) / 127, "%"); break;
         }
         return 1;
     case VS_PAMT: if (v == 64) put_str(out, "0"); else if (v > 64) { out[0] = '+'; put_int(out + 1, v - 64); } else put_int(out, v - 64); return 1;
     case VS_SNAP: case VS_HOLD: put_ms(out, v * v * 2000 / 16129); return 1;
-    case VS_PDEC: case VS_NZDEC: case VS_NZTONE: put_ms(out, disp_decay_ms[v]); return 1;
+    case VS_PDEC: case VS_NZDEC: case VS_NZTONE: put_ms(out, disp_decay_ms(v)); return 1;
     case VS_NOISE: case VS_CLICK: put_suffix(out, (v * 100 + 63) / 127, "%"); return 1;
     case VS_GATE: if (!v) { put_str(out, "STEP"); return 1; } return 0;
     default: return 0;
@@ -2033,9 +2021,9 @@ VS_CTRL void vs_value_format(unsigned t, unsigned p, int v, char out[8])
     if ((t == VS_SYNTH_T || t == VS_SYN2_T) && syn_format(t, p, v, out)) return;
     switch (p) {
     case VS_TUNE: vs_note_name(t, 0, out); break;
-    case VS_PDEC: put_ms(out, disp_pdec_ms[v]); break;
+    case VS_PDEC: put_ms(out, disp_pdec_ms(v)); break;
     case VS_HOLD: if (!v) put_str(out, "OFF"); else put_ms(out, 5 + v * v * 2000 / 16129); break;
-    case VS_FMDEC: case VS_NZDEC: case VS_DECAY: put_ms(out, disp_decay_ms[v]); break;
+    case VS_FMDEC: case VS_NZDEC: case VS_DECAY: put_ms(out, disp_decay_ms(v)); break;
     case VS_RATIO: put_str(out, ratio_text[v >> 3]); break;
     case VS_DTYPE: put_str(out, dist_text[(v * VS_NDIST) >> 7]); break;
     case VS_NZTYPE: put_str(out, noise_text[(v * VS_NNOISE) >> 7]); break;
@@ -2068,7 +2056,7 @@ VS_CTRL void vs_mparam_format(unsigned p, char out[8])
     case VS_M_TEMPO: put_int(out, v); break;
     case VS_M_SWING: put_suffix(out, 50 + (v * 2475 + 6350) / 12700, "%"); break;
     case VS_M_RVGATE: if (!v) put_str(out, "OFF"); else put_ms(out, 20 + v * 400 / 127); break;
-    case VS_M_CHRATE: { int c = disp_chrate_c[v];
+    case VS_M_CHRATE: { int c = disp_chrate_c(v);
                         put_int(out, c / 100); int i = 0; while (out[i]) ++i; out[i++] = '.';
                         out[i++] = (char)('0' + (c / 10) % 10); out[i++] = (char)('0' + c % 10); out[i] = 0; break; }
     default: put_int(out, v); break;

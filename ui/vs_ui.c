@@ -5,7 +5,7 @@
 #include "vs_gfx.h"
 #include "../engine/vs_engine.h"
 
-enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_LFO, VIEW_SONG, VIEW_KEY };
+enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_LFO, VIEW_SONG, VIEW_KEY, VIEW_PUNCH };
 
 static const uint8_t white_keys[16] = { 0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26 };
 static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
@@ -73,6 +73,7 @@ static struct {
     uint8_t knob_focus;                               /* the last of K1-K4 turned */
     uint8_t pick;                                     /* the entry K1 has picked */
     uint32_t knob_at;                                 /* when a knob last turned */
+    uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
 } ui;
 
 /* ------------------------------------------------------------------ */
@@ -411,7 +412,8 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         ui.live = !ui.live;
         vs_ui_notice(ui.live ? "LIVE: BLACK KEYS PLAY" : "LIVE OFF", now, 1100);
     }
-    if (press & (1u << VS_B_SEQ)) ui.view = VIEW_SEQ;
+    if (press & (1u << VS_B_SEQ))                     /* SEQ again: the punch-in lane */
+        ui.view = ui.view == VIEW_SEQ && !(held & (1u << VS_B_EDIT)) ? VIEW_PUNCH : VIEW_SEQ;
     /* The sound and FX pages go a category at a time: ENV (or
      * FX) again or OCT+ = the next category, OCT- = the one before. */
     if (press & (1u << VS_B_ENV)) {
@@ -456,6 +458,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             for (int i = 0; i < VS_MAX_STEPS; ++i) pat()->steps[t][i] = 0;
             vs_lock_clear(st->current, 0xff, (unsigned)t);
         }
+        for (int i = 0; i < 6; ++i) st->punch[st->current][i] = 0;
         vs_ui_notice("PATTERN CLEARED", now, 1200);
     }
     if (press & (1u << VS_B_GLO)) ui.view = ui.view == VIEW_GLO ? VIEW_SONG : VIEW_GLO;   /* GLO again: SONG */
@@ -486,6 +489,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             int next = (st->current + 1) % VS_PATTERNS;
             st->pattern[next] = st->pattern[st->current];
             for (int i = 0; i < VS_LOCKS; ++i) st->lock[next][i] = st->lock[st->current][i];
+            for (int i = 0; i < 6; ++i) st->punch[next][i] = st->punch[st->current][i];
             char b[24]; scopy(b, "COPIED TO ", sizeof b); char n[4]; sint(n, next + 1, 2); scat(b, n, sizeof b);
             vs_ui_notice(b, now, 1100);
         } else if (ui.step_page < 3) ++ui.step_page;
@@ -553,6 +557,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (in->keys >> black_keys[10] & 1u) perf |= VS_PERF_BLAST;
     vs_perf(perf | (ui.possessed ? VS_PERF_POSSESS | VS_PERF_GLITCH : 0u));   /* the window crawls on */
     if (perf == 7u && ui.perf != 7u) ui.seam_until = now + 2500u;   /* easter egg */
+    if (perf & ~ui.perf) ui.punch_row = (uint8_t)((perf & ~ui.perf) >> 1);   /* PUNCH page: a punch key picks its row */
     ui.perf = perf;
 
     /* --- white keys: steps (on the FILES page, keys 1-4 are actions) --- */
@@ -562,6 +567,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         else if (ui.view == VIEW_SONG && !held) { if (i < 4) song_action(i, now); }
         else if (ui.view == VIEW_USHER && !(held & (1u << VS_B_HOME))) continue;   /* the room is for watching */
         else if (ui.view == VIEW_BASS && !held) corrupt(i, now);      /* CORRUPT */
+        else if (ui.view == VIEW_PUNCH) st->punch[st->current][ui.punch_row * 2 + (i >> 3)] ^= (uint8_t)(1u << (i & 7));
         else if (ui.keys && !(held & ~(1u << VS_B_LFO))) {   /* KEYS: key i = scale note i */
             int acc = (in->buttons & (1u << VS_B_LFO)) != 0;
             if (acc) ui.lfo_used = 1;
@@ -602,6 +608,10 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (in->enc[4]) ui.cr_mode = (uint8_t)((ui.cr_mode + (in->enc[4] > 0 ? 1 : 6)) % 7);
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
+    } else
+    if (ui.view == VIEW_PUNCH) {                  /* PUNCH: K1 picks the row */
+        if (in->enc[2]) ui.punch_row = (uint8_t)((ui.punch_row + (in->enc[2] > 0 ? 1 : 2)) % 3);
+        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
     } else
     if (ui.view == VIEW_USHER) {                  /* BLuDGEON: K1 DRIVE, K2 CRUSH, K3 SNARL, on the whole mix */
         static const uint8_t bl[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
@@ -773,7 +783,7 @@ void vs_ui_leds(uint8_t out[41])
     for (int i = 0; i < 41; ++i) out[i] = 0;
     out[VS_B_PLAY] = (uint8_t)vs_running();
     out[VS_B_REC] = (uint8_t)ui.live;
-    out[VS_B_SEQ] = ui.view == VIEW_SEQ;
+    out[VS_B_SEQ] = ui.view == VIEW_SEQ || (ui.view == VIEW_PUNCH && (ui.frame & 4u));
     out[VS_B_ENV] = ui.view == VIEW_SOUND;
     out[VS_B_FX] = ui.view == VIEW_FX;
     out[VS_B_GLO] = ui.view == VIEW_GLO || (ui.view == VIEW_SONG && (ui.frame & 4u));
@@ -788,6 +798,7 @@ void vs_ui_leds(uint8_t out[41])
     for (int i = 0; i < 16; ++i) {
         int s = ui.step_page * 16 + i;
         int on = s < track_len(ui.track) && (p->steps[ui.track][s] & VS_STEP_ON);
+        if (ui.view == VIEW_PUNCH) on = vs_state()->punch[vs_state()->current][ui.punch_row * 2 + (i >> 3)] >> (i & 7) & 1, s = i, pos = vs_lane_now() >> 4;
         if (vs_running() && (int)pos == s) on = !on;
         out[14 + white_keys[i]] = (uint8_t)on;
     }
