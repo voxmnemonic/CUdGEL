@@ -609,10 +609,6 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
         for (int k = 0; k < 3; ++k) if (in->enc[2 + k]) ui.knob_focus = (uint8_t)k;
     } else
-    if (ui.view == VIEW_PUNCH) {                  /* PUNCH: K1 picks the row */
-        if (in->enc[2]) ui.punch_row = (uint8_t)((ui.punch_row + (in->enc[2] > 0 ? 1 : 2)) % 3);
-        for (int k = 2; k < 6; ++k) mapped.enc[k] = 0;
-    } else
     if (ui.view == VIEW_USHER) {                  /* BLuDGEON: K1 DRIVE, K2 CRUSH, K3 SNARL, on the whole mix */
         static const uint8_t bl[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
         for (int k = 0; k < 3; ++k)
@@ -783,7 +779,7 @@ void vs_ui_leds(uint8_t out[41])
     for (int i = 0; i < 41; ++i) out[i] = 0;
     out[VS_B_PLAY] = (uint8_t)vs_running();
     out[VS_B_REC] = (uint8_t)ui.live;
-    out[VS_B_SEQ] = ui.view == VIEW_SEQ || (ui.view == VIEW_PUNCH && (ui.frame & 4u));
+    out[VS_B_SEQ] = ui.view == VIEW_SEQ || ui.view == VIEW_PUNCH;
     out[VS_B_ENV] = ui.view == VIEW_SOUND;
     out[VS_B_FX] = ui.view == VIEW_FX;
     out[VS_B_GLO] = ui.view == VIEW_GLO || (ui.view == VIEW_SONG && (ui.frame & 4u));

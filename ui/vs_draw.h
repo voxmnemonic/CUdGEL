@@ -257,9 +257,8 @@ static void draw_punch(uint32_t now)
     scopy(b, "PAT ", sizeof b); sint(n, s->current + 1, 2); scat(b, n, sizeof b); scat(b, "   PUNCH-IN LANE", sizeof b);
     top(b, now);
     for (int r = 0; r < 3; ++r) {
-        int y = 21 + r * 62, fire = lane >> r & 1u;
+        int y = 24 + r * 64;
         chip(4, y, names[r], r == ui.punch_row, 2);
-        if (fire) for (int k = 0; k < 3; ++k) vs_gfx_rect(VS_W - 30 + k * 9, y + 2 + (int)(vs_gfx_rand() % 8u), 6, 18, INK);
         for (int i = 0; i < 16; ++i) {
             int x = 5 + i * 14 + (i >> 2) * 2;
             if (s->punch[s->current][r * 2 + (i >> 3)] >> (i & 7) & 1u) vs_gfx_rect(x, y + 26, 12, 22, INK);
@@ -267,8 +266,7 @@ static void draw_punch(uint32_t now)
             if (lane && (int)at == i) vs_gfx_rect(x, y + 51, 12, 3, INK);   /* the playhead */
         }
     }
-    mm_words(6, 210, 10, 1, 37, INK, now);
-    bottom(now, "K1 OR A PUNCH KEY: ROW  KEYS: STEPS");
+    bottom(now, "PUNCH KEY: ROW  KEYS: STEPS");
 }
 
 /* The footer when there is nothing to tell: the Magic Maker's line,

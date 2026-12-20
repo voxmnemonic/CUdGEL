@@ -616,12 +616,14 @@ VS_CTRL unsigned vs_lock_clear(unsigned pat, unsigned s, unsigned t)
     return n;
 }
 
+#if !defined(__GCC_PI32V2__)   /* the host tests' */
 VS_CTRL unsigned vs_lock_count(unsigned pat)
 {
     unsigned n = 0;
     for (unsigned i = 0; i < VS_LOCKS; ++i) n += st.lock[pat % VS_PATTERNS][i].step != 0xff;
     return n;
 }
+#endif
 
 VS_CTRL void vs_locks_prepare(void)
 {
