@@ -7,6 +7,9 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.1.0
+
+- The FM-1 now identifies itself as CUdGEL (update identity `FM-1_8410100`) instead of as M-VAVE's stock open firmware, so flashing tools can tell them apart. The boot screen shows the version.
 - NEW PROJECT starts from a clean kit: no effect sends, ducking, crush or master dirt, light soft drive, a plain two-saw 2OSC and a gentler BASS.
 - The main encoder turns the pages on the sound (ENV) and FX screens, alongside ENV/FX and OCT+/−.
 - MIDI clock: the sequencer follows incoming clock, step for step, and TEMPO takes its rate. Swing still applies.

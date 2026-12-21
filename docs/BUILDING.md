@@ -38,11 +38,30 @@ audio-path disassembly) and the raw build as `cudgel-<sha>`.
 
 Versions follow `vMAJOR.MINOR.PATCH`: a bug fix bumps PATCH (v1.0.1), a small
 new feature bumps MINOR (v1.1.0). A change that makes old saves unloadable
-would be MAJOR; avoid it (see "Saves" below).
+would be MAJOR; avoid it (see "Saves" below). Each part is a single digit
+(0-9), because the version also has to fit fm1_open's `V01`..`V999` format.
+
+The version lives in one place, the [`VERSION`](../VERSION) file. From it,
+`tools/assemble_firmware.sh` sets:
+
+| | Format | 1.1.0 gives |
+|---|---|---|
+| Version shown on the boot screen | `X.Y.Z` | `1.1.0` |
+| fm1_open release version | `V` + `XYZ` | `V110` |
+| Update identity (what the FM-1 reports to M-Flasher, the M-VAVE workbench and other installers) | `FM-1_84XYYZZ` | `FM-1_8410100` |
+
+fm1_open's build only accepts identities of the form `FM-1_8` plus six
+digits. M-VAVE's own open builds use `FM-1_80000NN` (V14 is `FM-1_8000014`)
+and several community firmwares use `FM-1_8XXYYZZ` (`FM-1_801....` for their
+1.x), so CUdGEL uses the `84` band. That way an installer can tell CUdGEL
+from stock fm1_open (before v1.1.0 it reported `FM-1_8000014` too, so M-VAVE's
+workbench took it for stock V14) and see which CUdGEL version is installed.
+The release job refuses a tag that doesn't match `VERSION`.
 
 1. Make sure `main` builds green and the firmware has been tried in the
    emulator (and on hardware if you can).
-2. In [CHANGELOG.md](../CHANGELOG.md), rename `## Unreleased` to the version,
+2. Set [`VERSION`](../VERSION) to the new number (e.g. `1.0.1`, no `v`). In
+   [CHANGELOG.md](../CHANGELOG.md), rename `## Unreleased` to the version,
    e.g. `## v1.0.1`, and start a fresh empty `## Unreleased` above it. The
    release job uses that section as the release notes.
 3. Tag it, either way works:
@@ -91,7 +110,7 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 - Integer and fixed-point maths only. A float in the audio interrupt froze the device.
 - `vs_render` and its helpers must stay in RAM (`FM1_AUDIO_CODE`); check `ram-check.txt` in the build output.
 - **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (12 since the punch-in lane), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_synth_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
-- The update identity is still fm1_open's `FM-1_8000014`. Pick a distinct one before wide distribution so installers can tell CUdGEL apart from stock fm1_open builds.
+- **Update identity:** `FM-1_84XYYZZ`, from `VERSION` (see "Cutting a release"). Don't reuse fm1_open's `FM-1_80000NN`.
 
 ## Maintenance workflow
 

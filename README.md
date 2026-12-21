@@ -101,8 +101,9 @@ Building from source, the CI pipeline, tests and how releases are cut:
 
 ## License
 
-GPL-3.0-only WITH the FM1 SDK linking exception, matching fm1_open
-([LICENSE.md](LICENSE.md)). M-VAVE's binary SDK keeps its own terms (fm1_open's
+CUdGEL is Copyright (C) 2026 Vox (VoXTECH), under GPL-3.0-only WITH the FM1
+SDK linking exception, matching fm1_open ([LICENSE.md](LICENSE.md)). What
+comes from where: [LICENSING.md](LICENSING.md). M-VAVE's binary SDK keeps its own terms (fm1_open's
 `THIRD_PARTY.md`, included with every release). Source for every release is
 the tagged commit in this repo.
 
