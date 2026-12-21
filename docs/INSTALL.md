@@ -16,7 +16,7 @@ is the reference.
 
 ## 1. Download
 
-1. **CUdGEL:** open [Releases → Latest](https://github.com/voxmnemonic/velvet-static/releases/latest)
+1. **CUdGEL:** open [Releases → Latest](https://github.com/voxmnemonic/CUdGEL/releases/latest)
    and download `CUdGEL-FM1-<version>.fwsc` from *Assets*.
    `SHA256SUMS.txt` is there too if you want to check the file:
    - macOS / Linux: `shasum -a 256 CUdGEL-FM1-*.fwsc`
@@ -84,7 +84,7 @@ Pick one:
 | Transfers are slow or drop | A rear USB port on a desktop |
 | **BAD CONFIG** on the FM-1 screen | Choose **Boot app**, then reinstall the m-bootloader that ships with M-Flasher |
 | Flash failed half way | Power-cycle the FM-1 and reconnect: download mode is still reachable. Restore your backup or flash again |
-| CUdGEL boots but has no sound, or shows *AUDIO OVERLOAD* | [Open an issue](https://github.com/voxmnemonic/velvet-static/issues) with your FM-1 revision and the firmware file name |
+| CUdGEL boots but has no sound, or shows *AUDIO OVERLOAD* | [Open an issue](https://github.com/voxmnemonic/CUdGEL/issues) with your FM-1 revision and the firmware file name |
 | My saved projects are gone | Was the M-VAVE workbench used to upload samples? That overwrites CUdGEL's saves. Otherwise, open an issue |
 
 ## Other ways to flash
