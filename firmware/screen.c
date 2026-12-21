@@ -14,6 +14,7 @@
 #include "fm1.h"
 #include "fm1_engine_control.h"
 #include "instrument.h"
+#include "version.h"          /* VS_FW_VERSION, set from VERSION by assemble_firmware.sh */
 #include "velvet/vs_engine.h"
 #include "velvet/vs_ui.h"
 #include "velvet/vs_gfx.h"

@@ -9,8 +9,8 @@ chorus / delay / gated reverb, and a black-on-red screen that shows one
 thing at a time in type big enough to read on the FM-1's little display.
 Built on M-VAVE's official open SDK (fm1_open V14).
 
-[![Latest release](https://img.shields.io/github/v/release/voxmnemonic/velvet-static?include_prereleases&label=latest%20firmware&color=eb1e28)](https://github.com/voxmnemonic/velvet-static/releases/latest)
-[![Build firmware](https://github.com/voxmnemonic/velvet-static/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/velvet-static/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/voxmnemonic/CUdGEL?include_prereleases&label=latest%20firmware&color=eb1e28)](https://github.com/voxmnemonic/CUdGEL/releases/latest)
+[![Build firmware](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE.md)
 
 ---
@@ -19,10 +19,10 @@ Built on M-VAVE's official open SDK (fm1_open V14).
 
 | | |
 |---|---|
-| **Download the firmware** | Go to **[Releases → Latest](https://github.com/voxmnemonic/velvet-static/releases/latest)** and download the `.fwsc` file under *Assets*. |
-| **Try it first, no FM-1 needed** | [Run it in the FM-1 browser emulator](https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/velvet-static/firmware/CUdGEL-FM1-v1.fwsc&name=CUdGEL&mhz=200) (latest build from `main`) |
+| **Download the firmware** | Go to **[Releases → Latest](https://github.com/voxmnemonic/CUdGEL/releases/latest)** and download the `.fwsc` file under *Assets*. |
+| **Try it first, no FM-1 needed** | [Run it in the FM-1 browser emulator](https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/CUdGEL/firmware/CUdGEL-FM1-v1.fwsc&name=CUdGEL&mhz=200) (latest build from `main`) |
 | **Learn to play it** | [How to play CUdGEL](docs/HOW-TO-PLAY.md) |
-| **Bleeding edge** | Every push to `main` also lands on the [`firmware` branch](https://github.com/voxmnemonic/velvet-static/tree/firmware). Untested between releases. |
+| **Bleeding edge** | Every push to `main` also lands on the [`firmware` branch](https://github.com/voxmnemonic/CUdGEL/tree/firmware). Untested between releases. |
 
 > [!WARNING]
 > CUdGEL runs in the FM-1 emulator but **has not yet been confirmed on
@@ -42,7 +42,7 @@ write. It's unofficial and not made by M-VAVE.
    - Windows: unzip, run `M-Flasher.exe`, and if SmartScreen warns, click **More info → Run anyway**.
    - macOS: drag it to Applications, then **System Settings → Privacy & Security → Open Anyway**.
    - Linux: install the `.deb` / `.rpm` (or unpack the `.tar.gz`) and run it as yourself, not with `sudo`.
-2. **Download CUdGEL**: the `.fwsc` from [the latest release](https://github.com/voxmnemonic/velvet-static/releases/latest).
+2. **Download CUdGEL**: the `.fwsc` from [the latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest).
 3. **Connect the FM-1** with a USB **data** cable, straight into the computer (no hub), and switch it on.
 4. **Enter download mode:** click **DOWNLOAD MODE** in M-Flasher.
    (If you've installed m-bootloader, you can instead hold **REC** while powering on.)
@@ -87,11 +87,11 @@ Full controls: **[docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)**.
 - **Your stock samples and projects:** CUdGEL keeps its saves in the first sectors of the stock sample area, so saving overwrites part of it. The full-flash backup in step 5 brings everything back.
 - **Don't upload samples with the M-VAVE workbench** while CUdGEL is installed: it overwrites CUdGEL's saves.
 - **Nothing autosaves.** Press SAVE before you power off.
-- **Newer FM-1 units** (M-VAVE logo on the front) use a different flash chip. If yours is one, please [report how it goes](https://github.com/voxmnemonic/velvet-static/issues).
+- **Newer FM-1 units** (M-VAVE logo on the front) use a different flash chip. If yours is one, please [report how it goes](https://github.com/voxmnemonic/CUdGEL/issues).
 
 ## Problems, ideas, recordings
 
-Open an [issue](https://github.com/voxmnemonic/velvet-static/issues). Include
+Open an [issue](https://github.com/voxmnemonic/CUdGEL/issues). Include
 your FM-1 revision, the firmware file name, and what you saw on screen.
 
 ## For developers
@@ -101,8 +101,9 @@ Building from source, the CI pipeline, tests and how releases are cut:
 
 ## License
 
-GPL-3.0-only WITH the FM1 SDK linking exception, matching fm1_open
-([LICENSE.md](LICENSE.md)). M-VAVE's binary SDK keeps its own terms (fm1_open's
+CUdGEL is Copyright (C) 2026 Vox (VoXTECH), under GPL-3.0-only WITH the FM1
+SDK linking exception, matching fm1_open ([LICENSE.md](LICENSE.md)). What
+comes from where: [LICENSING.md](LICENSING.md). M-VAVE's binary SDK keeps its own terms (fm1_open's
 `THIRD_PARTY.md`, included with every release). Source for every release is
 the tagged commit in this repo.
 

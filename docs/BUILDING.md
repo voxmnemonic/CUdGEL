@@ -26,26 +26,57 @@ SHA-256 and unpacked with innoextract (the installer never runs).
 
 | Trigger | What gets published |
 |---|---|
+| Pull request | Nothing. Runs the host tests (`test` job, Linux) and a full firmware build, so a change that breaks a test or no longer fits in flash shows up red before it is merged. The build's summary shows the image size and bytes of flash left |
 | Push to `main` | `CUdGEL-FM1-v1.fwsc` force-pushed to the `firmware` branch (with an emulator link in its README), and GitHub Pages if enabled (*Settings → Pages → Source: GitHub Actions*) |
 | Manual run (*Actions → Build firmware → Run workflow*) on another branch | The same file on the `firmware-preview` branch, to try a branch before merging |
 | Push a tag `v*` | A **GitHub Release** with `CUdGEL-FM1-<tag>.fwsc`, `SHA256SUMS.txt`, `LICENSE.md`, fm1_open's `THIRD_PARTY.md`, and install notes. Tags with a hyphen (`v1.1.0-beta1`) become pre-releases |
 
 Every run also uploads a `diag-<sha>` artifact (link map, symbol sizes,
-audio-path disassembly) and the raw build as `velvet-static-<sha>`.
+audio-path disassembly) and the raw build as `cudgel-<sha>`.
 
 ## Cutting a release
 
+Versions follow `vMAJOR.MINOR.PATCH`: a bug fix bumps PATCH (v1.0.1), a small
+new feature bumps MINOR (v1.1.0). A change that makes old saves unloadable
+would be MAJOR; avoid it (see "Saves" below). Each part is a single digit
+(0-9), because the version also has to fit fm1_open's `V01`..`V999` format.
+
+The version lives in one place, the [`VERSION`](../VERSION) file. From it,
+`tools/assemble_firmware.sh` sets:
+
+| | Format | 1.1.0 gives |
+|---|---|---|
+| Version shown on the boot screen | `X.Y.Z` | `1.1.0` |
+| fm1_open release version | `V` + `XYZ` | `V110` |
+| Update identity (what the FM-1 reports to M-Flasher, the M-VAVE workbench and other installers) | `FM-1_84XYYZZ` | `FM-1_8410100` |
+
+fm1_open's build only accepts identities of the form `FM-1_8` plus six
+digits. M-VAVE's own open builds use `FM-1_80000NN` (V14 is `FM-1_8000014`)
+and several community firmwares use `FM-1_8XXYYZZ` (`FM-1_801....` for their
+1.x), so CUdGEL uses the `84` band. That way an installer can tell CUdGEL
+from stock fm1_open (before v1.1.0 it reported `FM-1_8000014` too, so M-VAVE's
+workbench took it for stock V14) and see which CUdGEL version is installed.
+The release job refuses a tag that doesn't match `VERSION`.
+
 1. Make sure `main` builds green and the firmware has been tried in the
    emulator (and on hardware if you can).
-2. Add a section to [CHANGELOG.md](../CHANGELOG.md) headed with the version,
-   e.g. `## v1.0.0`. The release job uses that section as the release notes.
-3. Tag and push:
-   ```sh
-   git tag -a v1.0.0 -m "CUdGEL v1.0.0"
-   git push origin v1.0.0
-   ```
-4. The **release** job attaches the files. The README's
-   [Releases → Latest](https://github.com/voxmnemonic/velvet-static/releases/latest)
+2. Set [`VERSION`](../VERSION) to the new number (e.g. `1.0.1`, no `v`). In
+   [CHANGELOG.md](../CHANGELOG.md), rename `## Unreleased` to the version,
+   e.g. `## v1.0.1`, and start a fresh empty `## Unreleased` above it. The
+   release job uses that section as the release notes.
+3. Tag it, either way works:
+   - **On GitHub:** *Releases → Draft a new release → Choose a tag →* type
+     `v1.0.1` *→ Create new tag on publish*, target `main`, title
+     `CUdGEL v1.0.1`, leave the notes empty, **Publish**.
+   - **From a terminal:**
+     ```sh
+     git tag -a v1.0.1 -m "CUdGEL v1.0.1"
+     git push origin v1.0.1
+     ```
+   The tag must start with `v`, or the release job doesn't run.
+4. The **release** job attaches the files (and the notes, if they were left
+   empty). The README's
+   [Releases → Latest](https://github.com/voxmnemonic/CUdGEL/releases/latest)
    link then points at it with no edits needed.
 
 ## Building by hand
@@ -54,8 +85,8 @@ On Windows with JieLi toolchain 2.5.3 (see fm1_open's README for the
 download and checksum):
 
 ```powershell
-sh tools/assemble_firmware.sh build/fm1-velvet-static   # in WSL or Git Bash
-cd build/fm1-velvet-static
+sh tools/assemble_firmware.sh build/fm1-cudgel   # in WSL or Git Bash
+cd build/fm1-cudgel
 ./sdk/Build.ps1 -FirmwareOnly -Toolchain 'C:\JL\pi32'
 # -> build/dx7/generated/FM1_OFFICIAL_OPEN.fwsc
 ```
@@ -74,10 +105,29 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 
 ## Limits to keep in mind
 
-- Flash is nearly full: the image must stay under 453,921 bytes, with about 1 KB left (452,940 bytes as of the IRON LITURGY demo). Free something before adding a big feature.
+- **Flash is full.** The image must stay under 453,921 bytes. v1.0.0 was 453,836 bytes (85 bytes left); every build's summary shows what is left now. Any new feature has to free flash first (shorter strings, a smaller table, dropping a rarely used screen element).
+- **RAM:** boot needs about 117 KB of free heap; the build summary shows the heap.
 - Integer and fixed-point maths only. A float in the audio interrupt froze the device.
 - `vs_render` and its helpers must stay in RAM (`FM1_AUDIO_CODE`); check `ram-check.txt` in the build output.
-- The update identity is still fm1_open's `FM-1_8000014`. Pick a distinct one before wide distribution so installers can tell CUdGEL apart from stock fm1_open builds.
+- **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (12 since the punch-in lane), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_synth_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
+- **Update identity:** `FM-1_84XYYZZ`, from `VERSION` (see "Cutting a release"). Don't reuse fm1_open's `FM-1_80000NN`.
+
+## Maintenance workflow
+
+CUdGEL is in maintenance: bug fixes and small features, one at a time.
+
+1. Start a branch from the latest `main`, one fix or feature per branch and pull request.
+2. Run `tools/run_tests.sh` before pushing. If a change is meant to alter the
+   sound, update the golden checksums in that script in the same commit and say
+   why in the PR. If a screen changes, regenerate the guide's pictures with
+   `tools/doc_screens.sh` and update [HOW-TO-PLAY.md](HOW-TO-PLAY.md).
+3. Add a line under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md),
+   written for players.
+4. Open the PR. CI runs the tests and builds the firmware; check the flash
+   bytes left in the build summary. To try a branch's firmware in the emulator
+   first, run *Actions → Build firmware → Run workflow* on the branch and open
+   the file from the `firmware-preview` branch.
+5. Squash-merge, then cut a release when there's something worth shipping.
 
 ## License obligations when distributing
 
@@ -86,4 +136,4 @@ fm1_open's `THIRD_PARTY.md` with builds (the release job does) and point
 to the corresponding source, which is the tagged commit. If you ever build with
 `Build.ps1 -Package` (which also makes a web update page), fm1_open requires
 `FM1_SOURCE_URL` set to the matching source archive, e.g. the tag's
-`https://github.com/voxmnemonic/velvet-static/archive/refs/tags/<tag>.zip`.
+`https://github.com/voxmnemonic/CUdGEL/archive/refs/tags/<tag>.zip`.

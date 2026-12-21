@@ -921,7 +921,13 @@ static void draw_boot(uint32_t now)
         x += 4;
     }
     splat(60, 70, 40, 60); splat(190, 120, 40, 50);
+    /* The device build knows its version (VERSION, via fm1_open's version.h);
+     * the host tests and the browser preview don't, so their pictures stay put. */
+#ifdef VS_FW_VERSION
+    vs_gfx_text_center(VS_W / 2, 176, "by VoXTECH  v" VS_FW_VERSION, BG, 1);
+#else
     vs_gfx_text_center(VS_W / 2, 176, "by VoXTECH", BG, 1);
+#endif
     if (t > 1900u) {                                         /* bleeding away */
         uint32_t bt = t - 1900u;
         uint8_t col[VS_H];
