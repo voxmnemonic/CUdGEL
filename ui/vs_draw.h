@@ -421,16 +421,19 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     top(head, now);
     int bw = icon >= 0 ? 184 : VS_W;                     /* the category, as a solid band */
     vs_gfx_rect(0, 18, bw, 30, INK);
-    vs_gfx_text_bold(6, 22, group, BG, vs_gfx_text_bold_width(group, 3) > bw - 60 ? 2 : 3);
+    /* where it sits among the categories, as 4/9 beside the eyes; the name
+     * drops to the smaller size when it would reach the number */
+    int room = bw - 60;
+    if (gn > 1) {
+        char n[8], m[4];
+        sint(n, gi + 1, 1); scat(n, "/", sizeof n); sint(m, gn, 1); scat(n, m, sizeof n);
+        bold_right(bw - 52, 27, n, BG, 1);
+        room = bw - 88;
+    }
+    int big = vs_gfx_text_bold_width(group, 3) <= room;
+    vs_gfx_text_bold(6, big ? 22 : 26, group, BG, big ? 3 : 2);
     banner_eyes(bw - 48, 18, 48, 0, now);
     banner_rot(18, 48, bw);
-    if (gn > 1) {                                           /* where it sits among the categories */
-        int dx = bw - 52 - gn * 7;
-        for (int i = 0; i < gn; ++i) {
-            if (i == gi) vs_gfx_rect(dx + i * 7, 29, 5, 9, BG);
-            else vs_gfx_rect(dx + i * 7 + 1, 36, 3, 2, BG);
-        }
-    }
     if (icon >= 0) icon_box(icon, r, now, 190, 18, 46, 30);
     vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
     bold_right(VS_W - 4, 52, "K1-K4 TURN", INK, 1);
