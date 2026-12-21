@@ -268,10 +268,16 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -eu
+          # The firmware's own version (VERSION: boot screen, update identity) must match the tag.
+          want="v$(tr -d '[:space:]' < VERSION)"
+          if [ "${TAG%%-*}" != "$want" ]; then
+            echo "::error::tag ${TAG} does not match VERSION (${want}). Set VERSION to the release number, merge, then tag."
+            exit 1
+          fi
           mkdir rel
           fw="CUdGEL-FM1-${TAG}.fwsc"
           cp "out/${FW_NAME}" "rel/${fw}"
-          cp LICENSE.md rel/
+          cp LICENSE.md LICENSING.md rel/
           if [ -f out/THIRD_PARTY.md ]; then cp out/THIRD_PARTY.md rel/; fi
           (cd rel && sha256sum "${fw}" > SHA256SUMS.txt)
           sha=$(cut -d' ' -f1 rel/SHA256SUMS.txt)
@@ -294,7 +300,7 @@ jobs:
             echo
             echo '> Custom firmware, flashed at your own risk. Back up first. Not affiliated with M-VAVE.'
             echo
-            echo 'GPL-3.0 with the FM1 SDK linking exception: the source is this tag (archives below); LICENSE.md and THIRD_PARTY.md are attached.'
+            echo 'GPL-3.0 with the FM1 SDK linking exception: the source is this tag (archives below); LICENSE.md, LICENSING.md and THIRD_PARTY.md are attached.'
           } >> notes.md
 
           pre=''

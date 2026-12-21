@@ -19,6 +19,8 @@ small features, one per branch and pull request. Read docs/BUILDING.md first.
 - Screen or control changed: update docs/HOW-TO-PLAY.md and regenerate its
   pictures with `tools/doc_screens.sh`.
 - Add a player-facing line under `## Unreleased` in CHANGELOG.md.
+- The version is the `VERSION` file only; it sets the boot screen text and the
+  update identity `FM-1_84XYYZZ` (docs/BUILDING.md). Bump it when releasing.
 - Keep the name spelled **CUdGEL** and the tagline **by VoXTECH**.
 
 ## Builds

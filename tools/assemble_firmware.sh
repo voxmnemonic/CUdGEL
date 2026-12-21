@@ -35,7 +35,7 @@ cp "$HERE/firmware/screen.c" "$OUT/app/screen.c"
 printf '\n/* Panel UI, compiled here for -Oz (see assemble_firmware.sh) */\n#include "velvet/vs_ui_unit.h"\n' >> "$OUT/app/screen.c"
 
 # 3. Audio: render CUdGEL instead of the stock instrument
-"$PY" - "$OUT" <<'PY'
+"$PY" - "$OUT" "$HERE/VERSION" <<'PY'
 import sys, pathlib
 root = pathlib.Path(sys.argv[1])
 
@@ -68,9 +68,26 @@ patch("app/midi_router.c", [
      "void fm1_app_midi_received(unsigned source, const uint8_t *m, size_t n)\n{"),
     ("    (void)fm1_midi_post(m, n);\n", "    vs_device_midi(m, n);\n"),
 ])
+# Version and update identity, both from the VERSION file (X.Y.Z):
+#   FM1_RELEASE_VERSION  "V" + X Y Z      1.1.0 -> V110   (Build.ps1 accepts V01..V999)
+#   FM1_UPDATE_PRODUCT   FM-1_84XYYZZ     1.1.0 -> FM-1_8410100
+# Build.ps1 only accepts FM-1_8 + six digits. M-VAVE's own open builds use
+# FM-1_80000NN (V14 = FM-1_8000014) and several community firmwares FM-1_8XXYYZZ
+# (FM-1_801....), so CUdGEL takes the "4" band: installers can then tell it apart
+# from stock and see which CUdGEL version is on the FM-1. See docs/BUILDING.md.
+import re
+ver = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8').strip()
+m = re.fullmatch(r"(\d)\.(\d)\.(\d)", ver)
+if not m:
+    sys.exit(f"VERSION must be X.Y.Z with single digits (V{{XYZ}} must fit V01..V999), got {ver!r}")
+x, y, z = (int(g) for g in m.groups())
+release = f"V{x}{y}{z}"
+product = f"FM-1_84{x}{y:02d}{z:02d}"
 patch("app/version.h", [
-    ('#define FM1_RELEASE_VERSION "V14"', '#define FM1_RELEASE_VERSION "V01"'),  # Build.ps1 accepts V01..V999
+    ('#define FM1_RELEASE_VERSION "V14"', f'#define FM1_RELEASE_VERSION "{release}"'),
+    ('#define FM1_UPDATE_PRODUCT "FM-1_8000014"', f'#define FM1_UPDATE_PRODUCT "{product}"\n#define VS_FW_VERSION "{ver}"   /* the boot screen shows it */'),
 ])
+print(f"version {ver}: {release}, update identity {product}")
 print("patched audio.c, midi_router.c, version.h")
 PY
 
