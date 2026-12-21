@@ -25,6 +25,8 @@
 #define VS_TRACKS      8
 #define VS_MAX_STEPS   64
 #define VS_PATTERNS    16
+#define VS_SYNTH_T     2   /* BASS: the mini-synth */
+#define VS_SYN2_T      6   /* 2OSC: two oscillators and a wavefolder, on the old PLCK track */
 
 /* ---- Per-track sound parameters (all stored as 0..127), 9 pages of 4 ---- */
 enum vs_param {

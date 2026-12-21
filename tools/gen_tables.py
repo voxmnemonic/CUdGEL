@@ -52,18 +52,28 @@ t.append(f"#define VS_DUCK_REL_Q30 {round(0.9997 * Q30)}u\n")
 t.append(f"#define VS_STOP_MUL_Q30 {round(0.9985 * Q30)}u\n")
 
 # ---- waveshapes (audio context: must live in RAM) ----
-# A quarter of the 1024-step sine, in flash: the engine unfolds it into a
-# full turn in RAM at boot (sin_unfold), which gives exactly these values.
+# The 1024-step sine: the engine works out a quarter at boot (sin_unfold) by
+# rotating a Q30 vector, then mirrors it. Check that it gives exactly these.
 full = [round(math.sin(2 * math.pi * i / 1024) * 32767) for i in range(1025)]
 assert all(full[512 - i] == full[i] for i in range(513)) and all(full[512 + i] == -full[i] for i in range(513))
-t.append(arr("tab_sin_quarter_q15", "int16_t", full[:257], per_line=16))
+C, S = round(math.cos(2 * math.pi / 1024) * Q30), round(math.sin(2 * math.pi / 1024) * Q30)
+assert (C, S) == (1073721611, 6588356)
+c, s = Q30, 0
+for i in range(257):
+    assert (s * 32767 + (1 << 29)) >> 30 == full[i], ("sin", i)
+    c, s = (c * C - s * S + (1 << 29)) >> 30, (s * C + c * S + (1 << 29)) >> 30
 def soft(x):
     if x >= 3: return 1.0
     return x * (27 + x * x) / (27 + 9 * x * x)
-# soft(x) for x in [0, 4], 256 steps (+1 guard), Q24
-t.append(arr("tab_soft_q24", "int32_t", [round(soft(4 * i / 256) * Q24) for i in range(258)], audio=True, per_line=8))
-# sqrt(x) for x in [0, 1], 256 steps (+1 guard), Q24
-t.append(arr("tab_sqrt_q24", "int32_t", [round(math.sqrt(i / 256) * Q24) for i in range(258)], audio=True, per_line=8))
+# soft(x) for x in [0, 4] and sqrt(x) for x in [0, 1], 256 steps (+1 guard), Q24:
+# the engine works these out at boot (sin_unfold) in integers, which saves
+# 2 KB of flash. Check that its integer forms match the float ones exactly.
+for i in range(258):
+    den = 110592 + 9 * i * i
+    got = (1 << 24) if i >= 192 else (((i * (110592 + i * i)) << 19) + den) // (2 * den)
+    assert got == round(soft(4 * i / 256) * Q24), ("soft", i)
+    n = i << 40; r = math.isqrt(n); r += n - r * r > r
+    assert r == round(math.sqrt(i / 256) * Q24), ("sqrt", i)
 # 8-bit companded delay: the decode, round((q / 127)^2 * Q24) with q's sign, is
 # computed in the engine (dly_dec) rather than looked up: it saves 1 KB of RAM.
 # Check that the integer form there matches it for every code.

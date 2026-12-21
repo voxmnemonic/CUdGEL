@@ -7,6 +7,11 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.2.0
+
+- Every sound (ENV) and FX page has a small live picture next to its name, drawn from its four knobs: hits, pitch drops, waveforms, the filter, envelopes, echoes, reverb tails and crush. DIRT and M.DIRT keep their curves.
+- The sound (ENV) and FX banners show which page you are on as a number (4/9) instead of dots, so long names like FILTER and REVERB no longer run into them.
+
 ## v1.1.0
 
 - The FM-1 now identifies itself as CUdGEL (update identity `FM-1_8410100`) instead of as M-VAVE's stock open firmware, so flashing tools can tell them apart. The boot screen shows the version.

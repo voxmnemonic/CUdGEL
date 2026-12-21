@@ -142,12 +142,120 @@ static void hits_update(uint32_t now)
 }
 static int hit_flash(int t, uint32_t now) { return hit_at[t] && now - hit_at[t] < 90u; }
 
-static void curve_box(int track, int x0, int y0, int w, int h)
+struct row { const char *name; char value[12]; int v, max, locked; };
+
+/* --- the live icon beside a sound or FX page's band: what its four knobs
+ * are doing, redrawn every frame from the values shown (locks included).
+ * DIRT and M.DIRT plot the engine's own shaper; every other page runs a tiny
+ * picture voice (an envelope, two oscillators, noise, echoes, a crusher)
+ * set up from its four values, or draws the filter's response. --- */
+enum { IK_BODY, IK_SHAPE, IK_FM, IK_NOISE, IK_HIT, IK_DIRT, IK_GRIT, IK_SEND, IK_OUT,
+       IK_OSC, IK_FILTER, IK_ADSR, IK_SGRIT, IK_OSC2, IK_FOLD,
+       IK_CHORUS, IK_DELAY, IK_REVERB, IK_MDIRT, IK_OUTPUT };
+static const uint8_t syn_icon[2][9] = {
+    { IK_OSC, IK_FM, IK_FILTER, IK_ADSR, IK_ADSR, IK_DIRT, IK_SGRIT, IK_SEND, IK_OUT },
+    { IK_OSC, IK_OSC2, IK_FILTER, IK_ADSR, IK_ADSR, IK_FOLD, IK_DIRT, IK_SEND, IK_OUT } };
+static int icon_wave(int w, int p)              /* one turn = 256, out +-100 */
+{
+    p &= 255;
+    if (w == 1) return (p - 128) * 25 / 32;      /* saw */
+    if (w == 2) return p & 128 ? -80 : 80;       /* square */
+    if (w == 3) return 100;                      /* level: an envelope alone */
+    int x = p & 127, y = x * (128 - x) / 41;    /* sine, near enough */
+    return p & 128 ? -y : y;
+}
+/* The picture voice's settings, and what each page's knobs set them to: a
+ * table rather than code, which keeps the whole thing in a few hundred bytes. */
+enum { P_AMP, P_F, P_F2, P_W1, P_W2, P_M2, P_SW, P_SWD, P_DEC, P_ATK, P_HOLD, P_SUS, P_RELAT, P_REL,
+       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_FOLD, P_DRV, P_ECHO,
+       P_EFB, P_CLICK, P_UNI, P_JIT, P_AJIT, NP };
+static const int16_t icon_def[NP] = { 100, 192, 96, 0, 0, 0, 0, 256, 250, 0, 0, 0, 64, 256,
+                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 0, 0, 256, 0, 0, 0, 0 };
+/* one setting: knob (K1-K4, or 4: none) times mul, shifted, plus add (bit 3 of
+ * sh: add to what an earlier entry set; bit 4: add is doubled) */
+struct icon_op { uint8_t dk, mul, sh, add; };
+#define IO(dst, k, mul, sh, add) { (uint8_t)((dst) | (k) << 5), (uint8_t)(int8_t)(mul), (uint8_t)((sh) | ((add) > 255 ? 16 : 0)), (uint8_t)((add) > 255 ? (add) / 2 : (add)) }
+#define IC(dst, v) IO(dst, 4, 0, 0, v)
+#define IDK(dst, k) IO(dst, k, 40, 7, 216)     /* a decay knob, as a per-point multiplier (Q8) */
+static const struct icon_op icon_ops[] = {
+    /* BODY   */ IO(P_F, 0, 4, 0, 64), IDK(P_DEC, 1), IO(P_SW, 2, 8, 0, 0), IDK(P_SWD, 3),
+    /* SHAPE  */ IO(P_HOLD, 0, 1, 2, 0), IO(P_M2, 1, 1, 0, 0), IO(P_CLICK, 2, 1, 0, 0), IO(P_IDX, 3, 1, 0, 0), IC(P_RAT, 48), IC(P_DEC, 248),
+    /* FM     */ IC(P_F, 128), IO(P_RAT, 0, 45, 5, 4), IO(P_IDX, 1, 2, 0, 0), IDK(P_FDEC, 2), IO(P_FB, 3, 1, 0, 0), IC(P_DEC, 252),
+    /* NOISE  */ IO(P_AMP, 0, 100, 7, 0), IC(P_NZ, 128), IO(P_NZT, 1, 3, 7, 0), IDK(P_DEC, 2), IO(P_SM, 3, 15, 3, 16),
+    /* HIT    */ IC(P_F, 160), IC(P_ECHO, 32), IO(P_EFB, 2, 1, 0, 256), IC(P_AMP, 64), IO(P_AJIT, 3, 42, 7, 1), IO(P_CLICK, 0, 3, 2, 0), IO(P_HOLD, 1, 10, 7, 0), IC(P_DEC, 226),
+    /* DIRT   */
+    /* GRIT   */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_SM, 2, 7, 2, 32), IO(P_MIX, 3, 1, 0, 1),
+    /* SEND   */ IC(P_F, 256), IO(P_DEC, 2, 1, 2, 220), IC(P_CLICK, 100), IC(P_ECHO, 16), IO(P_EFB, 1, 2, 0, 0), IO(P_NZ, 2, 1, 0, 0), IO(P_IDX, 0, 1, 1, 0), IC(P_RAT, 2),
+    /* OUT    */ IO(P_AMP, 0, 100, 7, 0), IO(P_RELAT, 3, 1, 1, 4), IC(P_REL, 120),
+    /* OSC    */ IO(P_W1, 0, 3, 7, 0), IO(P_F, 1, 2, 0, 96), IO(P_F2, 1, 1, 0, 48), IO(P_M2, 2, 1, 0, 0), IO(P_AMP, 3, 1, 2, 70), IC(P_DEC, 256),
+    /* FILTER */
+    /* ADSR   */ IC(P_UNI, 1), IC(P_W1, 3), IO(P_ATK, 0, 21, 7, 1), IDK(P_DEC, 1), IO(P_SUS, 2, 2, 0, 0), IC(P_RELAT, 44), IDK(P_REL, 3),
+    /* SGRIT  */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_MIX, 2, 1, 0, 1), IO(P_JIT, 3, 1, 2, 1),
+    /* OSC2   */ IC(P_F, 96), IO(P_W2, 0, 3, 7, 0), IO(P_F2, 1, 3, 0, 48), IO(P_F2, 2, 1, 2 | 8, 0), IO(P_M2, 3, 1, 0, 0), IC(P_DEC, 256),
+    /* FOLD   */ IC(P_F, 96), IO(P_FOLD, 0, 2, 0, 64), IO(P_IDX, 1, 1, 0, 0), IO(P_ATK, 2, 21, 7, 1), IDK(P_DEC, 3),
+    /* CHORUS */ IC(P_F, 128), IO(P_IDX, 1, 1, 0, 0), IO(P_RAT, 0, 1, 4, 1), IO(P_AMP, 3, 1, 1, 40),
+    /* DELAY  */ IC(P_F, 256), IC(P_DEC, 180), IC(P_CLICK, 100), IO(P_ECHO, 0, 25, 7, 6), IO(P_EFB, 1, 3, 1, 64), IO(P_SM, 2, 7, 2, 32), IO(P_DRV, 3, 2, 0, 0),
+    /* REVERB */ IC(P_NZ, 128), IDK(P_DEC, 0), IO(P_SM, 1, -3, 1, 256), IO(P_RELAT, 2, -1, 1, 64), IC(P_REL, 100), IO(P_AMP, 3, 70, 7, 30), IC(P_CLICK, 100),
+    /* M.DIRT */
+    /* OUTPUT */ IC(P_F, 64), IC(P_DEC, 256), IO(P_AMP, 3, 100, 7, 0), IO(P_BITS, 0, 5, 4, 0), IO(P_SM, 1, 7, 2, 32), IO(P_MIX, 2, 1, 0, 1),
+};
+/* where each page's entries start, in IK_ order, and the end */
+static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 52, 59, 65, 71, 76, 80, 87, 94, 94, 100 };
+_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 100 && sizeof icon_op0 == IK_OUTPUT + 2, "icon_op0 out of step with icon_ops");
+
+static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
+{
+    if (k == IK_FILTER) {                       /* the response, swept live by ENV AMT */
+        int cp = r[0].v / 2 + (r[2].v - 64) * (63 - (int)(now / 16u % 64u)) / 128;
+        for (int i = 0; i < 64; ++i) {
+            int dd = i - cp, y = 40 - (dd > 0 ? dd * 7 : 0) + r[1].v * 60 / 127 * 4 / (4 + (dd < 0 ? -dd : dd));
+            o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
+        }
+        return;
+    }
+    int P[NP];
+    for (int i = 0; i < NP; ++i) P[i] = icon_def[i];
+    for (int j = icon_op0[k]; j < icon_op0[k + 1]; ++j) {
+        const struct icon_op *op = &icon_ops[j];
+        int src = op->dk >> 5, v = (src < 4 ? r[src].v * (int8_t)op->mul >> (op->sh & 7) : 0) + (op->add << (op->sh >> 4));
+        P[op->dk & 31] = (op->sh & 8 ? P[op->dk & 31] : 0) + v;
+    }
+    if (P[P_RELAT] < 5) P[P_RELAT] = 64;        /* OUT's GATE at 0: no gate */
+    int amp = P[P_AMP] - (int)(P[P_AJIT] ? vs_gfx_rand() % (unsigned)P[P_AJIT] : 0u),
+        f = P[P_F] + (int)(P[P_JIT] ? vs_gfx_rand() % (unsigned)P[P_JIT] : 0u),
+        bits = P[P_NZT] == 1 ? 40 : P[P_BITS], echo = P[P_ECHO], atk = P[P_ATK], sus = P[P_SUS];
+    int e = atk ? 0 : 256, ie = 256, se = 256, p1 = (int)(now / 4u), p2 = 0, pm = 0, prev = 0, lp = 0, hx = 0, g = 256, t0 = 0;
+    uint32_t rng = 0x2545f491u + (now / 120u) * 2654435761u;
+    for (int i = 0; i < 64; ++i) {
+        if (echo && i && i % echo == 0) { g = g * P[P_EFB] >> 8; e = 256; t0 = i; }
+        if (i < atk) e = (i + 1) * 256 / atk;
+        else if (i >= P[P_RELAT]) e = e * P[P_REL] >> 8;
+        else if (i >= atk + P[P_HOLD] + t0) e = sus + ((e - sus) * P[P_DEC] >> 8);
+        int m = P[P_IDX] * ie >> 8; ie = ie * P[P_FDEC] >> 8;
+        pm += f * P[P_RAT] >> 4; p1 += f + (P[P_SW] * se >> 8); se = se * P[P_SWD] >> 8; p2 += P[P_F2];
+        int x = icon_wave(P[P_W1], (p1 >> 4) + m * icon_wave(0, (pm >> 4) + (P[P_FB] * prev >> 7)) / 100);
+        if (P[P_M2]) x = (x * (128 - P[P_M2]) + icon_wave(P[P_W2], p2 >> 4) * P[P_M2]) >> 7;
+        rng = rng * 1103515245u + 12345u;
+        if (P[P_NZ]) { int n = ((int)(rng >> 24) - 128) * 25 / 32; x = P[P_NZT] == 2 ? x * n / 100 : (x * (128 - P[P_NZ]) + n * P[P_NZ]) >> 7; }
+        if (P[P_FOLD]) { x = x * (P[P_FOLD] + (e * P[P_IDX] >> 8)) >> 6; while (x > 100 || x < -100) x = (x > 0 ? 200 : -200) - x; }
+        if (P[P_DRV]) { x = x * (64 + P[P_DRV]) >> 6; x = x > 100 ? 100 : x < -100 ? -100 : x; }
+        int cl = x;
+        if (i % P[P_SH] == 0) hx = x;
+        x = bits > 1 ? hx / bits * bits : hx;
+        x = cl + ((x - cl) * P[P_MIX] >> 7);
+        lp += (x - lp) * P[P_SM] >> 8; x = lp; prev = x;
+        int y = (x * (P[P_FOLD] ? 256 : e) >> 8) * g >> 8;
+        y = y * amp / 100 + (i == t0 ? P[P_CLICK] * g >> 8 : 0);
+        if (P[P_UNI]) y = y * 2 - 100;
+        o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
+    }
+}
+static void icon_box(int k, const struct row *r, uint32_t now, int x0, int y0, int w, int h)
 {
     frame2(x0, y0, w, h, INK);
-    vs_curve_request(track);
     int8_t pts[64];
-    (void)vs_curve_read(pts);
+    if (k == IK_DIRT || k == IK_MDIRT) { vs_curve_request(k == IK_DIRT ? ui.track : -1); (void)vs_curve_read(pts); }
+    else icon_pts(k, r, now, pts);
     int mid = y0 + h / 2, lx = -1, ly = 0;
     for (int i = 0; i < 64; ++i) {
         int x = x0 + 4 + i * (w - 9) / 63;
@@ -155,6 +263,7 @@ static void curve_box(int track, int x0, int y0, int w, int h)
         if (lx >= 0) { vs_gfx_line(lx, ly, x, y, INK); vs_gfx_line(lx, ly + 1, x, y + 1, INK); }
         lx = x; ly = y;
     }
+    if (k == IK_OUT) vs_gfx_rect(x0 + 3 + r[1].v * (w - 9) / 127, y0 + h - 4, 3, 2, INK);   /* PAN */
 }
 static void knob_card(uint32_t now);
 
@@ -306,24 +415,26 @@ static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
  * One category at a time, named big; only its four parameters, one row per
  * knob (K1-K4 turn them directly); the row turned last is inverted. ENV (FX)
  * and OCT+ step to the next category, OCT- back. */
-struct row { const char *name; char value[12]; int v, max, locked; };
 
-static void category(const char *head, const char *group, int gi, int gn, const struct row *r, int curve, uint32_t now)
+static void category(const char *head, const char *group, int gi, int gn, const struct row *r, int icon, uint32_t now)
 {
     top(head, now);
-    int bw = curve != -2 ? 184 : VS_W;                     /* the category, as a solid band */
+    int bw = icon >= 0 ? 184 : VS_W;                     /* the category, as a solid band */
     vs_gfx_rect(0, 18, bw, 30, INK);
-    vs_gfx_text_bold(6, 22, group, BG, vs_gfx_text_bold_width(group, 3) > bw - 60 ? 2 : 3);
+    /* where it sits among the categories, as 4/9 beside the eyes; the name
+     * drops to the smaller size when it would reach the number */
+    int room = bw - 60;
+    if (gn > 1) {
+        char n[8], m[4];
+        sint(n, gi + 1, 1); scat(n, "/", sizeof n); sint(m, gn, 1); scat(n, m, sizeof n);
+        bold_right(bw - 52, 27, n, BG, 1);
+        room = bw - 88;
+    }
+    int big = vs_gfx_text_bold_width(group, 3) <= room;
+    vs_gfx_text_bold(6, big ? 22 : 26, group, BG, big ? 3 : 2);
     banner_eyes(bw - 48, 18, 48, 0, now);
     banner_rot(18, 48, bw);
-    if (gn > 1) {                                           /* where it sits among the categories */
-        int dx = bw - 52 - gn * 7;
-        for (int i = 0; i < gn; ++i) {
-            if (i == gi) vs_gfx_rect(dx + i * 7, 29, 5, 9, BG);
-            else vs_gfx_rect(dx + i * 7 + 1, 36, 3, 2, BG);
-        }
-    }
-    if (curve != -2) curve_box(curve, 190, 18, 46, 30);
+    if (icon >= 0) icon_box(icon, r, now, 190, 18, 46, 30);
     vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
     bold_right(VS_W - 4, 52, "K1-K4 TURN", INK, 1);
     for (int k = 0; k < 4; ++k) {
@@ -361,7 +472,8 @@ static void draw_sound(uint32_t now)
         vs_value_format((unsigned)ui.track, (unsigned)p, val, r[k].value);
         r[k].v = val; r[k].max = 127;
     }
-    category(head, group, ui.sound_page, N_SOUND, r, ui.sound_page == 5 || ui.sound_page == 6 ? ui.track : -2, now);
+    category(head, group, ui.sound_page, N_SOUND, r,
+             ui.track == VS_SYNTH_T || ui.track == VS_SYN2_T ? syn_icon[ui.track == VS_SYN2_T][ui.sound_page] : ui.sound_page, now);
 }
 
 static void draw_fx(uint32_t now)
@@ -373,7 +485,7 @@ static void draw_fx(uint32_t now)
         r[k].name = vs_mparam_name((unsigned)p); vs_mparam_format((unsigned)p, r[k].value);
         r[k].v = s->mparam[p]; r[k].max = 127; r[k].locked = 0;
     }
-    category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, ui.fx_page >= 3 ? -1 : -2, now);
+    category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, IK_CHORUS + ui.fx_page, now);
 }
 
 static void draw_glo(uint32_t now)

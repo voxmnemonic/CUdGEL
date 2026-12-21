@@ -49,7 +49,7 @@ The knobs shape the selected track right from the grid: **K1** drive, **K2** dis
 
 <img src="screens/sound.png" width="240" alt="The BASS synth's FILTER page: CUTOFF, RES, ENV AMT, ACC>CUT">
 
-The sound page shows the selected track's settings four at a time, one per knob. Press **ENV again** or **OCT+** for the next group, and **OCT−** for the previous one, or turn the main encoder through them. Tap a black key to hear the track while you turn, even when stopped.
+The sound page shows the selected track's settings four at a time, one per knob. A small live picture next to the group's name shows what its four knobs are doing: the hit and its pitch drop, the waveform, the filter, the envelope, the echoes, the crush. It follows the knobs as you turn them, locks included. Press **ENV again** or **OCT+** for the next group, and **OCT−** for the previous one, or turn the main encoder through them. Tap a black key to hear the track while you turn, even when stopped.
 
 | Track | Groups |
 |---|---|
@@ -58,7 +58,7 @@ The sound page shows the selected track's settings four at a time, one per knob.
 | 2OSC (two oscillators and a wavefolder) | OSC, OSC 2, FILTER, F.ENV, AMP, FOLD, DIRT, SEND, OUT |
 
 - **BODY** on the drums: TUNE, DECAY, **P.AMT** and P.DEC. P.AMT is the pitch drop: each hit starts higher (up to 6 octaves, shown as OC) and falls to TUNE in the time P.DEC sets. Turn it up for the deep, booming kick; at 0 the hit stays on one pitch. On BASS and 2OSC the same knob is ENV AMT, how far the filter envelope opens (or closes, below 0) the cutoff.
-- **DIRT** is distortion: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias. A small picture of the curve sits next to the title.
+- **DIRT** is distortion: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias. Its picture is the distortion curve itself.
 - **GRIT** crushes the bits and the sample rate.
 - **SEND** sets how much of the track goes to the chorus, delay and reverb. Turning a send up switches the track's effects on.
 - **OUT** has level, pan, choke group and gate (LENGTH on the synths).
@@ -67,7 +67,7 @@ The sound page shows the selected track's settings four at a time, one per knob.
 
 <img src="screens/fx.png" width="240" alt="The FX DELAY page: TIME 1/8D, FDBK, TONE, DIRT">
 
-All tracks share the effects: **CHORUS**, **DELAY** (synced to the tempo), **REVERB**, **M.DIRT** (distortion on the whole mix) and **OUTPUT**. Press FX again, OCT+/−, or turn the main encoder to move through them.
+All tracks share the effects: **CHORUS**, **DELAY** (synced to the tempo), **REVERB**, **M.DIRT** (distortion on the whole mix) and **OUTPUT**. Press FX again, OCT+/−, or turn the main encoder to move through them. Each has its own live picture too: the chorus wobble, the delay's echoes, the reverb tail, the M.DIRT curve and the crush.
 
 ## Global and song (GLO)
 
