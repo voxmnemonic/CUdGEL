@@ -7,5 +7,6 @@
   "cheat": "https://github.com/voxmnemonic/CUdGEL/blob/main/docs/HOW-TO-PLAY.md",
   "image": "docs/screens/home.png",
   "color": "#EB1E28",
-  "sounds": "licensed: one unused FM voice preset from M-VAVE fm1_open, Apache-2.0"
+  "sounds": "licensed: one unused FM voice preset from M-VAVE fm1_open, Apache-2.0",
+  "verify": "hub-f4653bd9"
 }
