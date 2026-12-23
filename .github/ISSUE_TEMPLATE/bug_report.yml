@@ -6,7 +6,7 @@ body:
     id: firmware
     attributes:
       label: Firmware file
-      description: The .fwsc file name, e.g. CUdGEL-FM1-v1.0.0.fwsc, or "firmware branch" for a development build
+      description: The .fwsc file name, e.g. CUdGEL-FM1-v1.2.0.fwsc, or "firmware branch" for a development build
     validations:
       required: true
   - type: dropdown

@@ -7,12 +7,16 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- The guides cover everything up to v1.2.0: a first five minutes, every knob on every page, all the button combos, the SELECT, ALGORITHM and PRESETS knobs, and what to expect when updating.
+
 ## v1.2.0
 
 - Every sound (ENV) and FX page has a small live picture next to its name, drawn from its four knobs: hits, pitch drops, waveforms, the filter, envelopes, echoes, reverb tails and crush. DIRT and M.DIRT keep their curves.
 - The sound (ENV) and FX banners show which page you are on as a number (4/9) instead of dots, so long names like FILTER and REVERB no longer run into them.
 
 ## v1.1.0
+
+Not released on its own: v1.2.0 includes all of this.
 
 - The FM-1 now identifies itself as CUdGEL (update identity `FM-1_8410100`) instead of as M-VAVE's stock open firmware, so flashing tools can tell them apart. The boot screen shows the version.
 - NEW PROJECT starts from a clean kit: no effect sends, ducking, crush or master dirt, light soft drive, a plain two-saw 2OSC and a gentler BASS.
