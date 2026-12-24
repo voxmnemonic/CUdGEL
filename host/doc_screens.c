@@ -13,9 +13,11 @@ static uint32_t now;
 static struct vs_input in;
 static int32_t audio[256];
 
+static int linked;
 static void tick_ms(unsigned ms)
 {
     for (unsigned t = 0; t < ms; t += 3) {
+        if (linked) { vs_link_alive(); if (now / 3u % 222u == 0) vs_duck_hit(0, 118); }   /* CUdGEL's kick at 90 BPM */
         vs_render(audio, 128); now += 3;
         if (t % 33u == 0) vs_ui_draw(now);
     }
@@ -54,41 +56,43 @@ int main(void)
     used[1] = 1; slot[1] = *vs_state(); memcpy(slot[1].name, "MY FIRST JAM", 12);
     struct vs_ui_hooks h = { f_save, f_slot_save, f_slot_load, f_slot_erase, f_slot_info };
     vs_ui_init(&h);
-    in.knob = 600; in.battery = 630;       /* a nearly full battery */
-    step();
-    now = 4300; step();
+    in.knob = 600; in.battery = 630;
+    step(); tick_ms(3000); shot("boot"); tick_ms(1700); shot("boot2");
+    now = 9600; step(); linked = 1;
 
-    tap(VS_B_PLAY); tick_ms(2500); shot("grid");
-
-    in.keys |= 1u << white_keys[4]; step();          /* hold step 5, turn K1: a lock */
-    knob(0, 6); tick_ms(200); shot("lock");
-    in.keys &= ~(1u << white_keys[4]); step(); tick_ms(1500);
-
-    key(black_keys[2]);                              /* BASS */
-    tap(VS_B_ENV); tap(VS_B_ENV); tap(VS_B_ENV); tick_ms(1500); shot("sound");   /* FILTER */
-    tap(VS_B_FX); tap(VS_B_FX); tick_ms(1500); shot("fx");                       /* DELAY */
-    tap(VS_B_GLO); tick_ms(1500); shot("global");
-    tap(VS_B_GLO); tick_ms(1500); shot("song");
-    tap(VS_B_LFO); tick_ms(1500); shot("lfo");
-    tap(VS_B_ARP); tick_ms(1500); shot("mixer");
-    tap(VS_B_SCL); key(black_keys[3]); knob(1, 3); tick_ms(1500);
-    key(white_keys[2]); tick_ms(1300); shot("corrupt");
-    key(white_keys[2]); tick_ms(1500);               /* undo */
-    tap(VS_B_SCL); tap(VS_B_EDIT); key(black_keys[2]); tick_ms(1500); shot("keys");
-    tap(VS_B_EDIT); tap(VS_B_EDIT); tick_ms(1500);   /* keyboard off */
-    tap(VS_B_SAVE); knob(0, 1); tick_ms(1500); shot("files");
-    tap(VS_B_SEQ); key(black_keys[0]);
-    in.keys |= 1u << black_keys[10]; hold_for(400); shot("rupture");
-    in.keys &= ~(1u << black_keys[10]); step(); tick_ms(800);
-    in.buttons |= 1u << VS_B_LFO; hold_for(900); shot("possessed");
-    in.buttons &= ~(1u << VS_B_LFO); step(); tick_ms(800);
-    tap(VS_B_SEQ);                                   /* SEQ again: the punch-in lane */
-    key(black_keys[8]); for (int s = 12; s < 16; ++s) key(white_keys[s]);  /* SWARM on the last beat */
-    key(black_keys[9]); key(white_keys[7]); key(white_keys[15]);           /* RELAPSE */
-    key(black_keys[10]); key(white_keys[4]); key(white_keys[12]);          /* RUPTURE */
-    key(black_keys[9]); tick_ms(1500); shot("punch");
-    tap(VS_B_SEQ);
-    tap(VS_B_HOME); tick_ms(2000); shot("home");
+    tap(VS_B_PLAY); tick_ms(3000); shot("grid_bass");
+    key(black_keys[1]); tick_ms(1200); shot("grid_lead");
+    key(black_keys[2]); tick_ms(1200); shot("grid_drone");
+    tap(VS_B_HOME); vs_pattern_select(4); in.buttons = 0; tap(VS_B_SEQ); tick_ms(3500);
+    in.keys |= 1u << white_keys[8]; step(); in.enc[0] = -1; step(); key(black_keys[3]); tick_ms(100); shot("step");
+    in.keys &= ~(1u << white_keys[8]); step();
+    key(black_keys[0]); in.keys |= 1u << white_keys[3]; step(); knob(1, 6); tick_ms(100); shot("lock"); in.keys &= ~(1u << white_keys[3]); step(); tick_ms(1500);
+    key(black_keys[2]); tap(VS_B_ENV); tick_ms(700); shot("stack");
+    tap(VS_B_ENV); tick_ms(300); shot("drone_fm"); for (int i = 0; i < 4; ++i) tap(VS_B_ENV); tick_ms(700); shot("motion");
+    key(black_keys[1]); in.buttons |= 1u << VS_B_OCT_DOWN; step(); in.buttons = 0; step();
+    for (int i = 0; i < 6; ++i) tap(VS_B_ENV);                                   /* round to FILTER */
+    knob(3, 1); tick_ms(700); shot("filter");
+    for (int i = 0; i < 4; ++i) tap(VS_B_ENV); knob(0, 1); tick_ms(700); shot("dirt");
+    tap(VS_B_FX); knob(1, 1); tick_ms(900); shot("chorus");
+    tap(VS_B_FX); knob(1, 1); tick_ms(900); shot("tank");
+    tap(VS_B_FX); knob(0, 30); knob(0, 10); tick_ms(900); shot("node");
+    tap(VS_B_FX); tick_ms(900); shot("duck"); tap(VS_B_FX); tick_ms(900); shot("output");
+    tap(VS_B_GLO); tick_ms(700); shot("global"); tap(VS_B_GLO); knob(1, 1); tick_ms(700); shot("link");
+    linked = 0; tick_ms(2600); shot("alone"); linked = 1;
+    tap(VS_B_GLO); tick_ms(700); shot("song");
+    tap(VS_B_LFO); tick_ms(700); shot("lfo"); tap(VS_B_ARP); knob(0, 1); knob(0, 1); knob(0, 1); tick_ms(700); shot("mixer");
+    tap(VS_B_SCL); key(white_keys[2]); tick_ms(900); shot("corrupt"); key(white_keys[2]);
+    tap(VS_B_SCL); tap(VS_B_EDIT); key(black_keys[2]); tick_ms(900); shot("keys"); tap(VS_B_EDIT); tap(VS_B_EDIT);
+    tap(VS_B_SAVE); knob(0, 1); tick_ms(700); shot("files");
+    tap(VS_B_SEQ); key(black_keys[1]);
+    in.keys |= 1u << black_keys[8]; hold_for(900); shot("bloom"); in.keys = 0; step(); tick_ms(1200);
+    in.keys |= 1u << black_keys[9]; hold_for(900); tap(VS_B_FX); shot("entomb"); in.keys = 0; step(); tap(VS_B_SEQ); tick_ms(1200);
+    in.keys |= 1u << black_keys[10]; hold_for(1500); shot("drown"); in.keys = 0; step(); tick_ms(1500);
+    in.buttons |= 1u << VS_B_LFO; hold_for(1200); shot("descent"); in.buttons = 0; step(); tick_ms(600);
+    tap(VS_B_SEQ); key(black_keys[8]); for (int s = 12; s < 16; ++s) key(white_keys[s]);
+    key(black_keys[9]); key(white_keys[7]); key(white_keys[15]); key(black_keys[10]); key(white_keys[4]); tick_ms(900); shot("punch");
+    tap(VS_B_SEQ); tap(VS_B_HOME); tick_ms(2000); shot("home");
+    tap(VS_B_SEQ); tap(VS_B_PLAY); tick_ms(3000); shot("stopped");
     puts("doc screens written");
     return 0;
 }

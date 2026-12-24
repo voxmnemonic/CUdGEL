@@ -1,23 +1,9 @@
-# Builds the CUdGEL firmware (.fwsc) on GitHub's Windows machines and
-# publishes it to the 'firmware' branch and GitHub Pages, where the FM-1
-# emulator can open it:
-#   https://joakimeriksson.github.io/fm1-emu/?package=<pages-url>/CUdGEL-FM1-v1.fwsc&name=CUdGEL
-#
-# JieLi's 2.5.3 compiler comes from JieLi's own server, checked against a
-# fixed SHA-256 and unpacked with innoextract (the installer is never run).
-# fm1_open's Build.ps1 then checks every compiler file against its manifest.
-#
-# Pull requests get the host tests and a full firmware build (so a change that
-# no longer fits in flash fails before it is merged), but publish nothing.
-#
-# One-time setup for the emulator link: Settings -> Pages -> Source: GitHub Actions.
+# Builds the synth sibling's firmware (.fwsc) on GitHub's Windows machines, the way
+# CUdGEL's is built. Run it by hand on this branch: the file goes to the
+# 'unnamed-preview' branch. It never touches CUdGEL's branches or releases.
 name: Build firmware
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']          # a version tag publishes a GitHub Release (see docs/BUILDING.md)
-  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -29,7 +15,7 @@ permissions:
 
 env:
   # The firmware file people download. Bump the number for a new release.
-  FW_NAME: CUdGEL-FM1-v1.fwsc
+  FW_NAME: UNNAMED-FM1.fwsc
   # Largest image that fits the FM-1's app area (see docs/BUILDING.md, "Limits").
   FLASH_LIMIT: 453921
   JIELI_URL: https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
@@ -91,16 +77,16 @@ jobs:
           & (Join-Path $tc 'bin\clang.exe') --version | Select-Object -First 1
           "FM1_PI32_TOOLCHAIN=$tc" >> $env:GITHUB_ENV
 
-      - name: Assemble fm1_open + CUdGEL
+      - name: Assemble fm1_open + the synth
         shell: bash
         run: |
-          tools/assemble_firmware.sh build/fm1-cudgel
+          tools/assemble_firmware.sh build/fm1-synth
 
       - name: Build
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Push-Location build/fm1-cudgel
+          Push-Location build/fm1-synth
           pwsh -NoProfile -File ./sdk/Build.ps1 -FirmwareOnly
           if ($LASTEXITCODE) { throw "Build.ps1 failed ($LASTEXITCODE)" }
           Pop-Location
@@ -109,13 +95,13 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $elf = 'build/fm1-cudgel/build/dx7/sdk.elf'
+          $elf = 'build/fm1-synth/build/dx7/sdk.elf'
           if (Test-Path $elf) {
             $nm = & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size $elf
             Write-Host '--- 64-bit / soft helpers linked (a call to any of these is slow):'
             $nm | Select-String -Pattern ' (__muldi3|__divdi3|__udivdi3|__moddi3|__umoddi3|__ashldi3|__ashrdi3|__lshrdi3|__mulsi3|__divsi3|__udivsi3|__modsi3|__umodsi3)$' | ForEach-Object { Write-Host $_ }
             Write-Host '--- audio routine:'
-            $nm | Select-String -Pattern ' (vs_render|voice_run|fx_run|shaper|soft|voice_trigger|step_tick|silence_all|drain_ring|dirt_run|run_length|fm1_audio_irq)$' | ForEach-Object { Write-Host $_ }
+            $nm | Select-String -Pattern ' (vs_render|mono_run|drone_run|env_run|filt_run|tank_run|duck_run|fx_run|soft|voice_trigger|step_tick|silence_all|release_all|drain_ring|dirt_run|fm1_audio_irq)$' | ForEach-Object { Write-Host $_ }
             $od = Join-Path $env:FM1_PI32_TOOLCHAIN 'bin\llvm-objdump.exe'
             if (Test-Path $od) {
               $dis = & $od -d --no-show-raw-insn $elf 2>$null
@@ -125,7 +111,7 @@ jobs:
               $keep = $false
               $dis | ForEach-Object {
                 # pi32v2 objdump heads each function with a bare "name:" line
-                if ($_ -match '^([A-Za-z_][\w.]*):\s*$') { $keep = $Matches[1] -in @('vs_render','voice_run','shaper','soft','fx_run','dirt_run','run_length') }
+                if ($_ -match '^([A-Za-z_][\w.]*):\s*$') { $keep = $Matches[1] -in @('vs_render','mono_run','drone_run','tank_run','fx_run','filt_run','env_run') }
                 if ($keep) { $_ }
               } | Set-Content diag/audio-disasm.txt
               Write-Host '--- audio-path machine code (diag/audio-disasm.txt):'
@@ -151,7 +137,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force diag | Out-Null
-          $b = 'build/fm1-cudgel/build/dx7'
+          $b = 'build/fm1-synth/build/dx7'
           foreach ($f in 'sdk.map','firmware-report.json') { if (Test-Path "$b/$f") { Copy-Item "$b/$f" diag/ } }
           if (Test-Path "$b/sdk.elf") {
             & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort "$b/sdk.elf" > diag/symbols.txt
@@ -168,17 +154,18 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $b = 'build/fm1-cudgel/build/dx7'
+          $b = 'build/fm1-synth/build/dx7'
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item "$b/generated/FM1_OFFICIAL_OPEN.fwsc" "out/$env:FW_NAME"
           $r = Get-Content "$b/firmware-report.json" -Raw | ConvertFrom-Json
           $left = [long]$env:FLASH_LIMIT - [long]$r.allocated_image_bytes
           Write-Host "heap: $($r.runtime_heap_bytes) bytes, image: $($r.allocated_image_bytes) bytes, flash left: $left bytes"
+          & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort "$b/sdk.elf" | Select-Object -Last 45 | ForEach-Object { Write-Host $_ }
           foreach ($f in 'firmware-report.json','build-identity.json','sdk.map') {
             if (Test-Path "$b/$f") { Copy-Item "$b/$f" out/ }
           }
           # fm1_open's third-party terms must ship with every build
-          if (Test-Path build/fm1-cudgel/THIRD_PARTY.md) { Copy-Item build/fm1-cudgel/THIRD_PARTY.md out/ }
+          if (Test-Path build/fm1-synth/THIRD_PARTY.md) { Copy-Item build/fm1-synth/THIRD_PARTY.md out/ }
           # Audio code must run from RAM. List library calls made from it so a
           # Flash-resident helper (e.g. a soft divide) is easy to spot.
           if (Test-Path "$b/sdk.map") {
@@ -191,165 +178,30 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cudgel-${{ github.sha }}
+          name: unnamed-${{ github.sha }}
           path: out/
           if-no-files-found: error
 
-  # Commit the firmware to the 'firmware' branch. raw.githubusercontent.com
-  # serves it with CORS, so the emulator can load it straight from a link.
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: cudgel-${{ github.sha }}
-          path: out
-      - name: Push to the firmware branch
-        run: |
-          owner='${{ github.repository_owner }}'
-          repo='${{ github.event.repository.name }}'
-          raw="https://raw.githubusercontent.com/${owner}/${repo}/firmware/${FW_NAME}"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${raw}&name=CUdGEL&mhz=200"
-          sha=$(sha256sum "out/${FW_NAME}" | cut -d' ' -f1)
-          mkdir pub && cd pub && git init -q -b firmware
-          cp "../out/${FW_NAME}" .
-          printf '# CUdGEL firmware for the M-VAVE FM-1 (development build)\n\n**%s** (build %s from main)\n\nSHA-256 `%s`\n\nThis is the newest build from `main`, untested between releases. For a release build go to https://github.com/%s/%s/releases/latest\n\n[Try it in the FM-1 emulator](%s), or download the file and flash it with M-Flasher: https://github.com/%s/%s/blob/main/docs/INSTALL.md\n\nHow to play it: https://github.com/%s/%s/blob/main/docs/HOW-TO-PLAY.md\n' \
-            "${FW_NAME}" "${GITHUB_SHA:0:12}" "$sha" "$owner" "$repo" "$emu" "$owner" "$repo" "$owner" "$repo" > README.md
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -q -m "Firmware build ${GITHUB_SHA:0:12}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" firmware
-          echo "Emulator: ${emu}" >> "$GITHUB_STEP_SUMMARY"
-
-  # A manual run on another branch: its firmware goes to 'firmware-preview'
+  # A manual run on another branch: its firmware goes to 'unnamed-preview'
   # (raw.githubusercontent.com serves it), so a build can be tried before merging.
   preview:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    if: github.ref == 'refs/heads/claude/unnamed-synth'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: cudgel-${{ github.sha }}
+          name: unnamed-${{ github.sha }}
           path: out
-      - name: Push to the firmware-preview branch
+      - name: Push to the unnamed-preview branch
         run: |
-          mkdir pub && cd pub && git init -q -b firmware-preview
+          mkdir pub && cd pub && git init -q -b unnamed-preview
           cp "../out/${FW_NAME}" .
-          printf '# CUdGEL preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
+          printf '# UNNAMED (the synth sibling of CUdGEL): preview firmware\n\nBuild %s from %s.\n' "${GITHUB_SHA:0:12}" "${GITHUB_REF_NAME}" > README.md
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Preview build ${GITHUB_SHA:0:12} from ${GITHUB_REF_NAME}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" firmware-preview
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" unnamed-preview
 
-  # Pushing a tag like v1.0.0 publishes a GitHub Release with the firmware.
-  # The README links to /releases/latest, so nothing else needs editing.
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: cudgel-${{ github.sha }}
-          path: out
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -eu
-          # The firmware's own version (VERSION: boot screen, update identity) must match the tag.
-          want="v$(tr -d '[:space:]' < VERSION)"
-          if [ "${TAG%%-*}" != "$want" ]; then
-            echo "::error::tag ${TAG} does not match VERSION (${want}). Set VERSION to the release number, merge, then tag."
-            exit 1
-          fi
-          mkdir rel
-          fw="CUdGEL-FM1-${TAG}.fwsc"
-          cp "out/${FW_NAME}" "rel/${fw}"
-          cp LICENSE.md LICENSING.md rel/
-          if [ -f out/THIRD_PARTY.md ]; then cp out/THIRD_PARTY.md rel/; fi
-          (cd rel && sha256sum "${fw}" > SHA256SUMS.txt)
-          sha=$(cut -d' ' -f1 rel/SHA256SUMS.txt)
-
-          # Notes: this version's CHANGELOG.md section (from "## <tag>" to the next "## "), then how to install
-          awk -v t="## ${TAG}" 'index($0,t)==1{on=1;next} on&&/^## /{exit} on' CHANGELOG.md > notes.md || true
-          [ -s notes.md ] || echo "Firmware build from ${GITHUB_SHA:0:12}." > notes.md
-          {
-            echo
-            echo '### Install'
-            echo
-            echo "1. Download **\`${fw}\`** below."
-            echo '2. Open [M-Flasher](https://jvitkauskas.github.io/m-apps/flasher/), connect the FM-1 and click **DOWNLOAD MODE**.'
-            echo '3. **BACKUP FULL FLASH → SAVE FULL BACKUP** first.'
-            echo '4. **FLASH FIRMWARE → CHOOSE FILE** (the `.fwsc`) **→ REVIEW & FLASH → WRITE … SECTORS**, then power-cycle the FM-1.'
-            echo
-            echo "Full guide and how to go back to stock: [docs/INSTALL.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/INSTALL.md) · How to play: [docs/HOW-TO-PLAY.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/HOW-TO-PLAY.md)"
-            echo
-            echo "SHA-256 \`${sha}\`"
-            echo
-            echo '> Custom firmware, flashed at your own risk. Back up first. Not affiliated with M-VAVE.'
-            echo
-            echo 'GPL-3.0 with the FM1 SDK linking exception: the source is this tag (archives below); LICENSE.md, LICENSING.md and THIRD_PARTY.md are attached.'
-          } >> notes.md
-
-          pre=''
-          case "$TAG" in *-*) pre='--prerelease' ;; esac
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # Made by hand on GitHub (Releases -> Draft a new release -> new tag):
-            # attach the files, and fill in the notes only if they were left empty.
-            gh release upload "$TAG" rel/* --clobber
-            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
-              gh release edit "$TAG" --notes-file notes.md
-            fi
-          else
-            gh release create "$TAG" rel/* --title "CUdGEL ${TAG}" --notes-file notes.md --verify-tag $pre
-          fi
-          echo "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
-
-  pages:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    continue-on-error: true   # needs Settings -> Pages -> Source: GitHub Actions
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: site
-          merge-multiple: true
-      - name: Landing page with the emulator link
-        run: |
-          owner='${{ github.repository_owner }}'
-          repo='${{ github.event.repository.name }}'
-          base="https://${owner,,}.github.io/${repo}"
-          emu="https://joakimeriksson.github.io/fm1-emu/?package=${base}/${FW_NAME}&name=CUdGEL&mhz=200"
-          sha=$(sha256sum "site/${FW_NAME}" | cut -d' ' -f1)
-          cat > site/index.html <<HTML
-          <!doctype html><meta charset="utf-8"><title>CUdGEL</title>
-          <style>body{background:#070506;color:#e8dcc0;font:16px/1.5 system-ui;max-width:40em;margin:3em auto;padding:0 16px}a{color:#eb1e28}</style>
-          <h1>CUdGEL</h1>
-          <p><a href="${emu}">Run it in the FM-1 emulator</a></p>
-          <p><a href="${FW_NAME}">Download ${FW_NAME}</a> (build ${GITHUB_SHA:0:12}, SHA-256 <code>${sha}</code>)</p>
-          HTML
-          echo "Emulator: ${emu}" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v4

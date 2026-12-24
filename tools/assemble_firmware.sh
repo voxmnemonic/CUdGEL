@@ -9,7 +9,7 @@
 # or in CI with the community workflow (see README.md).
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-OUT=${1:-"$HERE/build/fm1-cudgel"}
+OUT=${1:-"$HERE/build/fm1-synth"}
 FM1_OPEN_URL=https://github.com/m-vave/fm1_open.git
 FM1_OPEN_COMMIT=4c7496d   # "Fix Quick Edit display and support JieLi 2.5.3" (V14)
 # python3 on Linux/macOS; plain "python" on Windows runners
@@ -68,12 +68,19 @@ patch("app/midi_router.c", [
      "void fm1_app_midi_received(unsigned source, const uint8_t *m, size_t n)\n{"),
     ("    (void)fm1_midi_post(m, n);\n", "    vs_device_midi(m, n);\n"),
 ])
+# M-VAVE's project editor (SysEx commands 1-10 and DX7 voice dumps) edits the
+# stock instrument, which never plays here. Refusing them drops about 4 KB.
+# Kept: status, the sample bank, MMC, and the update protocol (the SDK's own).
+patch("app/transfer.c", [
+    ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
+    ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* no DX7 voices */\n    if (0) {\n"),
+])
 # Version and update identity, both from the VERSION file (X.Y.Z):
-#   FM1_RELEASE_VERSION  "V" + X Y Z      1.1.0 -> V110   (Build.ps1 accepts V01..V999)
-#   FM1_UPDATE_PRODUCT   FM-1_84XYYZZ     1.1.0 -> FM-1_8410100
+#   FM1_RELEASE_VERSION  "V" + X Y Z      0.1.0 -> V010   (Build.ps1 accepts V01..V999)
+#   FM1_UPDATE_PRODUCT   FM-1_85XYYZZ     0.1.0 -> FM-1_8500100
 # Build.ps1 only accepts FM-1_8 + six digits. M-VAVE's own open builds use
 # FM-1_80000NN (V14 = FM-1_8000014) and several community firmwares FM-1_8XXYYZZ
-# (FM-1_801....), so CUdGEL takes the "4" band: installers can then tell it apart
+# (FM-1_801....), CUdGEL the "4" band, and this one "5": installers can then tell it apart
 # from stock and see which CUdGEL version is on the FM-1. See docs/BUILDING.md.
 import re
 ver = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8').strip()
@@ -82,7 +89,7 @@ if not m:
     sys.exit(f"VERSION must be X.Y.Z with single digits (V{{XYZ}} must fit V01..V999), got {ver!r}")
 x, y, z = (int(g) for g in m.groups())
 release = f"V{x}{y}{z}"
-product = f"FM-1_84{x}{y:02d}{z:02d}"
+product = f"FM-1_85{x}{y:02d}{z:02d}"
 patch("app/version.h", [
     ('#define FM1_RELEASE_VERSION "V14"', f'#define FM1_RELEASE_VERSION "{release}"'),
     ('#define FM1_UPDATE_PRODUCT "FM-1_8000014"', f'#define FM1_UPDATE_PRODUCT "{product}"\n#define VS_FW_VERSION "{ver}"   /* the boot screen shows it */'),

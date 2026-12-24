@@ -54,7 +54,7 @@ int main(void)
 {
     memset(part, 0xff, sizeof part);
     groove_screen_init();                                  /* blank flash: defaults */
-    CHECK(vs_state()->param[0][VS_TUNE] == 18, "defaults on blank flash");
+    CHECK(vs_state()->param[0][VS_TUNE] == 36, "defaults on blank flash");
     vs_param_set(0, VS_TUNE, 77); vs_state()->pattern[3].steps[2][40] = 3;
     CHECK(storage_save() == 0, "save 1");
     vs_param_set(0, VS_TUNE, 88);
@@ -102,62 +102,24 @@ int main(void)
     CHECK(project_erase(3) == 0 && project_info(3, nm) == 0, "clear slot");
     CHECK(project_load(3) != 0, "cleared slot will not load");
     CHECK(project_info(9, nm) == 1, "other slot untouched");
-    /* an older v4 project (no bass) still loads, with flat bass */
-    {
-        struct vs_header h4 = { VS_PMAGIC, 4u, 0, (uint32_t)VS_STATE_V4_BYTES, 0 };
-        struct vs_state old = *st; old.param[0][VS_TUNE] = 77; old.slot = 5;
-        memcpy(old.name, "OLD SAVE    ", 12);
-        h4.crc = vs_crc32(&old, VS_STATE_V4_BYTES);
+    /* locks, note lengths, stacks and a song round-trip */
+    vs_lock_clear(2, 0xff, 0); vs_lock_clear(2, 0xff, 1); vs_lock_clear(2, 0xff, 2);
+    CHECK(vs_lock_set(2, 5, 0, VS_DRIVE, 120) == 0 && vs_lock_set(2, 5, 0, VS_DTYPE, 40) == 0, "set locks");
+    st->pattern[2].ext[2][7] = 5u << 5 | 12u; st->link = 5;
+    st->song[0].pattern = 4; st->song[0].bars = 3; st->song_len = 1; st->song_on = 1;
+    CHECK(project_save(8) == 0, "save with locks and lengths");
+    vs_engine_new_project(); vs_engine_apply_all();
+    CHECK(project_load(8) == 0 && vs_lock_get(2, 5, 0, VS_DRIVE) == 120 && st->pattern[2].ext[2][7] == (5u << 5 | 12u)
+          && st->link == 5 && st->song_len == 1 && st->song[0].bars == 3, "they come back");
+    for (int i = 0; i < VS_LOCKS - 2; ++i) vs_lock_set(2, (unsigned)(10 + i), 1, VS_DRIVE, i);
+    CHECK(vs_lock_set(2, 60, 1, VS_DRIVE, 1) == -1, "pool full reported");
+    {   /* a CUdGEL save in the slot is not taken for one of ours */
+        struct vs_header hc = { 0x50564c56u, 12u, 0, 9971u, 0 };
         uint32_t at = VS_PROJ_BASE + 5u * VS_SLOT_BYTES;
-        memset(part + at, 0xff, VS_SLOT_BYTES);
-        memcpy(part + at, &h4, sizeof h4); memcpy(part + at + sizeof h4, &old, VS_STATE_V4_BYTES);
-        st->bass[0] = 99;
-        CHECK(project_info(5, nm) == 1 && strcmp(nm, "OLD SAVE") == 0, "v4 slot listed");
-        CHECK(project_load(5) == 0 && st->param[0][VS_TUNE] == 77 && st->bass[0] == 0, "v4 slot loads, bass flat");
-        CHECK(st->fx_on == 0xff, "v4 slot: every track routed to the FX, as before");
+        memset(part + at, 0xff, VS_SLOT_BYTES); memcpy(part + at, &hc, sizeof hc);
+        CHECK(project_info(5, nm) == 0 && project_load(5) != 0, "CUdGEL's save is refused");
     }
-    /* a v5 project (bass, no FX routing) */
-    {
-        struct vs_header h5 = { VS_PMAGIC, 5u, 0, (uint32_t)VS_STATE_V5_BYTES, 0 };
-        struct vs_state old = *st; old.param[0][VS_TUNE] = 66; old.bass[2] = 50; old.slot = 6;
-        h5.crc = vs_crc32(&old, VS_STATE_V5_BYTES);
-        uint32_t at = VS_PROJ_BASE + 6u * VS_SLOT_BYTES;
-        memset(part + at, 0xff, VS_SLOT_BYTES);
-        memcpy(part + at, &h5, sizeof h5); memcpy(part + at + sizeof h5, &old, VS_STATE_V5_BYTES);
-        st->fx_on = 0;
-        CHECK(project_load(6) == 0 && st->param[0][VS_TUNE] == 66 && st->bass[2] == 50 && st->fx_on == 0xff, "v5 slot loads");
-        CHECK(vs_lock_count(0) == 0 && vs_lock_count(15) == 0, "v5 slot: no locks");
-    }
-    /* a v6 project (routing, no locks), then locks round-trip in a v7 save */
-    {
-        struct vs_header h6 = { VS_PMAGIC, 6u, 0, (uint32_t)VS_STATE_V6_BYTES, 0 };
-        struct vs_state old = *st; old.fx_on = 0x21; old.slot = 7;
-        h6.crc = vs_crc32(&old, VS_STATE_V6_BYTES);
-        uint32_t at = VS_PROJ_BASE + 7u * VS_SLOT_BYTES;
-        memset(part + at, 0xff, VS_SLOT_BYTES);
-        memcpy(part + at, &h6, sizeof h6); memcpy(part + at + sizeof h6, &old, VS_STATE_V6_BYTES);
-        vs_lock_set(0, 3, 1, VS_DRIVE, 99);
-        CHECK(project_load(7) == 0 && st->fx_on == 0x21 && vs_lock_count(0) == 0, "v6 slot loads, no locks");
-        CHECK(vs_lock_set(2, 5, 0, VS_DRIVE, 120) == 0 && vs_lock_set(2, 5, 0, VS_DTYPE, 40) == 0, "set locks");
-        CHECK(project_save(8) == 0, "save with locks");
-        vs_lock_clear(2, 0xff, 0);
-        CHECK(project_load(8) == 0 && vs_lock_get(2, 5, 0, VS_DRIVE) == 120 && vs_lock_get(2, 5, 0, VS_DTYPE) == 40, "locks round-trip");
-        for (int i = 0; i < VS_LOCKS - 2; ++i) vs_lock_set(2, (unsigned)(10 + i), 3, VS_DRIVE, i);
-        CHECK(vs_lock_set(2, 60, 3, VS_DRIVE, 1) == -1, "pool full reported");
-        /* a v7 project (locks, no song) loads with an empty song; v8 keeps the song */
-        struct vs_header h7 = { VS_PMAGIC, 7u, 0, (uint32_t)VS_STATE_V7_BYTES, 0 };
-        struct vs_state o7 = *st; o7.slot = 9;
-        h7.crc = vs_crc32(&o7, VS_STATE_V7_BYTES);
-        at = VS_PROJ_BASE + 9u * VS_SLOT_BYTES;
-        memset(part + at, 0xff, VS_SLOT_BYTES);
-        memcpy(part + at, &h7, sizeof h7); memcpy(part + at + sizeof h7, &o7, VS_STATE_V7_BYTES);
-        CHECK(project_load(9) == 0 && st->song_len == 0 && !st->song_on && vs_lock_get(2, 5, 0, VS_DRIVE) == 120, "v7 slot loads, no song");
-        st->song[0].pattern = 4; st->song[0].bars = 3; st->song[1].pattern = 1; st->song[1].bars = 1;
-        st->song_len = 2; st->song_on = 1; st->song_stop = 1;
-        CHECK(project_save(10) == 0, "save with a song");
-        st->song_len = 0; st->song_on = 0;
-        CHECK(project_load(10) == 0 && st->song_len == 2 && st->song_on && st->song_stop && st->song[0].bars == 3, "song round-trips");
-    }
+    st->song_on = 0; st->link = 7;
     /* MIDI routing */
     vs_device_midi((const uint8_t[]){0xfa}, 1);
     int32_t buf[256]; vs_render(buf, 128);
@@ -176,6 +138,22 @@ int main(void)
     vs_device_midi((const uint8_t[]){0xc0, 20}, 2);
     CHECK(st->current == 2, "Program Change past the patterns is ignored");
     vs_device_midi((const uint8_t[]){0xc0, 0}, 2);
+    /* CUdGEL's link: its hits duck and never play, its moves are ours, LINK turns each off */
+    #define MSG(...) vs_device_midi((const uint8_t[]){ __VA_ARGS__ }, sizeof (uint8_t[]){ __VA_ARGS__ })
+    unsigned h0 = vs_track_hits(0) + vs_track_hits(1) + vs_track_hits(2);
+    MSG(0x99, 36, 120); MSG(0x89, 36, 0); vs_render(buf, 128); vs_render(buf, 128);
+    CHECK(vs_duck_view() > 100, "its KICK ducks");
+    CHECK(vs_track_hits(0) + vs_track_hits(1) + vs_track_hits(2) == h0, "its KICK plays nothing here");
+    CHECK(vs_linked(), "and shows as linked");
+    MSG(0xb9, 104, 127); CHECK(vs_perf_now() == VS_PERF_DROWN, "its RUPTURE is DROWN");
+    MSG(0xb9, 104, 0); CHECK(vs_perf_now() == 0, "until it lets go");
+    st->link = 0; MSG(0xb9, 104, 127); CHECK(vs_perf_now() == 0, "MOVES: OWN"); MSG(0xb9, 104, 0);
+    MSG(0xc9, 6); CHECK(st->current == 0, "PATTERN: OWN");
+    MSG(0xfa); vs_render(buf, 128); CHECK(!vs_running(), "CLOCK: OWN");
+    st->link = 7;
+    MSG(0xc9, 6); CHECK(st->current == 6, "PATTERN: FOLLOW");
+    MSG(0x92, 45, 100); vs_render(buf, 128); CHECK(vs_track_hits(0) + vs_track_hits(1) + vs_track_hits(2) == h0 + 1, "channel 3 plays the DRONE");
+    MSG(0x82, 45, 0);
     groove_screen_control(); groove_screen_control();
     printf("flash, project slots + MIDI glue: all checks passed (state %zu bytes, slot %u bytes)\n",
            sizeof(struct vs_state), (unsigned)VS_SLOT_BYTES);

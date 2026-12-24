@@ -1,24 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * CUdGEL: framebuffer, drawing primitives and bitmap font. */
+ * CUdGEL's framebuffer, drawing primitives and bitmap font. */
 #include "vs_gfx.h"
 
 uint8_t vs_fb[VS_W * VS_H] __attribute__((aligned(4)));
 uint8_t vs_scratch[VS_SCRATCH_BYTES] __attribute__((aligned(4)));
 struct vs_crt vs_crt_state = { -40, 0, 0, 0 };
 
-/* The screen is two colors: black, and one flat red that every
- * other color index also shows as, except the white light of one of the
- * Magic Maker's faces on HOME (B3, B4, FLASH). */
+/* CUdGEL's screen in negative: the ink (index 0) is one flat red, and every
+ * other color is black. */
 #define VS_CLEAN_RED {214, 0, 6}
-static const uint8_t palette_rgb[VS_NCOLORS][3] = {
-    {0, 0, 0},
-    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED,
-    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED,                     /* V1..V10, RED */
-    VS_CLEAN_RED, VS_CLEAN_RED, {255, 176, 150}, {255, 236, 224},              /* B1, B2, B3 halo, B4 glow */
-    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED,
-    {255, 255, 255}, VS_CLEAN_RED,                                             /* FLASH: white light */
-    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED
-};
+static const uint8_t palette_rgb[VS_NCOLORS][3] = { VS_CLEAN_RED };
 
 /* 5x8 glyphs for ASCII 0x20..0x5F, column-major, bit 0 at the top. */
 static const uint8_t font[64][5];
@@ -86,6 +77,7 @@ void vs_gfx_rect(int x, int y, int w, int h, uint8_t c)
     if (y < 0) { h += y; y = 0; }
     if (x + w > VS_W) w = VS_W - x;
     if (y + h > VS_H) h = VS_H - y;
+    if (w <= 0 || h <= 0) return;
     for (int j = 0; j < h; ++j) {
         uint8_t *p = &vs_fb[(y + j) * VS_W + x];
         for (int i = 0; i < w; ++i) p[i] = c;

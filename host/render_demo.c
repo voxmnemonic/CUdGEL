@@ -1,54 +1,33 @@
-/* Host test: render the demo patterns to a WAV and report level/CPU stats. */
+/* Renders the demo to a WAV: render_demo out.wav [pattern] [seconds] [mode]
+ * mode: 0 all, 1..3 one track alone, 4 with a kick on channel 10 ducking it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
-#include <math.h>
 #include "../engine/vs_engine.h"
-
-static void wav_header(FILE *f, unsigned frames)
-{
-    unsigned data = frames * 4, rate = VS_SR;
-    fwrite("RIFF", 1, 4, f); unsigned v = 36 + data; fwrite(&v, 4, 1, f);
-    fwrite("WAVEfmt ", 1, 8, f); v = 16; fwrite(&v, 4, 1, f);
-    unsigned short s = 1; fwrite(&s, 2, 1, f); s = 2; fwrite(&s, 2, 1, f);
-    fwrite(&rate, 4, 1, f); v = rate * 4; fwrite(&v, 4, 1, f);
-    s = 4; fwrite(&s, 2, 1, f); s = 16; fwrite(&s, 2, 1, f);
-    fwrite("data", 1, 4, f); fwrite(&data, 4, 1, f);
-}
-
+#define B 128
+static void w32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
+static void w16(FILE *f, uint16_t v) { fwrite(&v, 2, 1, f); }
 int main(int argc, char **argv)
 {
-    const char *path = argc > 1 ? argv[1] : "demo.wav";
-    float seconds = argc > 2 ? (float)atof(argv[2]) : 16.0f;
+    unsigned q = argc > 2 ? (unsigned)atoi(argv[2]) : 0, sec = argc > 3 ? (unsigned)atoi(argv[3]) : 12, mode = argc > 4 ? (unsigned)atoi(argv[4]) : 0;
     vs_engine_init();
-    unsigned blocks = (unsigned)(seconds * VS_SR / 128);
-    FILE *f = fopen(path, "wb"); if (!f) return 1;
-    wav_header(f, blocks * 128);
-    int32_t buf[256]; int16_t pcm[256];
-    double peak = 0, sumsq = 0; long clipped = 0, nan = 0;
-    clock_t start = clock();
+    vs_pattern_select(q);
+    if (mode && mode < 4) vs_state()->mute = (uint8_t)(7u & ~(1u << (mode - 1)));
     vs_transport(1);
-    for (unsigned b = 0; b < blocks; ++b) {
-        /* half way: switch to pattern 2, then hold FILL for a bar near the end */
-        if (b == blocks / 2) vs_pattern_select(1);
-        if (b == blocks * 7 / 8) vs_perf(VS_PERF_FILL);
-        vs_render(buf, 128);
-        for (int i = 0; i < 256; ++i) {
-            double x = buf[i] / 8388608.0;
-            if (x != x) ++nan;
-            if (fabs(x) > peak) peak = fabs(x);
-            if (fabs(x) > 0.999) ++clipped;
-            sumsq += x * x;
-            pcm[i] = (int16_t)(x * 32767.0);
-        }
-        fwrite(pcm, 2, 256, f);
+    unsigned n = sec * VS_SR / B;
+    int32_t b[2 * B]; long peak = 0; double e = 0;
+    FILE *f = fopen(argv[1], "wb"); if (!f) return 1;
+    fwrite("RIFF", 4, 1, f); w32(f, 36 + n * B * 4); fwrite("WAVEfmt ", 8, 1, f); w32(f, 16); w16(f, 1); w16(f, 2);
+    w32(f, VS_SR); w32(f, VS_SR * 4); w16(f, 4); w16(f, 16); fwrite("data", 4, 1, f); w32(f, n * B * 4);
+    for (unsigned i = 0; i < n; ++i) {
+        if (i % 8 == 0) { vs_locks_prepare(); }
+        vs_lfo_tick(i * 1000u * B / VS_SR);
+        if (mode == 4 && i % 230 == 0) vs_duck_hit(0, 110);
+        if (i == n * 3 / 4) vs_transport(0);
+        vs_render(b, B);
+        for (int k = 0; k < 2 * B; ++k) { long a = labs((long)b[k]); if (a > peak) peak = a; e += (double)b[k] * b[k]; w16(f, (uint16_t)(int16_t)(b[k] >> 8)); }
     }
-    double cpu = (double)(clock() - start) / CLOCKS_PER_SEC;
     fclose(f);
-    printf("wrote %s: %.1fs, peak %.3f, rms %.3f, clipped %ld, nan %ld\n", path, seconds,
-           peak, sqrt(sumsq / (blocks * 256.0)), clipped, nan);
-    printf("host CPU: %.3fs for %.1fs audio (%.2f%% realtime), %.2f us/block\n",
-           cpu, seconds, cpu / seconds * 100.0, cpu / blocks * 1e6);
-    return nan ? 2 : 0;
+    printf("pattern %u mode %u: peak %.3f rms %.4f\n", q + 1, mode, peak / 8388608.0, __builtin_sqrt(e / (2.0 * n * B)) / 8388608.0);
+    return 0;
 }

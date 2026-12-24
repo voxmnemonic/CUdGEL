@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * CUdGEL: FM-1 device glue. Replaces fm1_open's app/screen.c.
+ * UNNAMED (working title): FM-1 device glue, from CUdGEL's. Replaces fm1_open's app/screen.c.
  *
  * The SDK's main loop calls groove_screen_init() once and
  * groove_screen_control() repeatedly from the control task. This file:
@@ -27,16 +27,10 @@
 #define VS_FLASH_BASE   ((uint32_t)GROOVE_SAMPLE_OFFSET)
 #define VS_SLOT_SECTORS 3u
 #define VS_SLOT_BYTES   (VS_SLOT_SECTORS * FM1_FLASH_SECTOR_BYTES)
-#define VS_MAGIC        0x54564c56u   /* "VLVT": working copy (A/B) */
-#define VS_PMAGIC       0x50564c56u   /* "VLVP": project slot */
-/* 9: the same layout, but BASS is a synth; older saves load and
- * their bass is turned into a synth patch. 10: PLCK became 2OSC; older saves
- * get its first patch. */
-/* 11: two LFOs a track, appended; v8-v10 saves load with them off.
- * 12: the punch-in lane, appended; v11 saves load with it empty. */
-#define VS_VERSION      12u
-#define VS_SAME_SIZE(v) ((v) == VS_VERSION)
-#define VS_V10_SIZE(v)  ((v) == 10u || (v) == 9u || (v) == 8u)
+/* Not CUdGEL's: neither firmware loads the other's saves by mistake. */
+#define VS_MAGIC        0x31444e55u   /* "UND1": working copy (A/B) */
+#define VS_PMAGIC       0x50444e55u   /* "UNDP": project slot */
+#define VS_VERSION      1u
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
 _Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
@@ -54,14 +48,7 @@ static uint32_t save_sequence;
 /* How much of a save this version and size hold, or 0 for none we know */
 static size_t save_bytes(const struct vs_header *h)
 {
-    if (VS_SAME_SIZE(h->version) && h->size == sizeof(struct vs_state)) return sizeof(struct vs_state);
-    if (h->version == 11u && h->size == VS_STATE_V11_BYTES) return VS_STATE_V11_BYTES;
-    if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) return VS_STATE_V10_BYTES;
-    if (h->version == 7u && h->size == VS_STATE_V7_BYTES) return VS_STATE_V7_BYTES;
-    if (h->version == 6u && h->size == VS_STATE_V6_BYTES) return VS_STATE_V6_BYTES;
-    if (h->version == 5u && h->size == VS_STATE_V5_BYTES) return VS_STATE_V5_BYTES;   /* older saves */
-    if (h->version == 4u && h->size == VS_STATE_V4_BYTES) return VS_STATE_V4_BYTES;
-    return 0;
+    return h->version == VS_VERSION && h->size == sizeof(struct vs_state) ? sizeof(struct vs_state) : 0;
 }
 static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct vs_state *s)
 {
@@ -71,14 +58,7 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (!bytes) return -1;
     if (fm1_flash_read(at + sizeof *h, s, bytes) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
-    /* what an older save lacks starts empty: flat bass (v4), no song (v7), LFOs
-     * off (v10; vs_synth_migrate sets them), no punch-in lane (v11) */
-    for (size_t i = bytes; i < sizeof *s; ++i) ((uint8_t *)s)[i] = 0;
-    if (bytes < VS_STATE_V6_BYTES) s->fx_on = 0xff;     /* before routing: every track reached the FX */
-    if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
-        for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
-    if (h->version != VS_VERSION) vs_synth_migrate(s, h->version);
     return 0;
 }
 static int slot_read(unsigned slot, struct vs_header *h, struct vs_state *s)
@@ -177,17 +157,24 @@ static int project_info(unsigned slot, char name[13])
 }
 
 /* ---------------- MIDI (routing task) ----------------
- * Notes 36..43 on any channel play tracks 1..8. Start/Continue/Stop and MMC
- * drive the transport. MIDI clock: the steps follow it (24 a beat, one step
- * every 6) and TEMPO takes its rate. Program Change 0..15 picks pattern 1..16
- * (at the end of the bar while playing). */
+ * What CUdGEL's link sends, and any other gear can too:
+ *   clock, Start, Continue, Stop   the steps follow it (24 a beat, a step every 6)
+ *   Program Change 0-15            pattern 1-16, at the end of the bar while playing
+ *   channel 10, notes 36-43        CUdGEL's tracks 1-8: they duck, they never play
+ *   channel 10, CC 102-105         its SWARM RELAPSE RUPTURE POSSESSED, held: here
+ *                                  BLOOM ENTOMB DROWN DESCENT
+ *   channels 1-3, notes            play BASS, LEAD, DRONE from a keyboard
+ * LINK switches the first three off one by one. */
 static uint8_t clk_ph, clk_bpm;
 static uint32_t clk_ms;
+static uint8_t link_moves;
 void vs_device_midi(const uint8_t *m, size_t n)
 {
     if (!m || !n) return;
-    uint8_t status = m[0];
+    uint8_t status = m[0], link = vs_state()->link;
     if (status == 0xf8) {
+        vs_link_alive();
+        if (!(link & VS_LINK_CLOCK)) return;
         if (clk_ph % 6 == 0) vs_clock_step();
         if (++clk_ph == 24) {                             /* a beat: measure it */
             clk_ph = 0;
@@ -199,13 +186,23 @@ void vs_device_midi(const uint8_t *m, size_t n)
         }
         return;
     }
-    if (status == 0xfa || status == 0xfb) { clk_ph = 0; vs_transport(1); return; }
-    if (status == 0xfc) { vs_transport(0); return; }
-    if ((status & 0xf0) == 0xc0 && n >= 2) { vs_pattern_select(m[1]); return; }
-    if ((status & 0xf0) == 0x90 && n >= 3 && m[2]) {
-        unsigned note = m[1];
-        if (note >= 36 && note < 36 + VS_TRACKS) vs_trigger_midi(note - 36, m[2]);
+    if (status >= 0xfa && status <= 0xfc) {
+        if (!(link & VS_LINK_CLOCK)) return;
+        if (status != 0xfc) clk_ph = 0;
+        vs_transport(status != 0xfc);
+        return;
     }
+    unsigned type = status & 0xf0u, ch = status & 15u;
+    if (type == 0xc0 && n >= 2) { if (link & VS_LINK_PATTERN) vs_pattern_select(m[1]); return; }
+    if (n < 3) return;
+    if (ch == 9) {
+        if (type == 0x90 && m[2] && m[1] >= 36 && m[1] < 44) { vs_link_alive(); vs_duck_hit(m[1] - 36u, m[2]); }
+        if (type == 0xb0 && m[1] >= 102 && m[1] < 106) {
+            unsigned bit = 1u << (m[1] - 102u);
+            link_moves = (uint8_t)(m[2] >= 64 ? link_moves | bit : link_moves & ~bit);
+            vs_link_alive(); vs_link_perf(link_moves);
+        }
+    } else if (ch < VS_TRACKS && (type == 0x90 || type == 0x80)) vs_midi_note(ch, m[1], type == 0x90 ? m[2] : 0);
 }
 
 void groove_screen_mmc(unsigned command)

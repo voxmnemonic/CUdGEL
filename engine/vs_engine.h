@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * CUdGEL: FM industrial drum engine for the M-VAVE FM-1.
+ * UNNAMED (working title): the synth sibling of CUdGEL for the M-VAVE FM-1.
+ * BASS, LEAD and DRONE, a chorus, and the TANK: a feedback reverb you play.
  * Portable C (no libc math): builds for the FM-1, the host test harness
  * and the WebAssembly preview. */
 #ifndef VS_ENGINE_H
@@ -22,39 +23,46 @@
 #endif
 
 #define VS_SR          44100
-#define VS_TRACKS      8
+#define VS_TRACKS      3
 #define VS_MAX_STEPS   64
 #define VS_PATTERNS    16
-#define VS_SYNTH_T     2   /* BASS: the mini-synth */
-#define VS_SYN2_T      6   /* 2OSC: two oscillators and a wavefolder, on the old PLCK track */
+enum { VS_BASS_T, VS_LEAD_T, VS_DRONE_T };
 
-/* ---- Per-track sound parameters (all stored as 0..127), 9 pages of 4 ---- */
+/* ---- Per-track sound parameters (all stored as 0..127), 9 pages of 4.
+ * Three tracks share the slots: what pages 1, 2 and 6 mean depends on the track. ---- */
 enum vs_param {
-    /* BODY  */ VS_TUNE, VS_DECAY, VS_PAMT, VS_PDEC,
-    /* SHAPE */ VS_HOLD, VS_SUB, VS_SNAP, VS_RES,
-    /* FM    */ VS_RATIO, VS_INDEX, VS_FMDEC, VS_FDBK,
-    /* NOISE */ VS_NOISE, VS_NZTYPE, VS_NZDEC, VS_NZTONE,
-    /* HIT   */ VS_CLICK, VS_PUNCH, VS_ACCENT, VS_VARY,
-    /* DIRT  */ VS_DRIVE, VS_DTYPE, VS_SHAPE, VS_BIAS,
-    /* GRIT  */ VS_BITS, VS_RATE, VS_TONE, VS_MIX,
-    /* SEND  */ VS_CHO, VS_DLY, VS_VRB, VS_DUCK,
-    /* OUT   */ VS_LEVEL, VS_PAN, VS_CHOKE, VS_GATE,
+    /* OSC    (DRONE: STACK: SHAPE, TUNE, SPREAD, GLIDE) */ VS_WAVE, VS_TUNE, VS_SUB, VS_GLIDE,
+    /* FM     (LEAD: OSC 2: WAVE 2, PITCH 2, DETUNE, LEVEL 2; DRONE: RATIO, INDEX, DRIFT, FDBK) */
+              VS_RATIO, VS_INDEX, VS_FMDEC, VS_FDBK,
+    /* FILTER */ VS_CUT, VS_RES, VS_ENVAMT, VS_DUCKCUT,
+    /* F.ENV  */ VS_FATK, VS_FDEC, VS_FSUS, VS_FREL,
+    /* AMP    */ VS_ATK, VS_DECAY, VS_SUS, VS_REL,
+    /* GRIT: BITS, RATE, MIX, ACC>CUT (LEAD: FOLD: FOLD, FOLD ENV, FLD ATK, FLD DEC;
+     * DRONE: MOTION: RATE, DEPTH, BREATH, SWAY) */ VS_X1, VS_X2, VS_X3, VS_X4,
+    /* DIRT   */ VS_DRIVE, VS_DTYPE, VS_SHAPE, VS_BIAS,
+    /* SEND   */ VS_CHO, VS_VRB, VS_DUCK, VS_ACCENT,
+    /* OUT    */ VS_LEVEL, VS_PAN, VS_GATE, VS_VEL,
     VS_NPARAM
 };
 
 /* ---- Master / FX parameters (0..127), 6 pages of 4 ---- */
 enum vs_mparam {
     /* CHORUS */ VS_M_CHRATE, VS_M_CHDEPTH, VS_M_CHWIDTH, VS_M_CHRET,
-    /* DELAY  */ VS_M_DLTIME, VS_M_DLFDBK, VS_M_DLTONE, VS_M_DLDIRT,
-    /* REVERB */ VS_M_RVSIZE, VS_M_RVDAMP, VS_M_RVGATE, VS_M_RVRET,
-    /* M.DIRT */ VS_M_DRIVE, VS_M_DTYPE, VS_M_SHAPE, VS_M_BIAS,
-    /* OUTPUT */ VS_M_BITS, VS_M_TONE, VS_M_MIX, VS_M_OUT,
-    /* GLOBAL */ VS_M_TEMPO, VS_M_SWING, VS_M_LENGTH, VS_M_PATTERN,
+    /* TANK   */ VS_M_DENSE, VS_M_REGEN, VS_M_TIME, VS_M_TTONE,
+    /* NODE   */ VS_M_TDRIVE, VS_M_NODE, VS_M_WANDER, VS_M_SINK,
+    /* DUCK   */ VS_M_DKFROM, VS_M_DKDEPTH, VS_M_DKREL, VS_M_DKTANK,
+    /* OUTPUT */ VS_M_TRET, VS_M_DRIVE, VS_M_TONE, VS_M_OUT,
+    /* GLOBAL */ VS_M_TEMPO, VS_M_SWING, VS_M_LENGTH, VS_M_PATTERN,   /* the last two: key, scale */
     VS_NMPARAM
 };
+enum { VS_NODE_CLEAN, VS_NODE_GRIT, VS_NODE_FOLD, VS_NODE_RUST, VS_NNODE };
+/* What ducks: AUTO = CUdGEL's KICK while it is heard, else every beat; BEAT;
+ * then one of CUdGEL's eight tracks (MIDI notes 36-43); ANY of them. */
+enum { VS_DK_AUTO, VS_DK_BEAT, VS_DK_TRACK, VS_DK_ANY = VS_DK_TRACK + 8, VS_NDKFROM };
+#define VS_DK_RELS 8
+#define VS_SHAPES 8                 /* the DRONE's stacks */
 
 enum vs_dist { VS_D_SOFT, VS_D_HARD, VS_D_FOLD, VS_D_RECT, VS_D_FUZZ, VS_D_RASP, VS_NDIST };
-enum vs_noise { VS_N_WHITE, VS_N_METAL, VS_N_RING, VS_NNOISE };
 
 /* Step flags */
 #define VS_STEP_ON      0x01u
@@ -71,8 +79,11 @@ struct vs_lock { uint8_t step, track, param, value; };
 #define VS_SONG_LEN 64
 struct vs_song_step { uint8_t pattern, bars; };   /* pattern 0..15, bars 1..64 */
 
+#define VS_LEN_HOLD 31u
 struct vs_pattern {
     uint8_t steps[VS_TRACKS][VS_MAX_STEPS];
+    uint8_t ext[VS_TRACKS][VS_MAX_STEPS];    /* bits 0-4: length in steps - 1 (31: held until the next note);
+                                              * bits 5-7: DRONE stack for this note, 0 = the track's */
     uint8_t length[VS_TRACKS];     /* 1..64 */
 };
 
@@ -85,26 +96,20 @@ struct vs_state {
     struct vs_pattern pattern[VS_PATTERNS];
     char name[12];                 /* project name, A-Z 0-9 space - # (no terminator) */
     uint8_t slot;                  /* project slot it was last saved to/loaded from, 0xff none */
-    uint8_t bass[VS_TRACKS];       /* low-end boost per track, 0..127 (added in v5) */
-    uint8_t fx_on;                 /* bit per track: its sends reach the FX (added in v6) */
-    struct vs_lock lock[VS_PATTERNS][VS_LOCKS];   /* parameter locks (added in v7) */
-    struct vs_song_step song[VS_SONG_LEN];        /* song (added in v8: keep last) */
-    uint8_t song_len, song_on, song_stop;          /* entries; song mode; stop at the end (else loop) */
-    uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE (v11) */
-    uint8_t punch[VS_PATTERNS][6];      /* punch-in lane (v12): SWARM, RELAPSE, RUPTURE; [row*2 + s/8] bit s%8 = step s of each bar */
+    uint8_t link;                  /* VS_LINK_* : what it takes from CUdGEL */
+    struct vs_lock lock[VS_PATTERNS][VS_LOCKS];
+    struct vs_song_step song[VS_SONG_LEN];
+    uint8_t song_len, song_on, song_stop;
+    uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE */
+    uint8_t punch[VS_PATTERNS][6]; /* punch-in lane: BLOOM, ENTOMB, DROWN; [row*2 + s/8] bit s%8 = step s of each bar */
 };
-/* Older saves are this struct cut short: v11 has no punch-in lane, v8-v10 no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
-#define VS_STATE_V11_BYTES (sizeof(struct vs_state) - VS_PATTERNS * 6)
-#define VS_STATE_V10_BYTES (VS_STATE_V11_BYTES - VS_TRACKS * 8)
-#define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
-#define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
-#define VS_STATE_V5_BYTES (VS_STATE_V6_BYTES - 1)
-#define VS_STATE_V4_BYTES (VS_STATE_V5_BYTES - VS_TRACKS)
+enum { VS_LINK_CLOCK = 1, VS_LINK_PATTERN = 2, VS_LINK_MOVES = 4 };
 #define VS_SLOTS 16
 #define VS_NAME_LEN 12
 
-/* Performance macros, held from the panel. */
-enum { VS_PERF_FILL = 1, VS_PERF_STUTTER = 2, VS_PERF_BLAST = 4, VS_PERF_GLITCH = 8, VS_PERF_POSSESS = 16 };
+/* Performance moves, held from the panel, the lane or CUdGEL: the same keys as
+ * its SWARM, RELAPSE, RUPTURE and POSSESSED. They all play the TANK. */
+enum { VS_PERF_BLOOM = 1, VS_PERF_ENTOMB = 2, VS_PERF_DROWN = 4, VS_PERF_DESCENT = 8 };
 
 /* --- Lifecycle --- */
 void vs_engine_init(void);                         /* defaults + demo kit */
@@ -114,8 +119,6 @@ void vs_engine_apply_all(void);                    /* after loading a state */
 
 /* --- Control-context edits (UI / MIDI task) --- */
 void vs_param_set(unsigned track, unsigned p, int value);
-void vs_bass_set(unsigned track, int value);
-void vs_fx_route(unsigned track, int on);       /* the track's sends reach the FX or not */
 /* Parameter locks (control context). get: the value or -1. set: 0, or -1 when the
  * pattern's pool is full. clear: step 0xff = every step; returns how many went. */
 int vs_lock_get(unsigned pattern, unsigned step, unsigned track, unsigned param);
@@ -128,10 +131,18 @@ void vs_locks_prepare(void);
  * (entry 0xff when the song is not running). */
 void vs_song_from(unsigned entry);
 void vs_song_status(unsigned *entry, unsigned *bar);
-void vs_value_format(unsigned track, unsigned p, int value, char out[8]);   /* 0..127: 0 = flat, 127 = about +12 dB below 120 Hz */
+void vs_value_format(unsigned track, unsigned p, int value, char out[8]);
 void vs_mparam_set(unsigned p, int value);
 void vs_trigger(unsigned track, unsigned velocity);   /* panel task, queued, 1..127 */
-void vs_trigger_midi(unsigned track, unsigned velocity); /* MIDI task, separate queue */
+void vs_midi_note(unsigned track, unsigned note, unsigned velocity); /* MIDI task: any note, 0 = off */
+void vs_duck_hit(unsigned track, unsigned velocity);   /* MIDI task: CUdGEL's track 0-7 was hit */
+void vs_link_perf(unsigned mask);                 /* MIDI task: CUdGEL's held moves (VS_PERF_*) */
+int vs_linked(void);                              /* clock or hits heard in the last seconds */
+void vs_link_alive(void);                         /* MIDI task: something came from CUdGEL */
+unsigned vs_duck_view(void);                      /* 0..255: how far down the kick has it now */
+unsigned vs_duck_lane(void);                      /* bit s: a duck fell on step s of the bar */
+unsigned vs_tank_view(void);                      /* 0..255: how full the TANK is */
+unsigned vs_perf_now(void);                       /* every move in force: held, lane, link */
 void vs_trigger_note(unsigned track, unsigned velocity, unsigned note);  /* panel task, note 0..15 */
 void vs_hold(unsigned track_mask);   /* keys down; a synth note played from one sustains until it lifts */
 void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" for a step note */
@@ -161,8 +172,9 @@ const char *vs_param_name(unsigned p);
 unsigned vs_sound_param(unsigned track, unsigned entry);
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);
-void vs_synth_migrate(struct vs_state *s, unsigned version);
-void vs_engine_new_project(void);   /* a tame kit (no FX sends, no dirt), every pattern empty, no song */
+const char *vs_shape_name(unsigned shape);
+const int8_t *vs_shape_semis(unsigned shape);         /* four of them */
+void vs_engine_new_project(void);   /* the same sounds, every pattern empty, no song */
 /* LFOs: the panel task calls vs_lfo_tick often; it moves each track's sound
  * around its settings without touching them. */
 void vs_lfo_tick(uint32_t now_ms);

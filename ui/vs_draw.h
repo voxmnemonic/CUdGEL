@@ -1,16 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * CUdGEL screens: every page is drawn here, included by vs_ui.c.
+ * The synth's screens: CUdGEL's pages in negative, included by vs_ui.c.
  * Only drawing lives here: the panel logic, pages and controls are in vs_ui.c.
  *
- * Two colors, flat: black type on red. Each screen shows one thing: the
- * grid shows only the selected track, a sound page one category of four
- * parameters, the mixer only the track K1 picked. Flourishes: the Magic
- * Maker's lines typing out under the grid and the parameters, his face on
- * HOME, the burning boot title, the transport eye, track names that flare on
- * a hit, Possession's shake and the seam. */
-
-#define BG    C_RED     /* the whole palette is black and this one red */
-#define INK   C_BLACK
+ * Red on black. Its own flourishes: notes sit in the grid at their pitch, the
+ * lane under it shows what CUdGEL's KICK takes away, the TANK is a vessel
+ * that fills with the tail, and her eyes open on every kick. */
+#define BG    C_RED     /* black here: vs_gfx.c holds the palette */
+#define INK   C_BLACK   /* and red */
 
 /* --- basics --- */
 static void dotted(int x, int y, int w)
@@ -56,6 +52,7 @@ static void banner_rot(int y0, int y1, int x1)
     for (int i = 0; i < 24; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % (unsigned)x1), y0 + (int)(vs_gfx_rand() % (unsigned)(y1 - y0)), BG);
     if ((vs_gfx_rand() & 3u) == 0) glitch_rows(y0, y1, 1, 3);
 }
+static int ducked(void) { return vs_duck_view() > 70u; }
 /* Header: small heavy type on the left, the eye and the tempo on the right. */
 static void top(const char *left, uint32_t now)
 {
@@ -71,6 +68,11 @@ static void top(const char *left, uint32_t now)
         vs_gfx_frame(bx, 3, 17, 9, INK); vs_gfx_rect(bx + 17, 5, 2, 5, INK);
         if (lv > 1 || (now / 400) & 1)
             for (int i = 0; i < (lv ? lv : 1); ++i) vs_gfx_rect(bx + 2 + i * 4, 5, 3, 5, INK);
+    }
+    {   /* the link: two rings, joined once CUdGEL is heard; they fill on a hit */
+        int on = vs_linked(), lx = ex - 5 - 42;
+        vs_gfx_frame(lx, 4, 8, 7, INK); vs_gfx_frame(lx + (on ? 6 : 10), 4, 8, 7, INK);
+        if (on && ducked()) { vs_gfx_rect(lx + 2, 6, 4, 3, INK); vs_gfx_rect(lx + 8, 6, 4, 3, INK); }
     }
     vs_gfx_hline(ex - 5, ey, 11, INK);
     if (vs_running() && (now / 120) % 16 != 0) {
@@ -94,9 +96,9 @@ static void bottom(uint32_t now, const char *hint)
     }
 }
 
-/* --- The Magic Maker's words, typed out a letter at a time ---
- * wrap > 0: his line breaks become spaces and the text wraps at that many
- * characters, left-aligned at x (a flourish under a page); wrap == 0: his
+/* --- The Mourner's words, typed out a letter at a time ---
+ * wrap > 0: her line breaks become spaces and the text wraps at that many
+ * characters, left-aligned at x (a flourish under a page); wrap == 0: her
  * own line breaks, centered. */
 static void mm_words(int x, int y, int lh, int max_lines, int wrap, uint8_t c, uint32_t now)
 {
@@ -144,17 +146,13 @@ static int hit_flash(int t, uint32_t now) { return hit_at[t] && now - hit_at[t] 
 
 struct row { const char *name; char value[12]; int v, max, locked; };
 
-/* --- the live icon beside a sound or FX page's band: what its four knobs
- * are doing, redrawn every frame from the values shown (locks included).
- * DIRT and M.DIRT plot the engine's own shaper; every other page runs a tiny
- * picture voice (an envelope, two oscillators, noise, echoes, a crusher)
- * set up from its four values, or draws the filter's response. --- */
-enum { IK_BODY, IK_SHAPE, IK_FM, IK_NOISE, IK_HIT, IK_DIRT, IK_GRIT, IK_SEND, IK_OUT,
-       IK_OSC, IK_FILTER, IK_ADSR, IK_SGRIT, IK_OSC2, IK_FOLD,
-       IK_CHORUS, IK_DELAY, IK_REVERB, IK_MDIRT, IK_OUTPUT };
-static const uint8_t syn_icon[2][9] = {
-    { IK_OSC, IK_FM, IK_FILTER, IK_ADSR, IK_ADSR, IK_DIRT, IK_SGRIT, IK_SEND, IK_OUT },
-    { IK_OSC, IK_OSC2, IK_FILTER, IK_ADSR, IK_ADSR, IK_FOLD, IK_DIRT, IK_SEND, IK_OUT } };
+/* --- the live icon beside a sound page's band: what its four knobs do,
+ * redrawn from the values shown (locks included). --- */
+enum { IK_FM, IK_GRIT, IK_SEND, IK_OUT, IK_OSC, IK_ADSR, IK_OSC2, IK_FOLD, IK_OPS, IK_FILTER = IK_OPS, IK_DIRT, IK_STACK, IK_MOTION };
+static const uint8_t page_icon[VS_TRACKS][9] = {
+    { IK_OSC, IK_FM, IK_FILTER, IK_ADSR, IK_ADSR, IK_GRIT, IK_DIRT, IK_SEND, IK_OUT },
+    { IK_OSC, IK_OSC2, IK_FILTER, IK_ADSR, IK_ADSR, IK_FOLD, IK_DIRT, IK_SEND, IK_OUT },
+    { IK_STACK, IK_FM, IK_FILTER, IK_ADSR, IK_ADSR, IK_MOTION, IK_DIRT, IK_SEND, IK_OUT } };
 static int icon_wave(int w, int p)              /* one turn = 256, out +-100 */
 {
     p &= 255;
@@ -178,30 +176,18 @@ struct icon_op { uint8_t dk, mul, sh, add; };
 #define IC(dst, v) IO(dst, 4, 0, 0, v)
 #define IDK(dst, k) IO(dst, k, 40, 7, 216)     /* a decay knob, as a per-point multiplier (Q8) */
 static const struct icon_op icon_ops[] = {
-    /* BODY   */ IO(P_F, 0, 4, 0, 64), IDK(P_DEC, 1), IO(P_SW, 2, 8, 0, 0), IDK(P_SWD, 3),
-    /* SHAPE  */ IO(P_HOLD, 0, 1, 2, 0), IO(P_M2, 1, 1, 0, 0), IO(P_CLICK, 2, 1, 0, 0), IO(P_IDX, 3, 1, 0, 0), IC(P_RAT, 48), IC(P_DEC, 248),
     /* FM     */ IC(P_F, 128), IO(P_RAT, 0, 45, 5, 4), IO(P_IDX, 1, 2, 0, 0), IDK(P_FDEC, 2), IO(P_FB, 3, 1, 0, 0), IC(P_DEC, 252),
-    /* NOISE  */ IO(P_AMP, 0, 100, 7, 0), IC(P_NZ, 128), IO(P_NZT, 1, 3, 7, 0), IDK(P_DEC, 2), IO(P_SM, 3, 15, 3, 16),
-    /* HIT    */ IC(P_F, 160), IC(P_ECHO, 32), IO(P_EFB, 2, 1, 0, 256), IC(P_AMP, 64), IO(P_AJIT, 3, 42, 7, 1), IO(P_CLICK, 0, 3, 2, 0), IO(P_HOLD, 1, 10, 7, 0), IC(P_DEC, 226),
-    /* DIRT   */
-    /* GRIT   */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_SM, 2, 7, 2, 32), IO(P_MIX, 3, 1, 0, 1),
-    /* SEND   */ IC(P_F, 256), IO(P_DEC, 2, 1, 2, 220), IC(P_CLICK, 100), IC(P_ECHO, 16), IO(P_EFB, 1, 2, 0, 0), IO(P_NZ, 2, 1, 0, 0), IO(P_IDX, 0, 1, 1, 0), IC(P_RAT, 2),
-    /* OUT    */ IO(P_AMP, 0, 100, 7, 0), IO(P_RELAT, 3, 1, 1, 4), IC(P_REL, 120),
-    /* OSC    */ IO(P_W1, 0, 3, 7, 0), IO(P_F, 1, 2, 0, 96), IO(P_F2, 1, 1, 0, 48), IO(P_M2, 2, 1, 0, 0), IO(P_AMP, 3, 1, 2, 70), IC(P_DEC, 256),
-    /* FILTER */
+    /* GRIT   */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_MIX, 2, 1, 0, 1),
+    /* SEND   */ IC(P_F, 256), IO(P_DEC, 1, 1, 2, 220), IC(P_CLICK, 100), IO(P_NZ, 1, 1, 0, 0), IO(P_IDX, 0, 1, 1, 0), IC(P_RAT, 2),
+    /* OUT    */ IO(P_AMP, 0, 100, 7, 0), IO(P_RELAT, 2, 1, 2, 4), IC(P_REL, 120),
+    /* OSC    */ IO(P_W1, 0, 3, 7, 0), IO(P_F, 1, 2, 0, 96), IO(P_F2, 1, 1, 0, 48), IO(P_M2, 2, 1, 0, 0), IC(P_DEC, 256),
     /* ADSR   */ IC(P_UNI, 1), IC(P_W1, 3), IO(P_ATK, 0, 21, 7, 1), IDK(P_DEC, 1), IO(P_SUS, 2, 2, 0, 0), IC(P_RELAT, 44), IDK(P_REL, 3),
-    /* SGRIT  */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_MIX, 2, 1, 0, 1), IO(P_JIT, 3, 1, 2, 1),
     /* OSC2   */ IC(P_F, 96), IO(P_W2, 0, 3, 7, 0), IO(P_F2, 1, 3, 0, 48), IO(P_F2, 2, 1, 2 | 8, 0), IO(P_M2, 3, 1, 0, 0), IC(P_DEC, 256),
     /* FOLD   */ IC(P_F, 96), IO(P_FOLD, 0, 2, 0, 64), IO(P_IDX, 1, 1, 0, 0), IO(P_ATK, 2, 21, 7, 1), IDK(P_DEC, 3),
-    /* CHORUS */ IC(P_F, 128), IO(P_IDX, 1, 1, 0, 0), IO(P_RAT, 0, 1, 4, 1), IO(P_AMP, 3, 1, 1, 40),
-    /* DELAY  */ IC(P_F, 256), IC(P_DEC, 180), IC(P_CLICK, 100), IO(P_ECHO, 0, 25, 7, 6), IO(P_EFB, 1, 3, 1, 64), IO(P_SM, 2, 7, 2, 32), IO(P_DRV, 3, 2, 0, 0),
-    /* REVERB */ IC(P_NZ, 128), IDK(P_DEC, 0), IO(P_SM, 1, -3, 1, 256), IO(P_RELAT, 2, -1, 1, 64), IC(P_REL, 100), IO(P_AMP, 3, 70, 7, 30), IC(P_CLICK, 100),
-    /* M.DIRT */
-    /* OUTPUT */ IC(P_F, 64), IC(P_DEC, 256), IO(P_AMP, 3, 100, 7, 0), IO(P_BITS, 0, 5, 4, 0), IO(P_SM, 1, 7, 2, 32), IO(P_MIX, 2, 1, 0, 1),
 };
 /* where each page's entries start, in IK_ order, and the end */
-static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 52, 59, 65, 71, 76, 80, 87, 94, 94, 100 };
-_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 100 && sizeof icon_op0 == IK_OUTPUT + 2, "icon_op0 out of step with icon_ops");
+static const uint8_t icon_op0[] = { 0, 6, 11, 17, 20, 25, 32, 38, 43 };
+_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 43 && sizeof icon_op0 == IK_OPS + 1, "icon_op0 out of step with icon_ops");
 
 static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
 {
@@ -250,24 +236,80 @@ static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
         o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
     }
 }
+static void thick(int x0, int y0, int x1, int y1, uint8_t c) { vs_gfx_line(x0, y0, x1, y1, c); vs_gfx_line(x0, y0 + 1, x1, y1 + 1, c); }
 static void icon_box(int k, const struct row *r, uint32_t now, int x0, int y0, int w, int h)
 {
     frame2(x0, y0, w, h, INK);
+    if (k == IK_STACK) {                        /* the four layers at their heights */
+        const int8_t *s = vs_shape_semis((unsigned)(r[0].v * VS_SHAPES) >> 7);
+        for (int i = 0; i < 4; ++i) vs_gfx_rect(x0 + 5 + i * 2, y0 + h - 12 - s[i] * 13 / 24, w - 10 - i * 4 * r[2].v / 127, 2, INK);
+        return;
+    }
     int8_t pts[64];
-    if (k == IK_DIRT || k == IK_MDIRT) { vs_curve_request(k == IK_DIRT ? ui.track : -1); (void)vs_curve_read(pts); }
+    if (k == IK_DIRT) { vs_curve_request(ui.track); (void)vs_curve_read(pts); }
+    else if (k == IK_MOTION) for (int i = 0; i < 64; ++i)   /* its slow swell, moving at RATE */
+        pts[i] = (int8_t)(vs_gfx_isin(i * 5 + (int)(now * (unsigned)(r[0].v + 4) / 700u)) * r[1].v / 160 + (int)(vs_gfx_rand() % (unsigned)(1 + r[2].v / 6)));
     else icon_pts(k, r, now, pts);
     int mid = y0 + h / 2, lx = -1, ly = 0;
     for (int i = 0; i < 64; ++i) {
         int x = x0 + 4 + i * (w - 9) / 63;
         int y = mid - pts[i] * (h / 2 - 5) / 100;
-        if (lx >= 0) { vs_gfx_line(lx, ly, x, y, INK); vs_gfx_line(lx, ly + 1, x, y + 1, INK); }
+        if (lx >= 0) thick(lx, ly, x, y, INK);
         lx = x; ly = y;
     }
     if (k == IK_OUT) vs_gfx_rect(x0 + 3 + r[1].v * (w - 9) / 127, y0 + h - 4, 3, 2, INK);   /* PAN */
 }
 static void knob_card(uint32_t now);
 
+/* what the kick takes away, over the last bar: a level that sags at each duck */
+static void duck_lane(int x0, int y, int w)
+{
+    unsigned lane = vs_duck_lane();
+    static const uint8_t rel[VS_DK_RELS] = { 1, 2, 3, 4, 6, 8, 12, 16 };      /* RELEASE in 32nds */
+    const uint8_t *mp = vs_state()->mparam;
+    int len = w * rel[(mp[VS_M_DKREL] * VS_DK_RELS) >> 7] / 32, since = 1 << 20;
+    if (vs_running()) for (int s = 15; s >= 0; --s) if (lane >> s & 1u) { since = (16 - s) * w / 16; break; }   /* it wraps */
+    for (int x = 0; x < w; ++x, ++since) {
+        int s = x * 16 / w;
+        if (vs_running() && (lane >> s & 1u) && (x == 0 || (x - 1) * 16 / w != s)) { since = 0; vs_gfx_rect(x0 + x, y + 21, 8, 2, INK); }
+        int d = since < len ? 100 - since * 100 / (len ? len : 1) : 0;
+        d = d * d / 100 * mp[VS_M_DKDEPTH] / 127;
+        vs_gfx_vline(x0 + x, y + d * 16 / 100, 19 - d * 16 / 100, INK);
+    }
+}
+
 /* --- SEQ: the selected track only --- */
+/* A note in its step: solid, its name at the height of its pitch; the
+ * DRONE's as lines, one for each layer of its stack */
+static void stack_lines(int x, int y, int w, int note, int shape)
+{
+    if (!shape) shape = (vs_state()->param[VS_DRONE_T][VS_WAVE] * VS_SHAPES) >> 7;
+    const int8_t *s = vs_shape_semis((unsigned)shape);
+    for (int k = 0; k < 4; ++k) vs_gfx_rect(x, y + 22 - note * 3 / 4 - s[k] * 5 / 8 + (s[k] < 0 ? -2 : 0), w, 3, INK);
+}
+static void note_cell(int x, int y, int t, int note, int shape)
+{
+    if (t == VS_DRONE_T) { frame2(x, y, 26, 34, INK); stack_lines(x + 4, y, 22, note, shape); return; }
+    char n[6]; vs_note_name((unsigned)t, (unsigned)note, n);
+    vs_gfx_rect(x, y, 26, 34, INK);
+    vs_gfx_text(x + 13 - vs_gfx_text_width(n, 1) / 2, y + 24 - note * 22 / 15, n, BG, 1);
+}
+static void held_cell(int x, int y, int t, int note, int shape, int wrapped, int last)
+{
+    int x0 = wrapped ? x : x - 5, w = wrapped ? 26 : 31, lw = last ? w - 4 : w;
+    if (t == VS_DRONE_T) {
+        vs_gfx_rect(x0, y, w, 34, BG);
+        vs_gfx_rect(x0, y, w, 2, INK); vs_gfx_rect(x0, y + 32, w, 2, INK); if (last) vs_gfx_rect(x + 24, y, 2, 34, INK);
+        stack_lines(x0, y, lw, note, shape);
+    } else { vs_gfx_rect(x0, y, w, 34, INK); vs_gfx_rect(x0, y + 27 - note * 22 / 15, lw, 2, BG); }
+}
+static int covered(const struct vs_pattern *p, int t, int st, int len)   /* an earlier note is still held here */
+{
+    (void)len;
+    for (int k = 1; k <= st; ++k)
+        if (p->steps[t][st - k] & VS_STEP_ON) { int l = p->ext[t][st - k] & 31; return l == 31 || k <= l; }
+    return 0;
+}
 static void draw_seq(uint32_t now)
 {
     struct vs_state *s = vs_state();
@@ -287,15 +329,16 @@ static void draw_seq(uint32_t now)
 
     /* the track, big; it flares (inverts) on a hit */
     int hit = !muted && hit_flash(t, now);
-    if (hit) vs_gfx_rect(0, 18, 146, 40, INK);
+    int nw = 40 + vs_gfx_text_bold_width(vs_track_name((unsigned)t), 4);
+    if (hit) vs_gfx_rect(0, 18, nw, 40, INK);
     sint(n, t + 1, 1);
     vs_gfx_text_bold(4, 24, n, hit ? BG : INK, 4);
     vs_gfx_text_bold(36, 24, vs_track_name((unsigned)t), hit ? BG : INK, 4);
-    if (hit) banner_rot(18, 58, 146);
+    if (hit) banner_rot(18, 58, nw);
     if (ui.solo >> t & 1u) chip(VS_W - 4 - vs_gfx_text_bold_width("SOLO", 2) - 6, 26, "SOLO", 1, 2);
     else if (muted) chip(VS_W - 4 - vs_gfx_text_bold_width("MUTED", 2) - 6, 26, "MUTED", 1, 2);
     else {
-        scopy(b, "TRACK ", sizeof b); sint(n, t + 1, 1); scat(b, n, sizeof b); scat(b, "/8", sizeof b);
+        scopy(b, "TRACK ", sizeof b); sint(n, t + 1, 1); scat(b, n, sizeof b); scat(b, "/3", sizeof b);
         bold_right(VS_W - 4, 28, b, INK, 1);
         scopy(b, "LEN ", sizeof b); sint(n, len, 1); scat(b, n, sizeof b);
         bold_right(VS_W - 4, 42, b, INK, 1);
@@ -314,24 +357,33 @@ static void draw_seq(uint32_t now)
         if ((i & 3) == 0) { sint(n, st + 1, 1); vs_gfx_text(x, y + ch + 8, n, INK, 1); }
         if (st >= len) { vs_gfx_rect(x + cw / 2 - 2, y + ch / 2 - 2, 4, 4, INK); continue; }
         uint8_t v = p->steps[t][st];
+        if (!(v & VS_STEP_ON) && covered(p, t, st, len)) goto marks;
         if (v & VS_STEP_ON) {
-            vs_gfx_rect(x, y, cw, ch, INK);
+            int l = (p->ext[t][st] & 31) + 1, note = v >> 4;
+            if (l > 31) l = VS_MAX_STEPS;
+            for (int k = 1; k < l && st + k < len && k < 64; ++k) {          /* how far it is held */
+                int n2 = st + k;
+                if (p->steps[t][n2] & VS_STEP_ON) break;
+                if (n2 < ui.step_page * 16 || n2 >= ui.step_page * 16 + 16) continue;
+                held_cell(6 + (n2 & 7) * 29, 72 + ((n2 & 15) >> 3) * 58, t, note, p->ext[t][st] >> 5, (n2 & 7) == 0,
+                          k == l - 1 || n2 == len - 1 || (n2 & 7) == 7 || (p->steps[t][n2 + 1] & VS_STEP_ON));
+            }
+            note_cell(x, y, t, note, p->ext[t][st] >> 5);
             int r = (int)((v >> 2) & 3u);
             for (int k = 0; k < r; ++k) vs_gfx_rect(x + 4, y + 6 + k * 6, cw - 8, 2, BG);          /* ratchets */
-            if (v >> 4) vs_gfx_rect(x + cw - 6, y + ch - 4 - (v >> 4) * 2, 3, (v >> 4) * 2, BG);    /* note */
             if (locked >> st & 1u) vs_gfx_rect(x + 3, y + ch - 7, 4, 4, BG);                        /* locks */
             if (v & VS_STEP_ACCENT) vs_gfx_rect(x, y - 6, cw, 3, INK);
         } else {
             frame2(x, y, cw, ch, INK);
         }
+    marks:
         if (vs_running() && (int)pos == st) vs_gfx_rect(x + cw / 2 - 6, y + ch + 3, 13, 3, INK);   /* playhead */
         if (ui.hold_key >= 0 && ui.hold_track == t && ui.hold_step == st) {                       /* the held step */
             vs_gfx_frame(x - 3, y - 3, cw + 6, ch + 6, INK); vs_gfx_frame(x - 2, y - 2, cw + 4, ch + 4, INK);
-            vs_gfx_rect(x, y, cw, ch, BG); vs_gfx_rect(x + 3, y + 3, cw - 6, ch - 6, INK);
         }
     }
-    /* the Magic Maker, under the steps */
-    mm_words(6, 187, 10, 2, 37, INK, now);
+    if (vs_running()) { vs_gfx_text(4, 191, "KICK", INK, 1); duck_lane(34, 185, 200); }
+    else mm_words(6, 187, 10, 2, 37, INK, now);              /* she speaks when it is quiet */
     /* which 16 of the 64 */
     for (int pg = 0; pg < 4; ++pg) {
         int x = 6 + pg * 58, used = len - pg * 16;
@@ -346,20 +398,20 @@ static void draw_seq(uint32_t now)
         const char *l1 = 0, *l2 = 0;
         if (ui.prev_buttons >> VS_B_EDIT & 1u) { l1 = "EDIT +  OCT-: CLEAR TRACK"; l2 = "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE"; }
         else if (ui.prev_buttons >> VS_B_ARP & 1u) { l1 = "ARP +  STEP: RATCHET"; l2 = "BLACK KEY: SOLO (AGAIN: UNSOLO)"; }
-        else if (ui.hold_key >= 0) { l1 = "TAP OTHER STEPS: PASTE THIS ONE"; l2 = "KNOBS: LOCK  K4: NOTE"; }
+        else if (ui.hold_key >= 0) { l1 = "TAP OTHER STEPS: PASTE THIS ONE"; l2 = t == VS_DRONE_T ? "K4 NOTE  MAIN: LENGTH  BLACK: STACK" : "KNOBS: LOCK  K4: NOTE  MAIN: LENGTH"; }
         if (l1) {
             vs_gfx_rect(0, 196, VS_W, 28, INK);
             vs_gfx_text_center(VS_W / 2, 200, l1, BG, 1);
             vs_gfx_text_center(VS_W / 2, 212, l2, BG, 1);
         }
     }
-    bottom(now, ui.live ? "THE GRID FOLLOWS THE PLAYHEAD" : "K1 DRV K2 TYP K3 DEC K4 TUNE  HOLD EDIT");
+    bottom(now, ui.live ? "THE GRID FOLLOWS THE PLAYHEAD" : t == VS_DRONE_T ? "K1 DRV K2 CUT K3 REL K4 TUNE  HOLD EDIT" : "K1 DRV K2 CUT K3 DEC K4 TUNE  HOLD EDIT");
 }
 
-/* --- PUNCH: a lane of SWARM, RELAPSE and RUPTURE under the pattern, one bar long --- */
+/* --- PUNCH: a lane of BLOOM, ENTOMB and DROWN under the pattern, one bar long --- */
 static void draw_punch(uint32_t now)
 {
-    static const char *const names[3] = { "SWARM", "RELAPSE", "RUPTURE" };
+    static const char *const names[3] = { "BLOOM", "ENTOMB", "DROWN" };
     struct vs_state *s = vs_state();
     unsigned lane = vs_lane_now(), at = lane >> 4;
     char b[28], n[4];
@@ -378,7 +430,7 @@ static void draw_punch(uint32_t now)
     bottom(now, "PUNCH KEY: ROW  KEYS: STEPS");
 }
 
-/* The footer when there is nothing to tell: the Magic Maker's line,
+/* The footer when there is nothing to tell: the Mourner's line,
  * crawling past like a ticker. */
 static void bottom_mm(uint32_t now, int hint_k)
 {
@@ -396,18 +448,19 @@ static void bottom_mm(uint32_t now, int hint_k)
     vs_gfx_text(x, 229, line, INK, 1);
 }
 
-/* The Magic Maker's crying eyes, at the right end of a black banner from y0
- * to y1: they look about, shake when shaken, and their tears stay inside. */
+/* Her eyes, at the right end of a red banner: shut and weeping. They open
+ * when the kick lands. */
 static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
 {
     for (int e = 0; e < 2; ++e) {
-        int ex = x0 + e * 24 + (shake ? (int)(vs_gfx_rand() % 3u) - 1 : 0), ey = y0 + 6;
-        vs_gfx_rect(ex, ey, 18, 9, BG);
-        int px = ex + 6 + (int)((now / 900u + (unsigned)e) % 5u) - 1;
-        if ((now % 4700u) < 120u) vs_gfx_rect(ex, ey, 18, 9, INK), vs_gfx_rect(ex, ey + 4, 18, 2, BG);   /* a blink */
-        else vs_gfx_rect(px, ey + 2, 5, 5, INK);
-        int room = y1 - (ey + 9), tear = 4 + (int)((now / 60u + (unsigned)e * 7u) % (unsigned)(room > 6 ? room - 3 : 3));
-        vs_gfx_rect(ex + 8, ey + 9, 2, tear < room ? tear : room, BG);
+        int x = x0 + e * 24 + (shake ? (int)(vs_gfx_rand() % 3u) - 1 : 0), y = y0 + 6;
+        if (ducked()) { vs_gfx_rect(x, y, 18, 9, BG); vs_gfx_rect(x + 6, y + 2, 5, 5, INK); }
+        else {
+            for (int i = 0; i < 18; ++i) vs_gfx_rect(x + i, y + 7 - (i - 9) * (i - 9) / 20, 1, 2, BG);
+            for (int k = 0; k < 4; ++k) vs_gfx_rect(x + 2 + k * 4, y + 9 - (k == 0 || k == 3), 1, 3, BG);
+        }
+        int room = y1 - (y + 13), tear = 2 + (int)((now / 70u + (unsigned)e * 5u) % 9u);
+        vs_gfx_rect(x + 8, y + 13, 2, tear < room ? tear : room, BG);
     }
 }
 
@@ -435,7 +488,7 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     banner_eyes(bw - 48, 18, 48, 0, now);
     banner_rot(18, 48, bw);
     if (icon >= 0) icon_box(icon, r, now, 190, 18, 46, 30);
-    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
+    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
     bold_right(VS_W - 4, 52, "K1-K4 TURN", INK, 1);
     for (int k = 0; k < 4; ++k) {
         int y = 63 + k * 40, on = ui.knob_focus == k;
@@ -458,8 +511,7 @@ static void draw_sound(uint32_t now)
     struct vs_state *s = vs_state();
     const char *group = vs_sound_page((unsigned)ui.track, (unsigned)ui.sound_page);
     char head[24]; scopy(head, vs_track_name((unsigned)ui.track), sizeof head);
-    scat(head, group ? "  SYNTH" : "  SOUND", sizeof head);
-    if (!group) group = sound_pages[ui.sound_page];
+    scat(head, "  SYNTH", sizeof head);
     struct row r[4];
     for (int k = 0; k < 4; ++k) {
         int p = (int)vs_sound_param((unsigned)ui.track, (unsigned)(ui.sound_page * 4 + k)), val = s->param[ui.track][p];
@@ -472,10 +524,57 @@ static void draw_sound(uint32_t now)
         vs_value_format((unsigned)ui.track, (unsigned)p, val, r[k].value);
         r[k].v = val; r[k].max = 127;
     }
-    category(head, group, ui.sound_page, N_SOUND, r,
-             ui.track == VS_SYNTH_T || ui.track == VS_SYN2_T ? syn_icon[ui.track == VS_SYN2_T][ui.sound_page] : ui.sound_page, now);
+    category(head, group, ui.sound_page, N_SOUND, r, page_icon[ui.track][ui.sound_page], now);
 }
 
+/* --- the pages with a picture across them: the effects and LINK --- */
+static void picture_page(const char *head, const char *group, int gi, int gn, const struct row *r, const char *foot, uint32_t now)
+{
+    top(head, now);
+    vs_gfx_rect(0, 18, VS_W, 30, INK);
+    vs_gfx_text_bold(6, 22, group, BG, 3);
+    if (gn > 1) { char n[8], m[4]; sint(n, gi + 1, 1); scat(n, "/", sizeof n); sint(m, gn, 1); scat(n, m, sizeof n); bold_right(VS_W - 54, 27, n, BG, 1); }
+    banner_eyes(VS_W - 48, 18, 48, 0, now);
+    banner_rot(18, 48, VS_W);
+    for (int k = 0; k < 4; ++k) {
+        int y = 122 + k * 25, on = ui.knob_focus == k;
+        uint8_t c = on ? BG : INK;
+        if (on) vs_gfx_rect(0, y - 1, VS_W, 24, INK); else if (k) dotted(0, y - 2, VS_W);
+        char kn[3] = { 'K', (char)('1' + k), 0 };
+        vs_gfx_text(4, y + 6, kn, c, 1);
+        vs_gfx_text_bold(20, y + 3, r[k].name, c, 2);
+        bold_right(VS_W - 4, y + 3, r[k].value, c, 2);
+        int w = VS_W - 24, f = r[k].max > 0 ? r[k].v * w / r[k].max : 0;
+        vs_gfx_hline(20, y + 21, w, c); vs_gfx_rect(20, y + 20, f > w ? w : f, 3, c);
+    }
+    if (foot) bottom(now, foot); else bottom_mm(now, 0);
+}
+static int bay(int x, int y) { static const uint8_t b[16] = { 0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5 }; return b[(y & 3) * 4 + (x & 3)]; }
+/* The TANK: a vessel. Its level is the tail ringing in it now, DENSE its
+ * thickness, WANDER its swell, DRIVE what tears its surface. */
+static int tank_level(void) { int v = (int)vs_tank_view() * 340, q = 0; while ((q + 1) * (q + 1) <= v) ++q; return q > 255 ? 255 : q; }   /* quiet tails still show */
+static void draw_tank(int x0, int y0, int w, int h, int level, uint32_t now)
+{
+    const uint8_t *mp = vs_state()->mparam;
+    unsigned pf = vs_perf_now();
+    int still = (pf & VS_PERF_ENTOMB) != 0, wob = still ? 0 : 10 + mp[VS_M_WANDER], drive = mp[VS_M_NODE] < 32 || still ? 0 : mp[VS_M_TDRIVE];
+    vs_gfx_rect(x0, y0 - 4, 2, h + 4, INK); vs_gfx_rect(x0 + w - 2, y0 - 4, 2, h + 4, INK); vs_gfx_rect(x0, y0 + h - 2, w, 2, INK);
+    vs_gfx_rect(x0 - 4, y0 - 4, 4, 2, INK); vs_gfx_rect(x0 + w, y0 - 4, 4, 2, INK);
+    if (still) vs_gfx_rect(x0 - 4, y0 - 4, w + 8, 4, INK);                        /* the lid */
+    int yb = y0 + h - 2, base = level * (h - 6) / 255, t = (int)(now / 14u);
+    for (int x = x0 + 2; x < x0 + w - 2; ++x) {
+        int s = (vs_gfx_isin(x * 3 + t) * wob + vs_gfx_isin(x * 7 - t * 2) * wob / 2) / 1400 * (base + 4) / (h / 2 + 4);
+        if (drive > 30 && base > 2) { s += (int)(vs_gfx_rand() % 8u) * (drive - 30) / 130; if ((x + t) % 23 < 2) s += (drive - 30) / 9; }
+        int ys = yb - base - s;
+        ys = ys < y0 ? y0 : ys > yb ? yb : ys;
+        for (int y = ys; y < yb; ++y) if (y < ys + 3 || 3 + mp[VS_M_DENSE] / 14 + (y - ys) * 16 / h > bay(x, y)) vs_gfx_pixel(x, y, INK);
+    }
+    if (base > 10) for (int l = 0; l < 8; ++l) {                                 /* its eight lines, ringing */
+        int bx = x0 + 12 + l * (w - 28) / 7, up = still ? l * 5 % base : (int)((now / 26u + (unsigned)l * 37u) % (unsigned)base);
+        if (up > base - 7) continue;
+        vs_gfx_frame(bx - 1, yb - 8 - up, 7, 7, BG); vs_gfx_rect(bx + 1, yb - 6 - up, 3, 3, INK); vs_gfx_frame(bx, yb - 7 - up, 5, 5, BG);
+    }
+}
 static void draw_fx(uint32_t now)
 {
     struct vs_state *s = vs_state();
@@ -485,7 +584,51 @@ static void draw_fx(uint32_t now)
         r[k].name = vs_mparam_name((unsigned)p); vs_mparam_format((unsigned)p, r[k].value);
         r[k].v = s->mparam[p]; r[k].max = 127; r[k].locked = 0;
     }
-    category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, IK_CHORUS + ui.fx_page, now);
+    static const char *const foot[N_FX] = { "FX/OCT: NEXT GROUP", "BLACK 9 BLOOM  10 ENTOMB  11 DROWN", "CLEAN - GRIT - FOLD - RUST", 0, 0 };
+    const char *f = foot[ui.fx_page];
+    if (ui.fx_page == 3) f = vs_linked() ? "THE KICK COMES FROM CUdGEL" : "AUTO: EVERY BEAT UNTIL CUdGEL IS HEARD";
+    picture_page("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, f, now);
+    const uint8_t *mp = s->mparam;
+    if (ui.fx_page == 1 || ui.fx_page == 2) draw_tank(10, 58, 220, 58, tank_level() * (255 - (int)vs_duck_view() * mp[VS_M_DKTANK] / 200) / 255, now);
+    else if (ui.fx_page == 0) {                              /* the three voices */
+        for (int v = 0; v < 3; ++v)
+            for (int x = 0, ly = 0; x < 224; ++x) {
+                int y = 84 + v * (127 - mp[VS_M_CHWIDTH]) / 30 + (vs_gfx_isin(x * 2 + v * 85 + (int)(now * (unsigned)(mp[VS_M_CHRATE] + 8) / 1400u)) * mp[VS_M_CHDEPTH] / 5 + vs_gfx_isin(x * 5 + v * 40) * 4) / 127;
+                if (x) { vs_gfx_line(7 + x, ly, 8 + x, y, INK); vs_gfx_line(7 + x, ly + 1, 8 + x, y + 1, INK); vs_gfx_line(7 + x, ly + 2, 8 + x, y + 2, INK); }
+                ly = y;
+            }
+    } else if (ui.fx_page == 3) {                            /* four beats of it */
+        static const uint8_t rel[VS_DK_RELS] = { 7, 14, 21, 28, 42, 56, 84, 112 };
+        int len = rel[(mp[VS_M_DKREL] * VS_DK_RELS) >> 7];
+        for (int x = 0; x < 224; ++x) {
+            int e = x % 56 < len ? 100 - x % 56 * 100 / len : 0, y = 58 + e * e / 100 * mp[VS_M_DKDEPTH] / 127 * 50 / 100;
+            for (int yy = y; yy < 114; ++yy) if (yy < y + 3 || bay(x, yy) < 7) vs_gfx_pixel(8 + x, yy, INK);
+        }
+        for (int k = 0; k < 4; ++k) vs_gfx_rect(8 + k * 56, 58, ducked() ? 9 : 5, 56, INK);
+    } else {                                                 /* OUTPUT: how loud it is */
+        int pk = (int)vs_output_peak() * 224 / 255;
+        frame2(8, 66, 224, 40, INK);
+        for (int x = 0; x < pk; ++x) for (int y = 70; y < 102; ++y) if (x < 150 || bay(x, y) < 26 - x / 10) vs_gfx_pixel(8 + x, y, INK);
+    }
+}
+/* --- LINK (GLO twice): what it takes from CUdGEL --- */
+static void draw_link(uint32_t now)
+{
+    struct vs_state *s = vs_state();
+    int on = vs_linked();
+    struct row r[4] = { { "CLOCK", "", 0, 1, 0 }, { "PATTERN", "", 0, 1, 0 }, { "DUCK", "", 0, 127, 0 }, { "MOVES", "", 0, 1, 0 } };
+    static const uint8_t bit[4] = { VS_LINK_CLOCK, VS_LINK_PATTERN, 0, VS_LINK_MOVES };
+    static const char *const yes[4] = { "CUdGEL", "FOLLOW", "", "SHARED" };
+    for (int k = 0; k < 4; ++k) if (k != 2) { r[k].v = (s->link & bit[k]) != 0; scopy(r[k].value, r[k].v ? yes[k] : "OWN", sizeof r[k].value); }
+    vs_mparam_format(VS_M_DKFROM, r[2].value); r[2].v = s->mparam[VS_M_DKFROM];
+    picture_page(on ? "LINK   CONNECTED" : "LINK   ALONE", on ? "LINKED" : "ALONE", 0, 1, r,
+                 on ? "EVERYTHING HERE IS FROM ITS CABLE" : "ON CUdGEL: HOLD EDIT, PRESS GLO", now);
+    vs_gfx_rect(12, 64, 78, 42, INK); vs_gfx_text_bold(21, 81, "CUdGEL", BG, 1); vs_gfx_rect(18, 70, 66, 2, BG);
+    frame2(150, 64, 78, 42, INK); vs_gfx_text_bold(159, 81, "UNNAMED", INK, 1);
+    if (on) {
+        vs_gfx_rect(90, 83, 60, 4, INK);
+        for (int i = 0; i < 4; ++i) { int x = 92 + (int)((now / 12u + (unsigned)i * 14u) % 54u), big = ducked() && !i; vs_gfx_rect(x, big ? 74 : 80, 5, big ? 22 : 10, INK); }
+    } else for (int x = 92; x < 148; x += 8) vs_gfx_rect(x, 84, 3, 2, INK);
 }
 
 static void draw_glo(uint32_t now)
@@ -529,14 +672,14 @@ static void draw_corrupt(uint32_t now)
     vs_gfx_rect(0, 18, VS_W, 38, INK);
     vs_gfx_text_bold(8, 23, "CORRUPT", BG, 4);
     for (int i = 0; i < 40 + fresh / 4; ++i) vs_gfx_pixel((int)(vs_gfx_rand() % VS_W), 18 + (int)(vs_gfx_rand() % 38u), BG);
-    banner_eyes(190, 20, 56, fresh, now);                    /* his eyes, watching it rot */
+    banner_eyes(190, 20, 56, fresh, now);                    /* her eyes, shut to it */
     glitch_rows(18, 56, 1 + fresh / 100, 3 + fresh / 60);
     /* the track and how far gone it is */
     int rot = 0, on = 0;
     for (int i = 0; i < len; ++i) { on += st[i] & VS_STEP_ON; if (live && st[i] != ui.cr_undo[i]) ++rot; }
     char b[40], n[4];
     sint(n, ui.track + 1, 1); scopy(b, n, sizeof b); scat(b, " ", sizeof b); scat(b, vs_track_name((unsigned)ui.track), sizeof b);
-    vs_gfx_text_bold(4, 60, b, INK, 3);
+    vs_gfx_text_bold(4, ui.track == VS_DRONE_T ? 64 : 60, b, INK, ui.track == VS_DRONE_T ? 2 : 3);
     /* what just happened, and what the next key does */
     if (live) {
         scopy(b, "KEY ", sizeof b); sint(n, ui.cr_key + 1, 1); scat(b, n, sizeof b);
@@ -614,15 +757,16 @@ static void knob_card(uint32_t now)
 {
     if (!ui.knob_at || now - ui.knob_at > 1200u) return;
     struct vs_state *s = vs_state();
-    static const uint8_t quick[4] = { VS_DRIVE, VS_DTYPE, VS_DECAY, VS_TUNE };
     int k = ui.knob_focus & 3, held = ui.hold_key >= 0;
     int t = held ? ui.hold_track : ui.track;
     char label[12], value[8]; int v = 0, max = 127;
     if (held && k == 3) {                                   /* K4 on a held step: its note */
         int note = pat()->steps[t][ui.hold_step] >> 4;
-        scopy(label, "NOTE", sizeof label); vs_note_name((unsigned)t, (unsigned)note, value); v = note; max = 15;
+        unsigned e = pat()->ext[t][ui.hold_step], sh = e >> 5;
+        scopy(label, t == VS_DRONE_T ? vs_shape_name(sh ? sh : (unsigned)(s->param[t][VS_WAVE] * VS_SHAPES) >> 7) : "NOTE", sizeof label);
+        vs_note_name((unsigned)t, (unsigned)note, value); v = note; max = 15;
     } else {
-        int p = quick[k], val = s->param[t][p];
+        int p = quick_p(t, k), val = s->param[t][p];
         if (held) { int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)t, (unsigned)p); if (lv >= 0) val = lv; }
         scopy(label, vs_param_label((unsigned)t, (unsigned)p), sizeof label);
         vs_value_format((unsigned)t, (unsigned)p, val, value); v = val;
@@ -632,8 +776,11 @@ static void knob_card(uint32_t now)
     vs_gfx_frame(18, y0 + 4, 204, h - 8, BG);
     char kl[16] = { 'K', (char)('1' + k), ' ', ' ', 0 };
     if (held) {
-        char b[20], nb[4]; scopy(b, "LOCK STEP ", sizeof b); sint(nb, ui.hold_step + 1, 2); scat(b, nb, sizeof b);
+        char b[20], nb[4]; scopy(b, k == 3 ? "STEP " : "LOCK STEP ", sizeof b); sint(nb, ui.hold_step + 1, 2); scat(b, nb, sizeof b);
         vs_gfx_text_bold(26, y0 + 10, b, BG, 1);
+        {   int l = (pat()->ext[t][ui.hold_step] & 31) + 1;
+            if (l > 31) scopy(b, "HELD", sizeof b); else { scopy(b, "LENGTH ", sizeof b); sint(nb, l, 1); scat(b, nb, sizeof b); }
+            bold_right(214, y0 + 10, b, BG, 1); }
         vs_gfx_text_bold(26, y0 + 24, label, BG, 2);
         bold_right(214, y0 + 20, value, BG, vs_gfx_text_bold_width(value, 4) < 100 ? 4 : 3);
     } else {
@@ -645,31 +792,28 @@ static void knob_card(uint32_t now)
     int f = v * 188 / max; if (f > 0) vs_gfx_rect(26, y0 + h - 26, f > 188 ? 188 : f, 10, BG);
 }
 
-/* --- BASS (SCL tap) and MIXER (ARP tap): K1 picks the track, K2 sets it --- */
-static void draw_faders(uint32_t now, int mix)
+/* --- MIXER (ARP tap): K1 picks, K2 sets. The speckle is what the duck takes. --- */
+static void draw_mixer(uint32_t now)
 {
     struct vs_state *s = vs_state();
-    top(mix ? "MIXER  LEVELS" : "BASS  LOW END", now);
+    top("MIXER  LEVELS", now);
     vs_gfx_text(4, 21, "K1 PICK TRACK", INK, 1);
-    vs_gfx_text(VS_W - 4 - vs_gfx_text_width(mix ? "K2 LEVEL" : "K2 BASS", 1), 21, mix ? "K2 LEVEL" : "K2 BASS", INK, 1);
-    for (int t = 0; t < VS_TRACKS; ++t) {
-        int y = 33 + t * 23, sel = t == ui.track;
-        int v = mix ? s->param[t][VS_LEVEL] : s->bass[t];
+    vs_gfx_text(VS_W - 4 - vs_gfx_text_width("K2 LEVEL", 1), 21, "K2 LEVEL", INK, 1);
+    static const char *const nm[3] = { "CHOR", "TANK", "MAIN" };
+    static const uint8_t mp[3] = { VS_M_CHRET, VS_M_TRET, VS_M_OUT };
+    int duck = (int)vs_duck_view();
+    for (int t = 0; t < 6; ++t) {
+        int y = 34 + t * 31, sel = t == ui.mix_cur, tr = t < VS_TRACKS;
+        int v = tr ? s->param[t][VS_LEVEL] : s->mparam[mp[t - VS_TRACKS]];
+        int dk = tr ? duck * s->param[t][VS_DUCK] / 127 : t == 4 ? duck * s->mparam[VS_M_DKTANK] / 127 : 0;
         uint8_t c = sel ? BG : INK;
-        if (sel) vs_gfx_rect(0, y, VS_W, 22, INK);
-        vs_gfx_text_bold(4, y + 4, vs_track_name((unsigned)t), c, 2);
-        char b[8];
-        if (mix) vs_param_format((unsigned)t, VS_LEVEL, b);
-        else {   /* low-shelf gain 1 + v^2/5376, shown in whole dB */
-            static const uint16_t db[13] = { 100, 112, 126, 141, 158, 178, 200, 224, 251, 282, 316, 355, 398 };
-            int g = 100 + v * v * 100 / 5376, d = 0;
-            while (d < 12 && g >= (db[d] + db[d + 1]) / 2) ++d;
-            b[0] = '+'; sint(b + 1, d, 1);
-        }
-        bold_right(VS_W - 4, y + 4, b, c, 2);
-        vs_gfx_frame(62, y + 5, 124, 10, c);
-        int f = v * 124 / 127; if (f > 0) vs_gfx_rect(62, y + 5, f, 10, c);
-        if (mix && hit_flash(t, now)) vs_gfx_rect(57, y + 5, 2, 10, c);          /* a tick on each hit */
+        if (sel) vs_gfx_rect(0, y, VS_W, 29, INK);
+        vs_gfx_text_bold(4, y + 7, tr ? vs_track_name((unsigned)t) : nm[t - VS_TRACKS], c, 2);
+        char b[8]; sint(b, v, 1); bold_right(VS_W - 4, y + 7, b, c, 2);
+        vs_gfx_frame(76, y + 8, 112, 13, c);
+        int f = v * 112 / 127, left = f * (255 - dk) / 255;
+        if (left > 0) vs_gfx_rect(76, y + 8, left, 13, c);
+        for (int x = left; x < f; ++x) for (int q = 0; q < 13; ++q) if ((x + q) & 1) vs_gfx_pixel(76 + x, y + 8 + q, c);
     }
     bottom_mm(now, 0);
 }
@@ -780,22 +924,18 @@ static void draw_song(uint32_t now)
     bottom(now, "1 ADD 2 DEL 3 ON/OFF 4 START");
 }
 
-/* --- HOME: red on black, the one inverted screen --- */
-
-/* What he says on HOME: the moment first (saves, keys, Possession), then
- * his lines, a new one every few seconds whether or not the beat runs. */
+/* --- HOME: the Mourner --- */
 static const char *home_line(uint32_t now)
 {
     if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
-    if (ui.possessed) return "SOMETHING ELSE IS PLAYING NOW.";
-    if (ui.perf & VS_PERF_BLAST) return "YES. LOUDER.";
-    if (ui.perf & VS_PERF_STUTTER) return "AGAIN. AGAIN. AGAIN. AGAIN.";
-    if (ui.perf & VS_PERF_FILL) return "EVERYTHING AT ONCE.";
+    if (ui.possessed) return "DOWN. AND DOWN.";
+    if (ui.perf & VS_PERF_DROWN) return "UNDER. ALL OF IT.";
+    if (ui.perf & VS_PERF_ENTOMB) return "STAY. STAY.";
+    if (ui.perf & VS_PERF_BLOOM) return "IT IS GROWING.";
     if (ui.saved_at && now - ui.saved_at < 4000u) return "IT WILL REMEMBER.";
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (vs_state()->current == 12) return "NOT THIS ONE.";
     if (vs_state()->mparam[VS_M_TEMPO] == 66) return "THE ROOM HAS CHANGED.";
-    if (!vs_running() && now - ui.stopped_at > 120000u) return "Z Z Z";
     return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
 
@@ -825,291 +965,121 @@ static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
     }
 }
 
-/* HOME: the Magic Maker, the whole screen. The hood swells on the kick and
- * its folds sway; the static in his face thickens with the volume; his eyes
- * flare on hard hits and the drops run faster down the tears. His lines
- * flip in underneath like a departures board. */
-/* His other faces: every 11 s one glitches in over the static for a
- * moment, then out again. The hood and the oval stay where they are. */
-static void thick(int x0, int y0, int x1, int y1, uint8_t c)
+/* Her veil: thirty-one lines falling from her head and swaying, round a face
+ * that is almost nothing. The kick pushes her under and opens her eyes; the
+ * tail in the TANK makes the veil move. */
+static void mourner(int cx, int y0, int y1, uint32_t now)
 {
-    vs_gfx_line(x0, y0, x1, y1, c); vs_gfx_line(x0 + 1, y0, x1 + 1, y1, c); vs_gfx_line(x0, y0 + 1, x1, y1 + 1, c);
-}
-static void fangs(int x0, int x1, int y, int len, int dir)     /* a row of long teeth, down (1) or up (-1) */
-{
-    for (int x = x0; x < x1; x += 7)
-        for (int k = 0; k < len; ++k) { int w = 3 - k * 4 / len; if (w >= 0) vs_gfx_rect(x + 3 - w, y + dir * k, 2 * w + 1, 1, BG); }
-}
-static void other_face(int form, int cx, int fy, int top_y, uint32_t now)
-{
-    if (form == 0) {                       /* the maw: head thrown back, the jaw hanging open */
-        thick(cx - 26, fy - 30, cx - 12, fy - 34, BG); thick(cx + 12, fy - 34, cx + 26, fy - 30, BG);   /* eyes rolled up */
-        for (int y = -8; y <= 40; ++y) {
-            int w = 22 - (y - 16) * (y - 16) / 30; if (w < 4) w = 4;
-            vs_gfx_rect(cx - w, fy + y, 2 * w, 1, INK);
-        }
-        fangs(cx - 18, cx + 18, fy - 6, 18, 1);
-        fangs(cx - 15, cx + 15, fy + 40, 14, -1);
-    } else if (form == 1) {                /* white light, the one time the red breaks, and two slits in it */
-        for (int i = 0; i < 16; ++i) {     /* light spilling into the hood */
-            int ang = i * 16 + (int)(now / 40u % 16u), r = 60 + (int)((vs_gfx_rand() & 15u));
-            int dx = vs_gfx_isin(ang + 64), dy = vs_gfx_isin(ang);
-            vs_gfx_line(cx + dx * 46 / 127, fy + dy * 52 / 127, cx + dx * r / 127, fy + dy * (r + 6) / 127, C_B4);
-        }
-        for (int y = -52; y <= 52; ++y) {  /* a halo, then the face burning white */
-            int w = 0, r2 = 2116 - 2116 * y * y / 2704;
-            while ((w + 1) * (w + 1) <= r2) ++w;
-            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, C_B3);
-        }
-        for (int y = -46; y <= 46; ++y) {
-            int w = 0, r2 = 1600 - 1600 * y * y / 2116;
-            while ((w + 1) * (w + 1) <= r2) ++w;
-            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, C_B4);
-            if (w > 3 && y > -42 && y < 42) vs_gfx_rect(cx - w + 3, fy + y, 2 * w - 5, 1, C_FLASH);
-        }
-        for (int e = -1; e <= 1; e += 2) { /* hollow black eyes, barely tilted, weeping black */
-            int ex = cx + e * 17;
-            for (int y = -7; y <= 7; ++y) {
-                int w = 0, r2 = 196 - 196 * y * y / 49;           /* 28 x 14 */
-                while ((w + 1) * (w + 1) <= r2) ++w;
-                vs_gfx_rect(ex - w, fy - 14 + y, 2 * w + 1, 1, INK);
-                if (w > 8) vs_gfx_pixel(ex + e * w, fy - 13 + y, INK);   /* the outer corners droop */
-            }
-            int gx = ex + (int)((now / 500u) % 3u) * 2 - 2;    /* a glint of red, drifting */
-            vs_gfx_rect(gx, fy - 16, 2, 2, BG);
-            for (int k = 0; k < 2; ++k) {                       /* two tracks each, the drops sliding down */
-                int tx = ex + (k ? 6 : -5), len = k ? 34 : 44;
-                vs_gfx_rect(tx, fy - 7, 2, len, INK);
-                int pos = (int)((now / 28u + (unsigned)(k * 13 + e * 7 + 20)) % (unsigned)len);
-                vs_gfx_rect(tx - 1, fy - 7 + pos, 4, 4, INK);
-                vs_gfx_rect(tx - 1, fy - 7 + len, 4, 3, INK);   /* pooling at the end */
-            }
-        }
-    } else if (form == 2) {                /* the sigil, where his face was */
-        for (int y = -46; y <= 46; ++y) {
-            int w = 0, r2 = 1600 - 1600 * y * y / 2116;
-            while ((w + 1) * (w + 1) <= r2) ++w;
-            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, INK);
-        }
-        int t = fy - 36;
-        thick(cx - 22, t, cx + 22, t, BG); thick(cx - 22, t, cx, t + 26, BG); thick(cx + 22, t, cx, t + 26, BG);   /* the chalice */
-        thick(cx - 22, t, cx - 26, t - 5, BG); thick(cx + 22, t, cx + 26, t - 5, BG);
-        thick(cx, t + 26, cx, t + 74, BG);                                          /* the staff */
-        thick(cx - 14, t + 34, cx + 14, t + 56, BG); thick(cx + 14, t + 34, cx - 14, t + 56, BG);   /* the cross */
-        thick(cx - 20, t + 64, cx + 20, t + 64, BG);
-        thick(cx - 20, t + 64, cx - 20, t + 58, BG); thick(cx + 20, t + 64, cx + 20, t + 58, BG);
-        thick(cx - 8, t + 74, cx, t + 66, BG); thick(cx + 8, t + 74, cx, t + 66, BG);
-    } else {                               /* every part of him looking */
-        static const int8_t at[8][2] = { { -24, -24 }, { 10, -26 }, { -8, -8 }, { 18, -4 }, { -28, 4 }, { 2, 12 }, { -16, 24 }, { 14, 26 } };
-        for (int i = 0; i < 8; ++i) {
-            int ex = cx + at[i][0], ey = fy + at[i][1];
-            if ((now / 140u + (unsigned)i * 5u) % 23u == 0) { vs_gfx_rect(ex, ey + 3, 14, 2, BG); continue; }
-            vs_gfx_rect(ex, ey, 14, 7, BG);
-            vs_gfx_rect(ex + 4 + (int)((now / 300u + (unsigned)i) % 5u), ey + 2, 3, 3, INK);
+    int sink = (int)vs_duck_view(), tide = 40 + (int)vs_tank_view(), hy = y0 + 38 + sink / 20;
+    int away = vs_state()->current == 12;
+    for (int l = -15; l <= 15; ++l) {
+        int a = l < 0 ? -l : l, py = hy - 30 + a * a / 9;
+        for (int y = py; y < y1; ++y) {
+            int d = y - py, spread = l * (d < 40 ? d / 12 : 3 + (d - 40) / 10) / 3;
+            int sway = d > 50 ? vs_gfx_isin(d * 2 - (int)(now / 11u) + l * 9) * (d - 50) / 1500 * tide / 128 : 0;
+            if (a < 12 || y > hy - 20) vs_gfx_hline(cx + l * 3 + spread + sway, y, a > 11 ? 1 : 2, INK);
         }
     }
+    for (int y = -29; y <= 29; ++y) {
+        int w = 0; while ((w + 1) * (w + 1) * 841 + y * y * 361 <= 361 * 841) ++w;
+        if (y > -26 && !away) vs_gfx_rect(cx - w, hy + y, 2 * w + 1, 1, BG);
+    }
+    if (away) return;                                         /* pattern 13: turned away */
+    for (int e = -1; e <= 1; e += 2) {
+        int ex = cx + e * 8;
+        for (int i = -5; i <= 5; ++i) {
+            vs_gfx_rect(ex + i, hy + 1 - i * i / 9, 1, 2, INK);
+            if (ducked()) vs_gfx_rect(ex + i, hy - 3 + i * i / 9, 1, 2, INK);
+        }
+        if (ducked()) vs_gfx_rect(ex - 1, hy - 2, 3, 3, INK);
+        int fall = (int)((now / 40u + (e > 0 ? 17u : 0u)) % 30u);
+        vs_gfx_rect(ex - 1, hy + 4, 2, fall < 22 ? fall : 22, INK);
+    }
+    if (ui.possessed) vs_gfx_rect(cx - 4, hy + 15, 9, 11, INK); else vs_gfx_rect(cx - 3, hy + 19, 7, 2, INK);
 }
-
 static void draw_home(uint32_t now)
 {
-    vs_gfx_clear(INK);
-    int kick = (int)vs_track_activity(0), peak = (int)vs_output_peak();
-    const uint8_t *mp = vs_state()->mparam;
-    int rage = mp[VS_M_DRIVE] + mp[VS_M_BITS] + mp[VS_M_SHAPE];   /* BLuDGEON: 0..381, he takes it badly */
-    peak += rage / 2;
-    const int cx = VS_W / 2, top_y = 8;
-    int g = kick / 64;                                             /* 0..3: the hood swells */
-    int sway = (int)(now / 8u) + (hit_flash(1, now) ? 40 : 0);    /* snares jolt the folds */
-    for (int y = 0; y < 152; ++y) {
-        int hw = y < 60 ? (70 + g) * vs_gfx_isin(y * 64 / 60) / 127 + 6 : 76 + g + (y - 60) / 3;
-        if (hw > VS_W / 2 - 2) hw = VS_W / 2 - 2;
-        int off = vs_gfx_isin(y * 7 + sway) / 32;
-        uint8_t *row = &vs_fb[(top_y + y) * VS_W + cx];
-        for (int x = -hw; x < hw; ++x) row[x] = ((x + off + 140) % 14) < 2 ? INK : BG;
-    }
-    /* his face: a hole full of static */
-    int fy = top_y + 72, dens = 2 + peak / 12;                    /* out of 64 */
-    for (int y = -46; y <= 46; ++y) {
-        int w = 0, r2 = 1600 - 1600 * y * y / 2116;                 /* an oval, 40 x 46 */
-        while ((w + 1) * (w + 1) <= r2) ++w;
-        uint8_t *row = &vs_fb[(fy + y) * VS_W + cx];
-        for (int x = -w; x <= w; ++x) row[x] = (int)(vs_gfx_rand() & 63u) < dens ? BG : INK;
-    }
-    /* now and then, another face: glitching in, held a moment, glitching out */
-    uint32_t ph = now % 11000u;
-    int form = -1, edge = 0;
-    if (ph >= 9300u && vs_state()->current != 12) {
-        uint32_t t = ph - 9300u;
-        form = (int)((now / 11000u * 7u + 1u) % 4u);
-        edge = t < 280u ? 280 - (int)t : (t > 1420u ? (int)t - 1420 : 0);
-        if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = -1;   /* flickering between */
-    }
-    if (form < 0 && rage > 40 && (int)(vs_gfx_rand() % 900u) < rage - 40) {   /* BLuDGEON: the other faces break through */
-        form = (int)(vs_gfx_rand() & 3u); edge = rage / 2;
-    }
-    if (ui.possessed) { form = 1; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
-    if (form >= 0) other_face(form, cx, fy, top_y, now);
-    /* his eyes */
-    int asleep = !vs_running() && now - ui.stopped_at > 120000u;
-    if (form < 0 && vs_state()->current != 12) {                   /* pattern 13: turned away */
-        int ey = top_y + 64;
-        for (int e = 0; e < 2; ++e) {
-            int ex = e ? cx + 10 : cx - 26;
-            if (asleep || (now % 5200u) < 130u) { vs_gfx_rect(ex, ey + 3, 16, 2, BG); continue; }
-            if (kick > 150) { vs_gfx_rect(ex - 3, ey - 3, 22, 14, BG); vs_gfx_rect(ex - 1, ey - 1, 18, 10, INK); }
-            vs_gfx_rect(ex, ey, 16, 8, BG);
-            if (!ui.possessed) vs_gfx_rect(ex + 6, ey + 2, 4, 4, INK);
-            const int len = 48;
-            int pos = (int)((now / 30u * (unsigned)(2 + peak / 64) / 2u + (unsigned)e * 17u) % (unsigned)len);
-            vs_gfx_rect(ex + 7, ey + 8, 2, len, BG);
-            vs_gfx_rect(ex + 7, ey + 8 + pos, 2, 4, INK);
-            vs_gfx_rect(ex + 5, ey + 12 + pos, 6, 3, BG);          /* the drop */
-        }
-    }
-    if (rage > 24) glitch_rows(0, 166, rage / 24, rage / 12);      /* BLuDGEON: he tears more the harder it is pushed */
-    if (edge || (form >= 0 && (vs_gfx_rand() & 3u) == 0)) {          /* tearing: slices thrown wide, a few blocks flipped */
-        glitch_rows(0, 166, 4 + edge / 20, 10 + edge / 6);
-        for (int k = 0; k < 1 + edge / 70; ++k) {
-            int bx = (int)(vs_gfx_rand() % 200u), by = (int)(vs_gfx_rand() % 150u), bw = 12 + (int)(vs_gfx_rand() % 40u), bh = 2 + (int)(vs_gfx_rand() % 10u);
-            for (int y = by; y < by + bh; ++y) for (int x = bx; x < bx + bw && x < VS_W; ++x) { uint8_t *q = &vs_fb[y * VS_W + x]; *q = *q == INK ? BG : INK; }
-        }
-    }
-    /* his words, flipping in */
-    vs_gfx_rect(0, 166, VS_W, VS_H - 166, BG);
+    mourner(VS_W / 2, 6, 162, now);
+    vs_gfx_rect(0, 160, VS_W, 48, INK);
     static const char *shown; static uint32_t shown_at;
     const char *say = home_line(now);
     if (say != shown) { shown = say; shown_at = now; }
-    words(say, 166, 216, -99999, now - shown_at < 260u ? (int)(now - shown_at) : 260, INK);
-    {   /* BLuDGEON along the bottom: the knob turned last is inverted */
-        static const char *const nm[3] = { "DRV", "CRSH", "SNRL" };
-        static const uint8_t bp[3] = { VS_M_DRIVE, VS_M_BITS, VS_M_SHAPE };
-        vs_gfx_rect(0, 218, VS_W, 22, INK);
-        vs_gfx_text_bold(4, 221, "BLuDGEON", BG, 2);
-        for (int k = 0; k < 3; ++k) {
-            char n[4]; sint(n, mp[bp[k]], 1);
-            int x = 122 + k * 40, on = ui.knob_focus == k && now - ui.knob_at < 1500u;
-            if (on) vs_gfx_rect(x - 3, 219, 39, 20, BG);
-            vs_gfx_text_bold(x, 220, nm[k], on ? INK : BG, 1);
-            vs_gfx_text_bold(x, 230, n, on ? INK : BG, 1);
-        }
+    words(say, 162, 206, -99999, now - shown_at < 260u ? (int)(now - shown_at) : 260, BG);
+    /* UNDERTOW along the bottom: the knob turned last is inverted */
+    static const char *const nm[3] = { "DRV", "RGN", "SINK" };
+    static const uint8_t bp[3] = { VS_M_TDRIVE, VS_M_REGEN, VS_M_SINK };
+    vs_gfx_rect(0, 208, VS_W, 32, BG);
+    vs_gfx_text_bold(4, 216, "UNDERTOW", INK, 2);
+    for (int k = 0; k < 3; ++k) {
+        char n[8]; vs_mparam_format(bp[k], n);
+        int x = 122 + k * 40, on = ui.knob_focus == k && now - ui.knob_at < 1500u;
+        if (on) vs_gfx_rect(x - 3, 211, 38, 25, INK);
+        vs_gfx_text_bold(x, 214, nm[k], on ? BG : INK, 1);
+        vs_gfx_text_bold(x, 226, n, on ? BG : INK, 1);
     }
-    vs_crt_state.shake = kick > 220 || rage > 300 ? (int)(vs_gfx_rand() % 3u) - 1 : 0;
 }
 
-/* --- Boot: CUdGEL in blood. The drips run down, drops fall, then the
- * whole name bleeds away down the screen, each column at its own speed. --- */
-static uint32_t boot_rs;
-static unsigned brnd(void) { uint32_t x = boot_rs; x ^= x << 13; x ^= x >> 17; x ^= x << 5; boot_rs = x; return x; }
-static void splat(int cx, int cy, int r, int n)
-{
-    for (int i = 0; i < n; ++i) {
-        int dx = (int)(brnd() % (2u * (unsigned)r)) - r, dy = (int)(brnd() % (2u * (unsigned)r)) - r / 2, sz = 1 + (int)(brnd() % 3u);
-        if (dx * dx + dy * dy * 4 < r * r) vs_gfx_rect(cx + dx, cy + dy, sz, sz, BG);
-    }
-}
+/* --- Boot: she stands there, the name comes up through her, then both sink --- */
 static void draw_boot(uint32_t now)
 {
     uint32_t t = now - ui.boot_start;
-    const int ty = 76, y1 = ty + 42;
-    vs_gfx_clear(INK);
-    vs_gfx_text_bold(VS_W / 2 - vs_gfx_text_bold_width("CUdGEL", 5) / 2, ty, "CUdGEL", BG, 5);
-    boot_rs = 99;                                            /* the same wounds every frame */
-    for (int y = ty - 2; y < y1; ++y)                        /* chewed edges */
-        for (int x = 1; x < VS_W - 1; ++x) {
-            uint8_t *q = &vs_fb[y * VS_W + x];
-            if (*q == BG && (q[-1] == INK || q[1] == INK || q[-VS_W] == INK) && brnd() % 4u == 0) *q = INK;
-            else if (*q == INK && (q[-1] == BG || q[1] == BG) && brnd() % 7u == 0) *q = BG;
-        }
-    int grow = t < 1500u ? (int)t * 256 / 1500 : 256;        /* the runs lengthen */
-    for (int x = 1; x < VS_W - 3; ++x) {
-        int low = -1;
-        for (int y = ty; y < y1; ++y) if (vs_fb[y * VS_W + x] == BG && vs_fb[(y + 1) * VS_W + x] == INK) low = y;
-        if (low < 0 || (int)(brnd() % 100u) >= 55) continue;
-        int len = (4 + (int)(brnd() % 22u)) * grow / 256, w = 2 + (int)(brnd() % 2u);
-        vs_gfx_rect(x, low + 1, w, len, BG);
-        vs_gfx_rect(x - 1, low + len, w + 2, 4, BG);
-        if (brnd() % 3u == 0 && grow == 256)                  /* a drop falling off it */
-            vs_gfx_rect(x, low + len + 6 + (int)((t / 18u + (unsigned)x * 7u) % 40u), w, 3, BG);
-        x += 4;
-    }
-    splat(60, 70, 40, 60); splat(190, 120, 40, 50);
-    /* The device build knows its version (VERSION, via fm1_open's version.h);
-     * the host tests and the browser preview don't, so their pictures stay put. */
+    vs_gfx_clear(BG);
+    mourner(VS_W / 2, 2, VS_H, now);
+    if (t > 700u) {
+        int w = vs_gfx_text_bold_width("UNNAMED", 5), rise = t < 1500u ? (int)(1500u - t) / 9 : 0;
+        vs_gfx_rect(0, 150 + rise, VS_W, 50, INK);
+        vs_gfx_text_bold((VS_W - w) / 2, 155 + rise, "UNNAMED", BG, 5);
+        vs_gfx_rect(0, 206 + rise, VS_W, VS_H, BG);
 #ifdef VS_FW_VERSION
-    vs_gfx_text_center(VS_W / 2, 176, "by VoXTECH  v" VS_FW_VERSION, BG, 1);
+        vs_gfx_text_center(VS_W / 2, 212 + rise, "BY VoXTECH  v" VS_FW_VERSION, INK, 1);
 #else
-    vs_gfx_text_center(VS_W / 2, 176, "by VoXTECH", BG, 1);
+        vs_gfx_text_center(VS_W / 2, 212 + rise, "BY VoXTECH", INK, 1);
 #endif
-    if (t > 1900u) {                                         /* bleeding away */
-        uint32_t bt = t - 1900u;
-        uint8_t col[VS_H];
-        for (int x = 0; x < VS_W; ++x) {
-            unsigned h = (unsigned)(x / 3) * 2654435761u >> 28;
-            int sft = (int)(bt * bt * (1u + (h & 3u)) / 12000u), top = -1;
-            for (int y = 0; y < VS_H; ++y) { col[y] = vs_fb[y * VS_W + x]; if (top < 0 && col[y] == BG) top = y; }
-            for (int y = 0; y < VS_H; ++y) {
-                int src = y - sft;
-                vs_fb[y * VS_W + x] = src >= 0 ? col[src] : INK;
-            }
-            if (top >= 0 && (h & 12u) == 12u && x % 3 == 0 && bt < 1100u)   /* a thin run left behind */
-                for (int y = top + sft - 36; y < top + sft && y < VS_H; ++y) if (y >= top && (y & 7) != 0) vs_fb[y * VS_W + x] = BG;
-        }
+        if (t > 2200u) vs_gfx_text_center(VS_W / 2, 226, vs_linked() ? "CUdGEL IS HERE" : "LISTENING FOR CUdGEL", INK, 1);
     }
-    if (t > 3000u)                                           /* then the creed, typed out of the dark */
-        words("I SEEK THE MAGIC MAKER SO I MAY KNOW HIS NAME AND EVADE HIS BEWITCHMENT. HE SPEAKS THROUGH THE TERROR OF OUR BARENESS.",
-              24, 216, (int)(t - 3000u) / 30, 260, BG);
+    if (t > 3600u) {                                         /* going under */
+        int lv = VS_H - (int)(t - 3600u) / 10;
+        for (int x = 0; x < VS_W; ++x)
+            for (int y = lv + vs_gfx_isin(x * 3 + (int)(t / 9u)) * 6 / 127; y < VS_H; ++y) if (y >= 0) vs_gfx_pixel(x, y, BG);
+        for (int x = 0; x < VS_W; ++x) { int y = lv + vs_gfx_isin(x * 3 + (int)(t / 9u)) * 6 / 127; vs_gfx_rect(x, y, 1, 3, INK); }
+    }
 }
 
-/* --- The whole-mix performance moves take the screen: a black bar across it
- * with one word, and each its own damage. SWARM (fill): the screen crawls
- * with specks. RELAPSE (beat repeat): one slice of the screen repeats down it,
- * stepping with the beat. RUPTURE (blast): it shakes and flashes negative on
- * the kick. POSSESSED (hold LFO): all of it at once, torn rows, and the white
- * face bursting through whatever page is up. */
-static void flip_block(int bx, int by, int bw, int bh)
-{
-    for (int y = by; y < by + bh && y < VS_H; ++y)
-        for (int x = bx; x < bx + bw && x < VS_W; ++x) { uint8_t *q = &vs_fb[y * VS_W + x]; *q = *q == INK ? BG : INK; }
-}
+/* --- The moves take the screen: a red bar with one word, and each its own
+ * weather. BLOOM: rings spreading. ENTOMB: the lid, everything still. DROWN:
+ * the screen fills. DESCENT: it all runs downward. --- */
 static void perf_overlay(uint32_t now)
 {
-    int pos = ui.possessed, kick = (int)vs_track_activity(0);
-    unsigned pf = ui.view == VIEW_PUNCH ? 0 : ui.perf | (vs_lane_now() & 7u);   /* the lane shakes the screen, no word */
-    if (!pos && !pf) return;
-    if (pos && ui.view != VIEW_USHER && (now % 700u) < 170u) draw_home(now);   /* he comes through */
-    if (pf & VS_PERF_FILL || pos)                        /* SWARM */
-        for (int k = 0; k < 260 + kick * 2; ++k) {
-            int x = (int)(vs_gfx_rand() % VS_W), y = (int)(vs_gfx_rand() % VS_H);
-            vs_gfx_rect(x, y, 2, 2, (k & 3) ? INK : BG);
+    static uint32_t since; static unsigned was; static int water;
+    unsigned pf = ui.view == VIEW_PUNCH ? 0 : vs_perf_now();
+    if (pf & ~was) since = now;
+    was = pf;
+    if (pf & VS_PERF_DROWN) water += (170 - water) / 6; else water -= (water + 5) / 6;
+    if (pf & VS_PERF_BLOOM)
+        for (int r = 0; r < 7; ++r) {
+            int rad = 10 + (int)((now / 14u + (unsigned)r * 22u) % 154u);
+            for (int a = 0; a < 256; ++a) vs_gfx_rect(120 + vs_gfx_isin(a + 64) * rad / 127, 121 + vs_gfx_isin(a) * rad * 7 / 1270, 2 + rad / 60, 2, INK);
         }
-    if (pf & VS_PERF_STUTTER || pos) {                   /* RELAPSE: one slice, over and over */
-        int band = 26, src = (int)((now / 125u) * 37u % (unsigned)(VS_H - band));
-        for (int y = 0; y < VS_H; ++y) {
-            int sy = src + (y % band);
-            if (((y / band) & 1) == 0 && y / band != src / band) {
-                int dx = ((y / band) * 9 + (int)(now / 125u)) % 13 - 6;
-                for (int x = 0; x < VS_W; ++x) { int sx = x - dx; vs_fb[y * VS_W + x] = vs_fb[sy * VS_W + (sx < 0 ? 0 : sx >= VS_W ? VS_W - 1 : sx)]; }
-            }
+    if (pf & VS_PERF_DESCENT) {
+        int depth = (int)(now - since) / 25; if (depth > 34) depth = 34;
+        for (int x = 0; x < VS_W; ++x) {
+            int d = depth / 2 + (vs_gfx_isin(x * 5 + (int)(now / 20u)) * 9 + vs_gfx_isin(x * 17) * 6) * depth / 4300 + (int)(vs_gfx_rand() % 4u);
+            if (d > 0) for (int y = 222; y > 18 + d; --y) vs_fb[y * VS_W + x] = vs_fb[(y - d) * VS_W + x];
         }
     }
-    if (pf & VS_PERF_BLAST || pos) {                     /* RUPTURE */
-        vs_crt_state.shake = (int)(vs_gfx_rand() % 9u) - 4;
-        if (kick > 150) vs_crt_state.invert ^= 1;
+    if (water > 2 && ui.view != VIEW_FX) {
+        int lv = 224 - water;
+        for (int x = 0; x < VS_W; ++x) {
+            int ys = lv + vs_gfx_isin(x * 3 + (int)(now / 12u)) * 7 / 127 + vs_gfx_isin(x * 7 - (int)(now / 7u)) * 4 / 127;
+            for (int y = ys < 17 ? 17 : ys; y < 224; ++y) if (y < ys + 3 || (y - ys) / 5 + 3 > bay(x, y)) vs_gfx_pixel(x, y, INK);
+        }
     }
-    if (pos) {
-        glitch_rows(0, VS_H, 14, 40);
-        for (int k = 0; k < 6; ++k) flip_block((int)(vs_gfx_rand() % VS_W), (int)(vs_gfx_rand() % VS_H), 10 + (int)(vs_gfx_rand() % 70u), 2 + (int)(vs_gfx_rand() % 14u));
-        if ((vs_gfx_rand() & 15u) == 0) vs_crt_state.invert ^= 1;
-    }
-    if (!pos && !(pf & ui.perf)) return;
-    const char *word = pos ? "POSSESSED" : (pf & VS_PERF_BLAST) ? "RUPTURE" : (pf & VS_PERF_STUTTER) ? "RELAPSE" : "SWARM";
-    int jy = pos ? (int)(vs_gfx_rand() % 9u) - 4 : 0, y = 98 + jy;
+    if (!pf) return;
+    const char *word = pf & VS_PERF_DESCENT ? "DESCENT" : pf & VS_PERF_DROWN ? "DROWN" : pf & VS_PERF_ENTOMB ? "ENTOMB" : "BLOOM";
+    int y = 98 + (pf & VS_PERF_DESCENT ? vs_gfx_isin((int)(now / 6u)) * 3 / 127 : 0), tw = vs_gfx_text_bold_width(word, 4);
     vs_gfx_rect(0, y, VS_W, 46, INK);
     vs_gfx_rect(0, y + 2, VS_W, 1, BG); vs_gfx_rect(0, y + 43, VS_W, 1, BG);
-    int tw = vs_gfx_text_bold_width(word, 4), jx = pos || (pf & VS_PERF_BLAST) ? (int)(vs_gfx_rand() % 7u) - 3 : 0;
-    if (pf & VS_PERF_STUTTER && !pos && ((now / 125u) & 1u)) jx += 3;   /* the word stammers on the repeat */
-    vs_gfx_text_bold((VS_W - tw) / 2 + jx, y + 7, word, BG, 4);
-    if (pos) glitch_rows(y, y + 46, 3, 8);
+    vs_gfx_text_bold((VS_W - tw) / 2, y + 7, word, BG, 4);
 }
 
 void vs_ui_draw(uint32_t now)
@@ -1134,11 +1104,12 @@ void vs_ui_draw(uint32_t now)
     case VIEW_FX: draw_fx(now); break;
     case VIEW_FILE: draw_files(now); break;
     case VIEW_BASS: draw_corrupt(now); break;
-    case VIEW_MIX: draw_faders(now, 1); break;
+    case VIEW_MIX: draw_mixer(now); break;
     case VIEW_LFO: draw_lfo(now); break;
     case VIEW_SONG: draw_song(now); break;
     case VIEW_USHER: draw_home(now); break;
     case VIEW_KEY: draw_key(now); break;
+    case VIEW_LINK: draw_link(now); break;
     case VIEW_PUNCH: draw_punch(now); break;
     default: draw_glo(now); break;
     }
