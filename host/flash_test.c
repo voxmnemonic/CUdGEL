@@ -158,6 +158,28 @@ int main(void)
         st->song_len = 0; st->song_on = 0;
         CHECK(project_load(10) == 0 && st->song_len == 2 && st->song_on && st->song_stop && st->song[0].bars == 3, "song round-trips");
     }
+    /* a v12 project, from when tracks 3 and 7 were synths: its drums, steps and mix as they were, the synths now metal */
+    {
+        struct vs_header h12 = { VS_PMAGIC, 12u, 0, (uint32_t)VS_STATE_V12_BYTES, 0 };
+        struct vs_state old = *st; old.slot = 11;
+        old.param[0][VS_HOLD] = 33; old.param[2][VS_HOLD] = 101; old.param[2][VS_TUNE] = 41; old.param[2][VS_LEVEL] = 71; old.param[6][VS_GATE] = 99;
+        old.pattern[1].steps[2][5] = VS_STEP_ON | 0x70; old.punch[1][0] = 5;
+        old.lfo[2][0][0] = 9; old.lfo[3][0][0] = 2; old.lfo[3][0][2] = 80;
+        for (int i = 0; i < VS_LOCKS; ++i) old.lock[1][i].step = 0xff;
+        old.lock[1][0] = (struct vs_lock){ 5, 2, VS_TONE, 90 }; old.lock[1][1] = (struct vs_lock){ 5, 0, VS_DRIVE, 90 };
+        h12.crc = vs_crc32(&old, VS_STATE_V12_BYTES);
+        uint32_t at = VS_PROJ_BASE + 11u * VS_SLOT_BYTES;
+        memset(part + at, 0xff, VS_SLOT_BYTES);
+        memcpy(part + at, &h12, sizeof h12); memcpy(part + at + sizeof h12, &old, VS_STATE_V12_BYTES);
+        st->shatter[1] = 1;
+        CHECK(project_info(11, nm) == 1 && project_load(11) == 0, "v12 slot loads");
+        CHECK(st->param[0][VS_HOLD] == 33 && st->lfo[3][0][0] == 2 && st->punch[1][0] == 5 && vs_lock_get(1, 5, 0, VS_DRIVE) == 90, "v12: drums, LFOs, lane and locks as they were");
+        CHECK(st->param[2][VS_TUNE] == 41 && st->param[2][VS_LEVEL] == 71 && st->pattern[1].steps[2][5] == (VS_STEP_ON | 0x70), "v12: the bass line's notes, tuning and level stay");
+        CHECK(st->param[2][VS_HOLD] != 101 && st->param[6][VS_GATE] == 0 && !st->lfo[2][0][0] && vs_lock_get(1, 5, 2, VS_TONE) == -1, "v12: synth settings, locks and LFOs give way to metal");
+        CHECK(st->shatter[1] > 1, "v12: SHATTER at its defaults");
+        st->shatter[2] = 77; CHECK(project_save(11) == 0, "save as v13"); st->shatter[2] = 0;
+        CHECK(project_load(11) == 0 && st->shatter[2] == 77, "SHATTER round-trips");
+    }
     /* MIDI routing */
     vs_device_midi((const uint8_t[]){0xfa}, 1);
     int32_t buf[256]; vs_render(buf, 128);

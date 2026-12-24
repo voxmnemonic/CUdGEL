@@ -25,10 +25,13 @@
 #define VS_TRACKS      8
 #define VS_MAX_STEPS   64
 #define VS_PATTERNS    16
-#define VS_SYNTH_T     2   /* BASS: the mini-synth */
-#define VS_SYN2_T      6   /* 2OSC: two oscillators and a wavefolder, on the old PLCK track */
+#define VS_METAL_T     2   /* PIPE and SLAB: struck metal, tuned resonators */
+#define VS_METAL2_T    6
+#define VS_IS_METAL(t) ((t) == VS_METAL_T || (t) == VS_METAL2_T)
 
-/* ---- Per-track sound parameters (all stored as 0..127), 9 pages of 4 ---- */
+/* ---- Per-track sound parameters (all stored as 0..127), 9 pages of 4 ----
+ * Struck metal reads the first 12 its own way: TUNE RING BEND B.DEC,
+ * SHAPE SPREAD DAMP RES, H.PITCH HAMMER H.DEC STRIKE. */
 enum vs_param {
     /* BODY  */ VS_TUNE, VS_DECAY, VS_PAMT, VS_PDEC,
     /* SHAPE */ VS_HOLD, VS_SUB, VS_SNAP, VS_RES,
@@ -50,7 +53,9 @@ enum vs_mparam {
     /* M.DIRT */ VS_M_DRIVE, VS_M_DTYPE, VS_M_SHAPE, VS_M_BIAS,
     /* OUTPUT */ VS_M_BITS, VS_M_TONE, VS_M_MIX, VS_M_OUT,
     /* GLOBAL */ VS_M_TEMPO, VS_M_SWING, VS_M_LENGTH, VS_M_PATTERN,
-    VS_NMPARAM
+    VS_NMPARAM,
+    /* SHATTER: kept apart in a save (vs_state.shatter) */ VS_M_SHSIZE = VS_NMPARAM, VS_M_SHCRUSH, VS_M_SHDROP, VS_M_SHFADE,
+    VS_NMPARAM_ALL
 };
 
 enum vs_dist { VS_D_SOFT, VS_D_HARD, VS_D_FOLD, VS_D_RECT, VS_D_FUZZ, VS_D_RASP, VS_NDIST };
@@ -85,16 +90,18 @@ struct vs_state {
     struct vs_pattern pattern[VS_PATTERNS];
     char name[12];                 /* project name, A-Z 0-9 space - # (no terminator) */
     uint8_t slot;                  /* project slot it was last saved to/loaded from, 0xff none */
-    uint8_t bass[VS_TRACKS];       /* low-end boost per track, 0..127 (added in v5) */
+    uint8_t bass[VS_TRACKS];       /* unused: was a low-end boost (added in v5) */
     uint8_t fx_on;                 /* bit per track: its sends reach the FX (added in v6) */
     struct vs_lock lock[VS_PATTERNS][VS_LOCKS];   /* parameter locks (added in v7) */
     struct vs_song_step song[VS_SONG_LEN];        /* song (added in v8: keep last) */
     uint8_t song_len, song_on, song_stop;          /* entries; song mode; stop at the end (else loop) */
-    uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE (v11) */
+    uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, else a parameter + 1), RATE, DEPTH (64 = 0), SHAPE (v11) */
     uint8_t punch[VS_PATTERNS][6];      /* punch-in lane (v12): SWARM, RELAPSE, RUPTURE; [row*2 + s/8] bit s%8 = step s of each bar */
+    uint8_t shatter[4];            /* SHATTER: SIZE, CRUSH, DROP, FADE (v13) */
 };
-/* Older saves are this struct cut short: v11 has no punch-in lane, v8-v10 no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
-#define VS_STATE_V11_BYTES (sizeof(struct vs_state) - VS_PATTERNS * 6)
+/* Older saves are this struct cut short: v12 has no SHATTER, v11 has no punch-in lane, v8-v10 no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
+#define VS_STATE_V12_BYTES (sizeof(struct vs_state) - 4)
+#define VS_STATE_V11_BYTES (VS_STATE_V12_BYTES - VS_PATTERNS * 6)
 #define VS_STATE_V10_BYTES (VS_STATE_V11_BYTES - VS_TRACKS * 8)
 #define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
 #define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
@@ -114,7 +121,6 @@ void vs_engine_apply_all(void);                    /* after loading a state */
 
 /* --- Control-context edits (UI / MIDI task) --- */
 void vs_param_set(unsigned track, unsigned p, int value);
-void vs_bass_set(unsigned track, int value);
 void vs_fx_route(unsigned track, int on);       /* the track's sends reach the FX or not */
 /* Parameter locks (control context). get: the value or -1. set: 0, or -1 when the
  * pattern's pool is full. clear: step 0xff = every step; returns how many went. */
@@ -128,12 +134,13 @@ void vs_locks_prepare(void);
  * (entry 0xff when the song is not running). */
 void vs_song_from(unsigned entry);
 void vs_song_status(unsigned *entry, unsigned *bar);
-void vs_value_format(unsigned track, unsigned p, int value, char out[8]);   /* 0..127: 0 = flat, 127 = about +12 dB below 120 Hz */
+void vs_value_format(unsigned track, unsigned p, int value, char out[8]);
 void vs_mparam_set(unsigned p, int value);
+int vs_mparam_get(unsigned p);                     /* SHATTER's included */
 void vs_trigger(unsigned track, unsigned velocity);   /* panel task, queued, 1..127 */
 void vs_trigger_midi(unsigned track, unsigned velocity); /* MIDI task, separate queue */
 void vs_trigger_note(unsigned track, unsigned velocity, unsigned note);  /* panel task, note 0..15 */
-void vs_hold(unsigned track_mask);   /* keys down; a synth note played from one sustains until it lifts */
+void vs_shatter(unsigned track_mask);  /* tracks held: their next step is caught and broken up until they let go */
 void vs_note_name(unsigned track, unsigned note, char out[5]);   /* e.g. "F#3" for a step note */
 void vs_transport(int run);                        /* 1 start, 0 stop */
 void vs_clock_step(void);                          /* MIDI task: every 6th MIDI clock after Start */
@@ -156,12 +163,10 @@ VS_AUDIO_CODE void vs_render(int32_t *out_q23, unsigned frames); /* interleaved 
 
 /* --- Text helpers for the UI --- */
 const char *vs_param_name(unsigned p);
-/* The BASS track's synth pages. sound_param maps a page
- * entry (page * 4 + k) to its parameter; sound_page is 0 for a drum track. */
-unsigned vs_sound_param(unsigned track, unsigned entry);
+/* The name of a sound page that is struck metal's own, or 0: the drums' name fits */
 const char *vs_sound_page(unsigned track, unsigned page);
 const char *vs_param_label(unsigned track, unsigned p);
-void vs_synth_migrate(struct vs_state *s, unsigned version);
+void vs_state_migrate(struct vs_state *s, unsigned version);   /* a save older than v13 */
 void vs_engine_new_project(void);   /* a tame kit (no FX sends, no dirt), every pattern empty, no song */
 /* LFOs: the panel task calls vs_lfo_tick often; it moves each track's sound
  * around its settings without touching them. */
