@@ -76,7 +76,7 @@ patch("app/transfer.c", [
     ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* no DX7 voices */\n    if (0) {\n"),
 ])
 # Version and update identity, both from the VERSION file (X.Y.Z):
-#   FM1_RELEASE_VERSION  "V" + X Y Z      0.1.0 -> V010   (Build.ps1 accepts V01..V999)
+#   FM1_RELEASE_VERSION  "V" + X Y Z      0.1.0 -> V10   (Build.ps1 accepts V01..V999)
 #   FM1_UPDATE_PRODUCT   FM-1_85XYYZZ     0.1.0 -> FM-1_8500100
 # Build.ps1 only accepts FM-1_8 + six digits. M-VAVE's own open builds use
 # FM-1_80000NN (V14 = FM-1_8000014) and several community firmwares FM-1_8XXYYZZ
@@ -88,7 +88,7 @@ m = re.fullmatch(r"(\d)\.(\d)\.(\d)", ver)
 if not m:
     sys.exit(f"VERSION must be X.Y.Z with single digits (V{{XYZ}} must fit V01..V999), got {ver!r}")
 x, y, z = (int(g) for g in m.groups())
-release = f"V{x}{y}{z}"
+release = f"V{x}{y}{z}" if x else f"V{y}{z}"   # Build.ps1 takes no leading zero before three digits
 product = f"FM-1_85{x}{y:02d}{z:02d}"
 patch("app/version.h", [
     ('#define FM1_RELEASE_VERSION "V14"', f'#define FM1_RELEASE_VERSION "{release}"'),
