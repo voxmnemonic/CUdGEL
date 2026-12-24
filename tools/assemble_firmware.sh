@@ -73,6 +73,14 @@ patch("app/midi_router.c", [
      "void fm1_app_midi_received(unsigned source, const uint8_t *m, size_t n)\n{"),
     ("    (void)fm1_midi_post(m, n);\n", "    vs_device_midi(m, n);\n"),
 ])
+# M-VAVE's project editor (SysEx commands 1-10 and DX7 voice dumps) edits the
+# stock instrument, which never plays here. Refusing them drops about 4 KB of
+# its project code. Kept: command 0 and 11-22 (status, the sample bank), MMC,
+# and the update protocol, which is the SDK's own (fm1_update_*).
+patch("app/transfer.c", [
+    ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* CUdGEL: no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
+    ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* CUdGEL: no DX7 voices */\n    if (0) {\n"),
+])
 # Version and update identity, both from the VERSION file (X.Y.Z):
 #   FM1_RELEASE_VERSION  "V" + X Y Z      1.1.0 -> V110   (Build.ps1 accepts V01..V999)
 #   FM1_UPDATE_PRODUCT   FM-1_84XYYZZ     1.1.0 -> FM-1_8410100
