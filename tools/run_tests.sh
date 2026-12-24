@@ -13,6 +13,7 @@ gcc $SAN -o build/stop_test host/stop_test.c engine/vs_engine.c -lm && ./build/s
 gcc $SAN -o build/long_kick host/long_kick.c engine/vs_engine.c -lm && ./build/long_kick
 gcc $SAN -o build/tail_test host/tail_test.c engine/vs_engine.c -lm && ./build/tail_test
 gcc $SAN -o build/clock_test host/clock_test.c engine/vs_engine.c -lm && ./build/clock_test
+gcc $SAN -DFM1_HOST_TEST -DFM1_AUDIO_CODE= -Ihost -o build/link_test host/link_test.c engine/vs_engine.c -lm && ./build/link_test
 ./build/solo_hits build
 ./build/screens
 # Golden checksums of every output sample: any change to the sound shows up here.
@@ -30,11 +31,11 @@ gcc $SAN -o build/synth_test host/synth_test.c engine/vs_engine.c -lm
 T=build/fm1-cudgel
 [ -d "$T" ] || tools/assemble_firmware.sh "$T"
 # a tree from an earlier run: bring in today's sources (as assemble_firmware.sh does)
-cp engine/vs_engine.c engine/vs_engine.h engine/vs_tables.h ui/vs_gfx.c ui/vs_gfx.h ui/vs_ui.h ui/vs_draw.h "$T/app/velvet/"
+cp engine/vs_engine.c engine/vs_engine.h engine/vs_tables.h ui/vs_gfx.c ui/vs_gfx.h ui/vs_ui.h ui/vs_draw.h firmware/fm1_usb_host.h "$T/app/velvet/"
 sed 's|#include "../engine/vs_engine.h"|#include "vs_engine.h"|' ui/vs_ui.c > "$T/app/velvet/vs_ui_unit.h"
 { cat firmware/screen.c; printf '\n/* Panel UI, compiled here for -Oz (see assemble_firmware.sh) */\n#include "velvet/vs_ui_unit.h"\n'; } > "$T/app/screen.c"
 gcc $SAN -DFM1_HOST_TEST -Wno-unused-function -I$T/sdk/include -I$T/app/synth -I$T/sdk/config \
-    -I$T/app -I$T/app/board -o build/flash_test host/flash_test.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm
+    -I$T/app -I$T/app/board -Ihost -o build/flash_test host/flash_test.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm
 ./build/flash_test
 # Device sources against the SDK headers (syntax/type only; the real compiler is JieLi's)
 RD=$(clang -print-resource-dir)/include

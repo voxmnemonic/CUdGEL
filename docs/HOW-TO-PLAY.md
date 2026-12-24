@@ -155,6 +155,29 @@ CUdGEL listens on every MIDI input (USB, DIN, Bluetooth) and every channel.
 - **Clock:** send MIDI clock and CUdGEL follows it. Every step waits for its clock pulse, and TEMPO changes to the incoming tempo (the delay and LFOs follow it too). Swing still works. Half a second after the clock stops, CUdGEL goes back to its own TEMPO.
 - **Program Change 0 to 15** picks pattern 1 to 16. While playing, the change waits for the end of the bar, like picking a pattern on the panel.
 
+## Playing with a second FM-1 (the link)
+
+<img src="screens/link.png" width="240" alt="The GLOBAL page with LINKED at the top">
+
+CUdGEL can be the main box for a second FM-1 that runs a synth, with one USB-C to USB-C data cable between them and nothing else.
+1. Switch both on. The port gives no power, so both run on their batteries.
+2. Connect the cable, then hold **EDIT** and press **GLO** on CUdGEL. It says LINK: WAITING, then LINKED once it has found the other one. The controls can pause for a moment while it looks. The GLOBAL page shows it too.
+3. Press PLAY on CUdGEL.
+
+EDIT + GLO again turns it off. The link is off every time CUdGEL starts. While it is on, and after it has been on, a computer can't see CUdGEL over USB: **switch the FM-1 off and on** before you connect it to a computer or update it.
+
+What it sends, all on MIDI channel 10 where a channel applies:
+
+| Message | When |
+|---|---|
+| **Clock**, 24 a beat | All the time, also while stopped. It never swings, and it stays locked to the steps |
+| **Start** and **Stop** | With PLAY. A link made while CUdGEL is playing starts the other one at the next 4-bar line |
+| **Program Change 0 to 15** | The pattern: right before Start, and as soon as you pick another one. In a song, halfway through the last bar before the change. The other one should change at the end of its bar |
+| **Notes 36 to 43** | Every hit of tracks 1 to 8 (KICK is 36), with its velocity: use them to duck. Muted tracks send nothing |
+| **CC 102 to 105** | SWARM, RELAPSE, RUPTURE and POSSESSED: 127 on, 0 off |
+
+MIDI that comes into CUdGEL is not passed on. If CUdGEL follows an incoming clock, the link follows it too.
+
 ## Secrets
 
 Hold all three performance keys (9, 10 and 11) at the same time. Try pattern 13. Set the tempo to 66. Leave it stopped for two minutes.

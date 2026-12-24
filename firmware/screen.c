@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include "fm1.h"
 #include "fm1_engine_control.h"
+#include "fm1_device.h"
 #include "instrument.h"
 #include "version.h"          /* VS_FW_VERSION, set from VERSION by assemble_firmware.sh */
 #include "velvet/vs_engine.h"
@@ -215,6 +216,14 @@ void groove_screen_mmc(unsigned command)
 }
 void groove_screen_tap(uint32_t now) { (void)now; }
 
+/* ---------------- The link: a second FM-1 on the USB port ---------------- */
+#include "velvet/fm1_usb_host.h"
+static int link_switch(int toggle)          /* 0 off, 1 waiting for the other FM-1, 2 linked */
+{
+    if (toggle) uh.want ^= 1u;
+    return uh.want ? 1 + uh.run : 0;
+}
+
 /* ---------------- Boot progress stripes ----------------
  * Diagnostics until the first frame is on screen: one 8-pixel stripe per
  * startup step, top to bottom. The first full frame paints over them.
@@ -347,7 +356,7 @@ void groove_screen_init(void)
     progress(1, 0xFC00);                       /* orange */
     storage_load();
     progress(2, 0xFFE0);                       /* yellow */
-    static const struct vs_ui_hooks hooks = { storage_save, project_save, project_load, project_erase, project_info };
+    static const struct vs_ui_hooks hooks = { storage_save, project_save, project_load, project_erase, project_info, link_switch };
     vs_ui_init(&hooks);
     progress(3, 0x07E0);                       /* green */
     struct fm1_audio_stats a;
@@ -380,6 +389,7 @@ void groove_screen_control(void)
         note[n++] = (char)('0' + level % 10); note[n] = 0;
         vs_ui_notice(note, now, 900);
     }
+    uh_task(now, vs_scratch);
     vs_ui_update(&in, now);
     leds_update();
     health_check(now);
