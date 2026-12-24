@@ -1,111 +1,11 @@
-# CUdGEL
+# Unnamed (working title)
 
-*by VoXTECH*
+The synth sibling of [CUdGEL](https://github.com/voxmnemonic/CUdGEL) for the M-VAVE FM-1: BASS, LEAD and DRONE,
+a chorus, and the TANK, a feedback reverb with the overdrive inside it. By VoXTECH.
 
-**Industrial drum machine and synth firmware for the M-VAVE FM-1.**
+It is CUdGEL's negative: red on black, the same pages on the same buttons. It plays on its own, or takes its clock,
+patterns, moves and ducking from CUdGEL over one USB-C cable.
 
-Eight overdriven tracks, a 64-step polymetric sequencer, LFOs, song mode,
-chorus / delay / gated reverb, and a black-on-red screen that shows one
-thing at a time in type big enough to read on the FM-1's little display.
-Built on M-VAVE's official open SDK (fm1_open V14).
+**Early build.** It compiles, passes its tests and runs in the FM-1 emulator. It has not been on a real FM-1 yet.
 
-[![Latest release](https://img.shields.io/github/v/release/voxmnemonic/CUdGEL?include_prereleases&label=latest%20firmware&color=eb1e28)](https://github.com/voxmnemonic/CUdGEL/releases/latest)
-[![Build firmware](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE.md)
-
----
-
-## Get it
-
-| | |
-|---|---|
-| **Download the firmware** | Go to **[Releases → Latest](https://github.com/voxmnemonic/CUdGEL/releases/latest)** and download the `.fwsc` file under *Assets*. |
-| **Try it first, no FM-1 needed** | [Run it in the FM-1 browser emulator](https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/CUdGEL/firmware/CUdGEL-FM1-v1.fwsc&name=CUdGEL&mhz=200) (latest build from `main`) |
-| **Learn to play it** | [How to play CUdGEL](docs/HOW-TO-PLAY.md) |
-| **Bleeding edge** | Every push to `main` also lands on the [`firmware` branch](https://github.com/voxmnemonic/CUdGEL/tree/firmware). Untested between releases. |
-
-> [!WARNING]
-> CUdGEL runs in the FM-1 emulator but **has not yet been confirmed on
-> every FM-1 hardware revision**. Back up your FM-1 before you flash (M-Flasher
-> does this in one click, below) and keep M-VAVE's stock firmware handy.
-> Flashing custom firmware is at your own risk.
-
-## Install it with M-Flasher
-
-[M-Flasher](https://jvitkauskas.github.io/m-apps/flasher/) is a free,
-community-made flasher for Windows, macOS and Linux. It backs up the FM-1,
-checks a firmware file is for your model before writing, and verifies every
-write. It's unofficial and not made by M-VAVE.
-
-1. **Get M-Flasher** from its [download page](https://jvitkauskas.github.io/m-apps/flasher/).
-   It's unsigned, so the first launch needs one extra OK:
-   - Windows: unzip, run `M-Flasher.exe`, and if SmartScreen warns, click **More info → Run anyway**.
-   - macOS: drag it to Applications, then **System Settings → Privacy & Security → Open Anyway**.
-   - Linux: install the `.deb` / `.rpm` (or unpack the `.tar.gz`) and run it as yourself, not with `sudo`.
-2. **Download CUdGEL**: the `.fwsc` from [the latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest).
-3. **Connect the FM-1** with a USB **data** cable, straight into the computer (no hub), and switch it on.
-4. **Enter download mode:** click **DOWNLOAD MODE** in M-Flasher.
-   (If you've installed m-bootloader, you can instead hold **REC** while powering on.)
-5. **Back up first:** click **BACKUP FULL FLASH**, then **SAVE FULL BACKUP**.
-   Backups go to *Documents → M-Flasher → backups*. Keep this file: it's your way back.
-6. **Flash:** click **FLASH FIRMWARE → CHOOSE FILE**, pick the CUdGEL `.fwsc`,
-   click **REVIEW & FLASH**, check the summary, then **WRITE … SECTORS**.
-   Don't unplug until it says it's done.
-7. **Restart:** unplug the FM-1, power it off and on. When the boot title bleeds
-   away, you're in. Press **PLAY**.
-
-Step-by-step with troubleshooting: **[docs/INSTALL.md](docs/INSTALL.md)**.
-
-### Going back to stock
-
-- **Restore your backup:** M-Flasher → **RESTORE FULL FLASH**, pick the backup, **REVIEW & RESTORE**, **WRITE … SECTORS**.
-- **Or flash M-VAVE's firmware:** download the official `.fwsc` from [m-vave.com](https://www.m-vave.com/product?id=fm-1) and flash it the same way as above.
-
-CUdGEL keeps the stock update protocol, so M-Flasher's **DOWNLOAD MODE**
-and M-VAVE's own [workbench](https://open.m-vave.com/fm1-workbench) can always
-reach it.
-
-## What's in it
-
-- **8 tracks:** KICK, SNAR, BASS, HATC, HATO, TOM, 2OSC, STMP.
-  - Drums are FM voices with pitch sweep, noise layer, click, and six distortion types (SOFT, HARD, FOLD, RECT, FUZZ, RASP) plus bitcrush.
-  - **BASS** is a small subtractive synth: wave, resonant filter with its own envelope, amp envelope.
-  - **2OSC** is a two-oscillator synth with a wavefolder.
-- **Sequencer:** 16 patterns, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
-- **Effects:** chorus, ping-pong delay, gated reverb, master distortion.
-- **Two tempo-synced LFOs per track**, on any sound setting, five shapes.
-- **BLuDGEON** on the HOME screen: three knobs (drive, crush, snarl) that distort the whole mix while the Magic Maker tears apart.
-- **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat); a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
-- **Song mode** (up to 64 entries) and **16 named project slots**.
-- **MIDI in:** follows MIDI clock; Start / Continue / Stop drive the transport; Program Change 0–15 picks the pattern; notes 36–43 play tracks 1–8.
-- **Demo project IRON LITURGY:** industrial EBM at 90 BPM in E phrygian. 8 patterns that show off locks, ratchets, polymeter, 2OSC and LFOs (IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING, LAST RITES), plus a song. NEW PROJECT starts empty, with a clean, dry kit.
-
-Full controls: **[docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)**.
-
-## Good to know
-
-- **Your stock samples and projects:** CUdGEL keeps its saves in the first sectors of the stock sample area, so saving overwrites part of it. The full-flash backup in step 5 brings everything back.
-- **Don't upload samples with the M-VAVE workbench** while CUdGEL is installed: it overwrites CUdGEL's saves.
-- **Nothing autosaves.** Press SAVE before you power off.
-- **Newer FM-1 units** (M-VAVE logo on the front) use a different flash chip. If yours is one, please [report how it goes](https://github.com/voxmnemonic/CUdGEL/issues).
-
-## Problems, ideas, recordings
-
-Open an [issue](https://github.com/voxmnemonic/CUdGEL/issues). Include
-your FM-1 revision, the firmware file name, and what you saw on screen.
-
-## For developers
-
-Building from source, the CI pipeline, tests and how releases are cut:
-**[docs/BUILDING.md](docs/BUILDING.md)**.
-
-## License
-
-CUdGEL is Copyright (C) 2026 Vox (VoXTECH), under GPL-3.0-only WITH the FM1
-SDK linking exception, matching fm1_open ([LICENSE.md](LICENSE.md)). What
-comes from where: [LICENSING.md](LICENSING.md). M-VAVE's binary SDK keeps its own terms (fm1_open's
-`THIRD_PARTY.md`, included with every release). Source for every release is
-the tagged commit in this repo.
-
-Not affiliated with or endorsed by M-VAVE. M-Flasher is a separate project by
-Julius Vitkauskas; the FM-1 emulator is by Joakim Eriksson.
+- [How to play it](docs/HOW-TO-PLAY.md) · [Building and testing](docs/BUILDING.md) · [Licence](LICENSING.md)

@@ -15,7 +15,7 @@ gcc $SAN -o build/doc_screens host/doc_screens.c engine/vs_engine.c ui/vs_ui.c u
 T=build/fm1-synth
 [ -d "$T" ] || tools/assemble_firmware.sh "$T"
 # a tree from an earlier run: bring in today's sources (as assemble_firmware.sh does)
-cp engine/vs_engine.c engine/vs_engine.h engine/vs_tables.h ui/vs_gfx.c ui/vs_gfx.h ui/vs_ui.h ui/vs_draw.h "$T/app/velvet/"
+cp engine/vs_engine.c engine/vs_engine.h engine/vs_tables.h ui/vs_gfx.c ui/vs_gfx.h ui/vs_ui.h ui/vs_draw.h firmware/vs_midi.h "$T/app/velvet/"
 sed 's|#include "../engine/vs_engine.h"|#include "vs_engine.h"|' ui/vs_ui.c > "$T/app/velvet/vs_ui_unit.h"
 { cat firmware/screen.c; printf '\n/* Panel UI, compiled here for -Oz (see assemble_firmware.sh) */\n#include "velvet/vs_ui_unit.h"\n'; } > "$T/app/screen.c"
 gcc $SAN -DFM1_HOST_TEST -Wno-unused-function -I$T/sdk/include -I$T/app/synth -I$T/sdk/config \

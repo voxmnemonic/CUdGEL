@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
- * CUdGEL: WebAssembly bindings for the browser preview.
+ * WebAssembly bindings for the browser preview.
  * The engine and UI are the exact sources the firmware uses. */
 #include <stdint.h>
 #include <stddef.h>
@@ -97,3 +97,10 @@ EXPORT int vsw_step(int track, int step)
     if (track < 0 || track >= VS_TRACKS || step < 0 || step >= VS_MAX_STEPS) return -1;
     return s->pattern[s->current].steps[track][step];
 }
+
+/* MIDI in, by the same code as the firmware: CUdGEL's link in the two-box page */
+static uint32_t samples;
+static uint32_t fm1_millis(void) { return (uint32_t)((uint64_t)samples * 1000u / VS_SR); }
+#include "../firmware/vs_midi.h"
+EXPORT void vsw_midi(int a, int b, int c, int n) { const uint8_t m[3] = { (uint8_t)a, (uint8_t)b, (uint8_t)c }; vs_device_midi(m, (size_t)n); }
+EXPORT int32_t *vsw_render_timed(void) { samples += 128; return vsw_render(); }

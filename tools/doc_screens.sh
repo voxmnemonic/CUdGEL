@@ -3,7 +3,7 @@
 # host: docs/screens/<name>.png at 2x (480x480). Needs gcc and Python's Pillow.
 set -eu
 cd "$(dirname "$0")/.."
-mkdir -p build docs/screens
+mkdir -p build docs/screens; rm -f build/doc_*.rgba
 gcc -O1 -o build/doc_screens host/doc_screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm
 ./build/doc_screens
 python3 - <<'PY'
