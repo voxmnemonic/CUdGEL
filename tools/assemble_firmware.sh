@@ -92,32 +92,22 @@ print("patched audio.c, midi_router.c, version.h")
 PY
 
 # 4. The stock DX7 factory bank (128 voices, ~10 KB of flash and a 16 KB RAM
-# copy) is never played, since CUdGEL renders the audio. Keep one
-# voice, served for every program, to make room.
+# copy) is never played, since CUdGEL renders the audio. None of it goes into
+# CUdGEL: one blank voice of our own (128 zeros) answers for every program.
 "$PY" - "$OUT" <<'PY'
-import sys, pathlib, re
+import sys, pathlib
 root = pathlib.Path(sys.argv[1]) / "app"
-inc = (root / "fm_factory.inc").read_text(encoding="utf-8")
-data = [int(x) for x in re.search(r"factory_packed\[\] = \{(.*?)\};", inc, re.S).group(1).replace("\n", " ").split(",") if x.strip()]
-out, at = [], 0
-while len(out) < 128:                      # the same decoder as fm_factory.c
-    t = data[at]; at += 1
-    if t < 128: out.append(t); continue
-    low = data[at]; at += 1; dist = low & 127
-    if low & 128: dist |= data[at] << 7; at += 1
-    for _ in range(t - 128 + 3): out.append(out[-dist])
-voice = out[:128]
-assert all(v < 128 for v in voice)
 (root / "fm_factory.inc").write_text(
-    "/* CUdGEL: the first factory voice only (see assemble_firmware.sh). */\n"
-    "static const uint8_t factory_packed[] = {\n    " + ",".join(map(str, voice)) + "\n};\n", encoding="utf-8")
+    "/* CUdGEL: one blank voice, no factory data (see assemble_firmware.sh). */\n"
+    "/* packed: a 0, then 127 more copied from one byte back */\n"
+    "static const uint8_t factory_packed[] = { 0, 252, 1 };\n", encoding="utf-8")
 c = (root / "fm_factory.c").read_text(encoding="utf-8")
 for old, new in [("static uint8_t factory_raw[FM1_FM_PROGRAMS*128];", "static uint8_t factory_raw[128];"),
                  ("return factory_raw+(program%FM1_FM_PROGRAMS)*128;", "(void)program; return factory_raw;")]:
     if old not in c: sys.exit(f"patch failed: fm_factory.c: {old!r}")
     c = c.replace(old, new, 1)
 (root / "fm_factory.c").write_text(c, encoding="utf-8", newline="")
-print("factory bank cut to one voice")
+print("factory bank replaced by one blank voice")
 PY
 
 echo "assembled: $OUT"

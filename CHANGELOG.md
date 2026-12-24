@@ -7,6 +7,11 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.3.0
+
+- **TEETH**, a new sound for STMP that plays its own rhythm: one hit sets off about three seconds of metallic chattering in random bursts and gaps, never twice the same. Turn NZ.TYPE on STMP's NOISE page all the way up. It brings its own sound, and turning back down brings yours back. Older projects sound as before.
+- The unused FM voice from M-VAVE's fm1_open is gone from the firmware: no outside sounds are left in it.
+
 ## v1.2.0
 
 - Every sound (ENV) and FX page has a small live picture next to its name, drawn from its four knobs: hits, pitch drops, waveforms, the filter, envelopes, echoes, reverb tails and crush. DIRT and M.DIRT keep their curves.

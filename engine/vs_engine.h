@@ -55,6 +55,8 @@ enum vs_mparam {
 
 enum vs_dist { VS_D_SOFT, VS_D_HARD, VS_D_FOLD, VS_D_RECT, VS_D_FUZZ, VS_D_RASP, VS_NDIST };
 enum vs_noise { VS_N_WHITE, VS_N_METAL, VS_N_RING, VS_NNOISE };
+#define VS_TEETH_T 7      /* STMP: the track with TEETH... */
+#define VS_TEETH   126    /* ...at this NZ.TYPE. Not 127: saves from before v1.3.0 hold that for RING */
 
 /* Step flags */
 #define VS_STEP_ON      0x01u
