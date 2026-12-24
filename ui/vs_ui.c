@@ -73,6 +73,7 @@ static struct {
     uint8_t knob_focus;                               /* the last of K1-K4 turned */
     uint8_t pick;                                     /* the entry K1 has picked */
     uint32_t knob_at;                                 /* when a knob last turned */
+    uint8_t link;                                     /* the link as last seen: 0 off, 1 waiting, 2 linked */
     uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
 } ui;
 
@@ -460,6 +461,12 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         }
         for (int i = 0; i < 6; ++i) st->punch[st->current][i] = 0;
         vs_ui_notice("PATTERN CLEARED", now, 1200);
+    }
+    if (ui.hooks.link) {                                     /* EDIT + GLO: the link to a second FM-1 */
+        int go = (press & (1u << VS_B_GLO)) && (held & (1u << VS_B_EDIT)), l = ui.hooks.link(go);
+        if (go) press &= ~(1u << VS_B_GLO);
+        if (l != ui.link) vs_ui_notice(l == 2 ? "LINKED" : (l ? "LINK: WAITING" : "LINK OFF. USB: RESTART"), now, 1600);
+        ui.link = (uint8_t)l;
     }
     if (press & (1u << VS_B_GLO)) ui.view = ui.view == VIEW_GLO ? VIEW_SONG : VIEW_GLO;   /* GLO again: SONG */
     /* SCL / ARP: a quick tap on its own opens BASS / MIXER (tap again: grid) */

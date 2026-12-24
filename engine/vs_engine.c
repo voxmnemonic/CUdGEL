@@ -1100,9 +1100,90 @@ VS_INLINE int32_t white_s(uint32_t *s)              /* Q24, -1..1 */
 
 #define FADE_Q30 K_Q30(0.995)
 
+/* ---- the link (see vs_engine.h) ----
+ * The clock is tied to the steps: each pair of steps (swing moves only the
+ * second) carries 12, the first right on the step, so the two machines can't
+ * drift apart. Behind an incoming clock it follows that, by way of the steps. */
+#define LINK_N 64u
+static uint32_t link_q[LINK_N];
+static volatile uint8_t link_w, link_r, link_on;
+static uint8_t link_run, link_n, link_pc, link_held, link_quiet, link_perf;   /* link_n: clocks sent this pair */
+static int32_t link_wait;                               /* samples to the next clock */
+
+VS_RARE void link_put(uint32_t status, uint32_t a, uint32_t b)
+{
+    if (!link_on || (uint8_t)(link_w - link_r) >= LINK_N) return;
+    link_q[link_w % LINK_N] = status >> 4 | status << 8 | a << 16 | b << 24;
+    __asm__ volatile("" ::: "memory");
+    ++link_w;
+}
+VS_RARE void link_clock(void)                           /* a clock; the notes sounding end with it */
+{
+    ++link_n;
+    link_wait = (int32_t)(m.step_q8 / 1536u);
+    link_put(0xf8, 0, 0);
+    for (unsigned t = 0; t < VS_TRACKS; ++t) if (link_held >> t & 1u) link_put(0x89, 36u + t, 0);
+    link_held = 0;
+}
+VS_RARE void link_pattern(unsigned p) { link_pc = (uint8_t)p; link_put(0xc9, p, 0); }
+VS_RARE void link_step(void)                            /* a step is due, its pattern chosen */
+{
+    if (tick & 1u) return;
+    if (tick) while (link_n < 12u) link_clock();
+    if (!link_run && !(tick & 63u)) {                   /* PLAY; a link made later joins every 4 bars */
+        link_pattern(st.current);
+        link_put(0xfa, 0, 0);
+        link_run = 1;
+    }
+    link_n = 0;
+    link_clock();
+}
+VS_RARE void link_block(void)                           /* once a block: Stop, the next pattern, the moves */
+{
+    if (!link_on) return;
+    if (link_run && !running) { link_run = 0; link_put(0xfc, 0, 0); }
+    unsigned p = pattern_pending;
+    if (p == 0xffu) {
+        p = st.current;
+        /* song: the next entry, once the last bar before it is half over */
+        if (running && st.song_on && st.song_len && tick && ((tick - 1u) & 15u) >= 8u
+            && song_bar + 1u >= st.song[song_pos].bars) {
+            unsigned e = song_pos + 1u;
+            if (e < st.song_len) p = st.song[e].pattern;
+            else if (!st.song_stop) p = st.song[0].pattern;
+        }
+    }
+    if (p != link_pc) link_pattern(p);
+    unsigned x = perf_mask | (running ? lane_now & 7u : 0);
+    x = (x & 7u) | (x >> 1 & 8u);                       /* SWARM, RELAPSE, RUPTURE, POSSESSED */
+    for (unsigned i = 0; i < 4; ++i) if ((x ^ link_perf) >> i & 1u) link_put(0xb9, 102u + i, x >> i & 1u ? 127u : 0u);
+    link_perf = (uint8_t)x;
+}
+VS_CTRL void vs_link(int on)
+{
+    link_on = 0;
+    __asm__ volatile("" ::: "memory");
+    link_r = link_w; link_run = link_held = link_perf = 0; link_pc = 0xff; link_n = 12; link_wait = 0;
+    __asm__ volatile("" ::: "memory");
+    link_on = (uint8_t)on;
+}
+VS_AUDIO_CODE VS_CTRL unsigned vs_link_peek(uint32_t *out, unsigned max)
+{
+    unsigned n = (uint8_t)(link_w - link_r);
+    if (n > max) n = max;
+    for (unsigned i = 0; i < n; ++i) out[i] = link_q[(link_r + i) % LINK_N];
+    return n;
+}
+VS_AUDIO_CODE void vs_link_done(unsigned n) { link_r = (uint8_t)(link_r + n); }
+
 VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned note)
 {
     hit_count[t] = (uint8_t)(hit_count[t] + 1u);
+    if (!link_quiet) {
+        if (link_held >> t & 1u) link_put(0x89, 36u + t, 0);
+        link_put(0x99, 36u + t, vel);
+        link_held |= (uint8_t)(1u << t);
+    }
     struct vs_voice *v = &voice[t];
     const struct vs_coef *c = next_coef ? next_coef : &coef[t];
     next_coef = 0;
@@ -1159,6 +1240,7 @@ VS_RARE void step_tick(void)
     if (pattern_pending != 0xff && (tick & 15u) == 0) {
         st.current = pattern_pending; pattern_pending = 0xff;
     }
+    if (link_on) link_step();
     p = &st.pattern[st.current];
     unsigned b = tick & 15u, perf = 0;       /* the punch-in lane joins the held keys */
     for (unsigned e = 0; e < 3; ++e) perf |= (st.punch[st.current][e * 2 + (b >> 3)] >> (b & 7u) & 1u) << e;
@@ -1244,7 +1326,9 @@ VS_RARE void drain_ring(struct vs_ring *r)
     while (r->tail != r->head) {
         uint8_t i = r->tail;
         unsigned t = r->track[i] & 7u, vel = r->vel[i];
+        link_quiet = r == &ring_midi;                   /* nothing that came in goes out */
         voice_trigger(t, vel, vel >= 120, r->track[i] >> 3);
+        link_quiet = 0;
         voice[t].ratchet_left = 0;
         voice[t].live = r == &ring_ui && (hold_mask >> t & 1u);
         r->tail = (uint8_t)((i + 1) & 63);
@@ -1874,6 +1958,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
             }
         }
 
+        if (link_on && (link_wait -= (int32_t)len) <= 0 && (link_n < 12u || !running)) link_clock();
         fx_run(out + 2 * n, len, blast);
         n += len;
     }
@@ -1881,6 +1966,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
         int32_t a = act_peak[t] >> 22;                      /* Q30 -> 0..256 */
         activity[t] = (uint8_t)(a > 255 ? 255 : a);
     }
+    link_block();
     int32_t pv = peak_hold >> 16;
     peak_view = (uint8_t)(pv > 255 ? 255 : pv);
 }

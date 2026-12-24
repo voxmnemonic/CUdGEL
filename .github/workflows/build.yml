@@ -155,6 +155,8 @@ jobs:
           foreach ($f in 'sdk.map','firmware-report.json') { if (Test-Path "$b/$f") { Copy-Item "$b/$f" diag/ } }
           if (Test-Path "$b/sdk.elf") {
             & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort "$b/sdk.elf" > diag/symbols.txt
+            Write-Host 'TEMPSYMS'
+            Get-Content diag/symbols.txt | Select-Object -Last 1400 | ForEach-Object { Write-Host "SYM $_" }
           }
       - uses: actions/upload-artifact@v4
         if: always()
