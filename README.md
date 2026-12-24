@@ -78,6 +78,7 @@ reach it.
 - **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat); a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
 - **Song mode** (up to 64 entries) and **16 named project slots**.
 - **MIDI in:** follows MIDI clock; Start / Continue / Stop drive the transport; Program Change 0–15 picks the pattern; notes 36–43 play tracks 1–8.
+- **Link:** one USB-C cable makes CUdGEL the main box for a second FM-1: clock, transport, pattern changes and every hit for ducking.
 - **Demo project IRON LITURGY:** industrial EBM at 90 BPM in E phrygian. 8 patterns that show off locks, ratchets, polymeter, 2OSC and LFOs (IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING, LAST RITES), plus a song. NEW PROJECT starts empty, with a clean, dry kit.
 
 Full controls: **[docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)**.

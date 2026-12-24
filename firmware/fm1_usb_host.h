@@ -42,7 +42,7 @@ static FM1_AUDIO_CODE uint32_t sie(uint32_t con1)
     if (!(UH_CON0 & 4u)) return 0;
     UH_CON1 = con1;
     uh_csync();
-    for (uint32_t n = 20000; n; --n) { uint32_t v = UH_CON1; if (v & 0x8000u) return v & 0xffu; }
+    for (uint32_t n = 2000; n; --n) { uint32_t v = UH_CON1; if (v & 0x8000u) return v & 0xffu; }
     return 0;
 }
 #define sie_wr(r, v) ((void)sie((uint32_t)(r) << 8 | (v)))
