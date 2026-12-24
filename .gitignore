@@ -2,3 +2,5 @@ build/
 *.wav
 *.rgba
 __pycache__/
+web/two-box/index.html
+web/two-box/*.png

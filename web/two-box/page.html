@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>CUdGEL and Unnamed, linked</title>
+<meta name="claude:search" content="Two playable FM-1 synths in the browser, linked by a cable: CUdGEL, a drum machine in black on red, and Unnamed, its synth sibling in red on black with bass, lead, drone and a feedback reverb. Press play, tap a screen to choose which box the keys, knobs and buttons control, and hold the move keys to perform. A groovebox, sequencer and firmware preview.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--red:#d60006;--hot:#ff5a5f;--ink:#ffd9d9;--body:#1b0a0b;--key:#2b1012}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:#0a0203;color:var(--ink);font:15px/1.45 "IBM Plex Mono",ui-monospace,monospace;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:14px}
+h1{font-size:20px;line-height:1.15;margin:0;flex:1 1 220px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:focus-visible,[role=slider]:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.main{min-height:46px;padding:0 18px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:600}
+.main.ghost{background:none;border:2px solid var(--red);color:var(--ink)}
+.boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2vw,22px);max-width:860px;margin:auto}
+.box{padding:clamp(5px,1vw,10px);border:2px solid #4a1214;border-radius:10px;background:var(--body);text-align:left;touch-action:manipulation}
+.box[aria-pressed=true]{border-color:#fff}
+.box b{display:flex;justify-content:space-between;gap:6px;font-size:14px;padding:6px 2px 0}.box b span{font-weight:400;color:var(--hot)}
+canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;background:#000;border-radius:3px}
+.vol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2vw,22px);max-width:860px;margin:4px auto 10px}
+input{width:100%;height:30px;accent-color:var(--red);margin:0}
+.panel{background:var(--body);border-radius:14px;padding:clamp(10px,2vw,20px);display:grid;gap:14px}
+.knobs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.knob{display:grid;justify-items:center;gap:5px;touch-action:none;cursor:ns-resize;font-size:13px;user-select:none;-webkit-user-select:none}
+.dial{width:clamp(46px,9vw,64px);aspect-ratio:1;border-radius:50%;background:#0a0203;border:3px solid #6b1a1d;position:relative}
+.dial::after{content:"";position:absolute;left:calc(50% - 2px);top:5px;width:4px;height:32%;background:var(--hot);transform-origin:50% calc(100% * 1.15);transform:rotate(var(--a,0deg))}
+.btns{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.btns button,.pads button{border:0;border-radius:5px;background:var(--key);min-height:46px;padding:4px 1px;font-size:13px;line-height:1.1}
+.btns .on,.pads .on{background:var(--red);color:#fff}.down{box-shadow:inset 0 0 0 2px #fff}
+.pads{display:grid;gap:6px}.blk{grid-template-columns:repeat(11,minmax(0,1fr))}.wht{grid-template-columns:repeat(16,minmax(0,1fr))}
+.blk button{background:#0a0203;overflow:hidden}.wht button{background:#47191b;min-height:58px}
+#say{margin:0;min-height:1.5em;color:var(--hot)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:6px 28px;margin-top:20px;padding:0;list-style:none}.how li{padding:8px 0;border-top:1px solid #4a1214}.how b{color:#fff}
+@media(max-width:640px){main{padding:10px}.wht{grid-template-columns:repeat(8,minmax(0,1fr))}.wht button{min-height:48px}.blk{grid-template-columns:repeat(4,minmax(0,1fr))}.blk button{min-height:42px}}
+</style></head><body><main>
+<header><h1>Two boxes, one cable</h1><button class="main" id="go">Start both</button><button class="main ghost" id="cable" aria-pressed="true">Cable in</button></header>
+<div class="boxes">
+<button class="box" id="b0" aria-pressed="false"><canvas width="240" height="240" id="c0"></canvas><b>CUdGEL <span>drums</span></b></button>
+<button class="box" id="b1" aria-pressed="true"><canvas width="240" height="240" id="c1"></canvas><b>Unnamed <span>synths</span></b></button></div>
+<div class="vol"><input type="range" id="v0" min="0" max="100" value="70" aria-label="CUdGEL volume"><input type="range" id="v1" min="0" max="100" value="80" aria-label="Unnamed volume"></div>
+<section class="panel" aria-label="FM-1 panel">
+<p id="say" role="status">The panel below plays Unnamed. Tap a screen to switch.</p>
+<div class="knobs" id="knobs"></div><div class="btns" id="btns"></div><div class="pads blk" id="blk"></div><div class="pads wht" id="wht"></div></section>
+<ul class="how">
+<li><b>Hold a move</b> on Unnamed: BLOOM, ENTOMB, DROWN. Hold LFO for DESCENT. On CUdGEL, SWARM, RELAPSE and RUPTURE set them off here too.</li>
+<li><b>Change pattern</b> on CUdGEL: hold HOME and tap a step. Both boxes change together at the bar.</li>
+<li><b>Hold a step</b> and drag SELECT for its length, K4 for its note. On DRONE, keys 4 to 8 pick its stack.</li>
+<li><b>Pull the cable</b> and Unnamed carries on with its own clock, ducking to the beat.</li>
+<li><b>In this demo</b> CUdGEL's own BASS and 2OSC start muted, so the synths have the room. Hold EDIT and tap the track to bring them back.</li>
+<li><b>On a computer</b> use Q to I and A to K for the steps, 1 to minus for the upper row, space to play. Right-click a button to keep it held.</li>
+<li><b>Source:</b> both are GPL-3.0, on <a style="color:#ff5a5f" href="https://github.com/voxmnemonic/CUdGEL/tree/claude/unnamed-synth">GitHub</a>.</li>
+</ul></main>
+<script>
+{
+const WASM=["__A__","__B__"],$=i=>document.getElementById(i);
+const BTN=["OCT−","OCT+","FX","SCL","ENV","LFO","EDIT","GLO","HOME","SAVE","ARP","SEQ","PLAY","REC"],ORDER=[12,13,11,4,2,7,9,0,1,3,5,10,6,8];
+const WHITE=[0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26],BLACK=[1,3,5,8,10,13,15,17,20,22,25];
+const NAMES=[["KICK","SNAR","BASS","HATC","HATO","TOM","2OSC","STMP","SWARM","RELAPSE","RUPTURE"],["BASS","LEAD","DRONE","FIFTH","OCTAVE","MINOR","SUS","DREAD","BLOOM","ENTOMB","DROWN"]];
+const KN=[["SELECT",0],["K1",2],["K2",3],["K3",4],["K4",5]];
+const nw=()=>({keys:0,btns:0,tk:0,tb:0,enc:[0,0,0,0,0,0,0],latch:0});
+const S=[nw(),nw()];let ex=[],cur=1,cable=true,ac=null,playing=false;const t0=performance.now(),now=()=>Math.floor(performance.now()-t0);
+const say=t=>$("say").textContent=t;
+Promise.all(WASM.map(b=>WebAssembly.instantiate(Uint8Array.from(atob(b),c=>c.charCodeAt(0)),{}))).then(r=>{ex=r.map(x=>x.instance.exports);ex.forEach(e=>e.vsw_init());ex[0].vsw_mute(0x44);ex[0].vsw_link(1);
+ /* skip both boot screens */ S.forEach(s=>s.tb|=1);frame();}).catch(()=>say("This browser could not start the firmware."));
+function pick(i){S[cur].keys=S[cur].btns=0;cur=i;[0,1].forEach(k=>$("b"+k).setAttribute("aria-pressed",k===i));say("The panel below plays "+(i?"Unnamed":"CUdGEL")+". Tap a screen to switch.");
+ blk.forEach((e,j)=>e.textContent=NAMES[i][j]);btn.forEach((e,j)=>e.classList.toggle("down",!!(S[i].latch>>j&1)));}
+const hold=(el,on,off)=>{el.addEventListener("pointerdown",e=>{if(e.button)return;on();el.classList.add("down");try{el.setPointerCapture(e.pointerId)}catch(_){}});const u=()=>{off();el.classList.remove("down")};["pointerup","pointercancel"].forEach(n=>el.addEventListener(n,u));el.addEventListener("contextmenu",e=>e.preventDefault());};
+const mk=(p,t)=>{const b=document.createElement("button");b.textContent=t;$(p).append(b);return b};
+const btn=[];ORDER.forEach(i=>{const b=btn[i]=mk("btns",BTN[i]);hold(b,()=>{S[cur].btns|=1<<i;S[cur].tb|=1<<i;},()=>S[cur].btns&=~(1<<i));
+ b.addEventListener("contextmenu",()=>{if(matchMedia("(pointer:fine)").matches){S[cur].latch^=1<<i;setTimeout(()=>b.classList.toggle("down",!!(S[cur].latch>>i&1)));}});});
+const key=(b,k)=>hold(b,()=>{S[cur].keys|=1<<k;S[cur].tk|=1<<k;},()=>S[cur].keys&=~(1<<k));
+const blk=BLACK.map((k,j)=>{const b=mk("blk",NAMES[1][j]);key(b,k);return b}),wht=WHITE.map((k,j)=>{const b=mk("wht",j+1);b.setAttribute("aria-label","Step "+(j+1));key(b,k);return b});
+KN.forEach(([n,i])=>{const d=document.createElement("div");d.className="knob";d.tabIndex=0;d.setAttribute("role","slider");d.setAttribute("aria-label",n);d.setAttribute("aria-valuenow",0);d.innerHTML='<div class="dial"></div>'+n;$("knobs").append(d);
+ let y=null,x=0,a=0;const turn=v=>{S[cur].enc[i]+=v;a+=v*15;d.firstChild.style.setProperty("--a",a+"deg")};
+ d.addEventListener("pointerdown",e=>{y=e.clientY;x=e.clientX;d.setPointerCapture(e.pointerId)});d.addEventListener("pointermove",e=>{if(y===null)return;const m=(y-e.clientY)+(e.clientX-x),n=Math.trunc(m/9);if(n){turn(n);y=e.clientY;x=e.clientX}});
+ ["pointerup","pointercancel"].forEach(q=>d.addEventListener(q,()=>y=null));d.addEventListener("wheel",e=>{e.preventDefault();turn(e.deltaY<0?1:-1)},{passive:false});
+ d.addEventListener("keydown",e=>{const v={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(v){turn(v);e.preventDefault()}});});
+[0,1].forEach(i=>$("b"+i).addEventListener("click",()=>pick(i)));
+const map={};[..."qwertyui","asdfghjk"].join("").split("").forEach((c,i)=>map[c]=WHITE[i]);[..."1234567890-"].forEach((c,i)=>map[c]=BLACK[i]);
+addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.target.matches("input"))return;const c=e.key.toLowerCase();if(c in map){if(!e.repeat){S[cur].keys|=1<<map[c];S[cur].tk|=1<<map[c]}e.preventDefault()}else if(c===" "){if(!e.repeat)start();e.preventDefault()}});
+addEventListener("keyup",e=>{const c=e.key.toLowerCase();if(c in map)S[cur].keys&=~(1<<map[c]);if(c===" ")e.preventDefault()});
+$("cable").addEventListener("click",()=>{cable=!cable;ex[0].vsw_link(cable?1:0);$("cable").textContent=cable?"Cable in":"Cable out";$("cable").setAttribute("aria-pressed",cable);say(cable?"Linked. Unnamed joins at the next four-bar line, or when you press start.":"Alone. Unnamed keeps its own time now.");});
+/* CUdGEL's link packets go into Unnamed's MIDI input, block by block, as on the cable */
+function block(){const a=new Int32Array(ex[0].memory.buffer,ex[0].vsw_render(),256);
+ if(cable){const p=new Uint32Array(ex[0].memory.buffer,ex[0].vsw_link_take(),64);for(let i=1;i<=p[0];i++){const w=p[i],s=w>>>8&255;ex[1].vsw_midi(s,w>>>16&127,w>>>24&127,s>=0xf8?1:(s&0xf0)===0xc0?2:3)}}
+ return[a,new Int32Array(ex[1].memory.buffer,ex[1].vsw_render_timed(),256)];}
+function audio(){try{ac=new(window.AudioContext||webkitAudioContext)({sampleRate:44100})}catch(e){ac=new(window.AudioContext||webkitAudioContext)()}
+ const sp=ac.createScriptProcessor(2048,0,2),sh=x=>Math.abs(x)<.6?x:Math.sign(x)*(.6+.4*Math.tanh((Math.abs(x)-.6)/.4));
+ sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1),g=$("v0").value/8388608/100,h=$("v1").value/8388608/100;
+  for(let o=0;o<2048;o+=128){const[a,b]=block();for(let i=0;i<128;i++){L[o+i]=sh(a[2*i]*g+b[2*i]*h);R[o+i]=sh(a[2*i+1]*g+b[2*i+1]*h)}}};
+ sp.connect(ac.destination);window.__sp=sp;}
+function start(){if(!ex.length)return;if(!ac)audio();ac.resume();playing=!playing;ex[0].vsw_play(playing?1:0);if(!cable)S[1].tb|=1<<12;$("go").textContent=playing?"Stop both":"Start both";}
+$("go").addEventListener("click",start);
+const ctx=[0,1].map(i=>$("c"+i).getContext("2d")),im=ctx.map(c=>c.createImageData(240,240));let n=0;
+function frame(){const t=now();for(let i=0;i<2;i++){const s=S[i],e=ex[i],q=s.enc.map(v=>v);s.enc=[0,0,0,0,0,0,0];
+  e.vsw_update((s.keys|s.tk)>>>0,(s.btns|s.tb|s.latch)>>>0,...q,900,t);s.tk=s.tb=0;
+  im[i].data.set(new Uint8Array(e.memory.buffer,e.vsw_draw(t),230400));ctx[i].putImageData(im[i],0,0);}
+ if(++n%3===0){const l=new Uint8Array(ex[cur].memory.buffer,ex[cur].vsw_leds(),41);btn.forEach((b,i)=>b.classList.toggle("on",!!l[i]));BLACK.forEach((k,j)=>blk[j].classList.toggle("on",!!l[14+k]));WHITE.forEach((k,j)=>wht[j].classList.toggle("on",!!l[14+k]));}
+ requestAnimationFrame(frame)}
+window.__t={block,ex:()=>ex,S,start,pick};
+}
+</script></body></html>
