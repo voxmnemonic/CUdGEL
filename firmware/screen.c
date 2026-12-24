@@ -33,8 +33,10 @@
  * their bass is turned into a synth patch. 10: PLCK became 2OSC; older saves
  * get its first patch. */
 /* 11: two LFOs a track, appended; v8-v10 saves load with them off.
- * 12: the punch-in lane, appended; v11 saves load with it empty. */
-#define VS_VERSION      12u
+ * 12: the punch-in lane, appended; v11 saves load with it empty.
+ * 13: BASS and 2OSC became struck metal (PIPE, SLAB): older saves get the
+ * shipped metal there. SHATTER's settings, appended. */
+#define VS_VERSION      13u
 #define VS_SAME_SIZE(v) ((v) == VS_VERSION)
 #define VS_V10_SIZE(v)  ((v) == 10u || (v) == 9u || (v) == 8u)
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
@@ -55,6 +57,7 @@ static uint32_t save_sequence;
 static size_t save_bytes(const struct vs_header *h)
 {
     if (VS_SAME_SIZE(h->version) && h->size == sizeof(struct vs_state)) return sizeof(struct vs_state);
+    if (h->version == 12u && h->size == VS_STATE_V12_BYTES) return VS_STATE_V12_BYTES;
     if (h->version == 11u && h->size == VS_STATE_V11_BYTES) return VS_STATE_V11_BYTES;
     if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) return VS_STATE_V10_BYTES;
     if (h->version == 7u && h->size == VS_STATE_V7_BYTES) return VS_STATE_V7_BYTES;
@@ -72,13 +75,13 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (fm1_flash_read(at + sizeof *h, s, bytes) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
     /* what an older save lacks starts empty: flat bass (v4), no song (v7), LFOs
-     * off (v10; vs_synth_migrate sets them), no punch-in lane (v11) */
+     * off (v10), no punch-in lane (v11), SHATTER (v12): vs_state_migrate does the rest */
     for (size_t i = bytes; i < sizeof *s; ++i) ((uint8_t *)s)[i] = 0;
     if (bytes < VS_STATE_V6_BYTES) s->fx_on = 0xff;     /* before routing: every track reached the FX */
     if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
-    if (h->version != VS_VERSION) vs_synth_migrate(s, h->version);
+    if (h->version != VS_VERSION) vs_state_migrate(s, h->version);
     return 0;
 }
 static int slot_read(unsigned slot, struct vs_header *h, struct vs_state *s)

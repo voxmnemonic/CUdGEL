@@ -19,14 +19,14 @@ gcc $SAN -o build/clock_test host/clock_test.c engine/vs_engine.c -lm && ./build
 # (Envelopes run at control rate and the reverb at half rate since the CPU work,
 # and the reverb loops round toward zero so tails die out.)
 gcc $SAN -o build/bench host/bench.c host/bench_core.c engine/vs_engine.c -lm
-for want in "0 1 bfe317a4" "1 1 4d31be89" "2 1 49a5e55b" "3 1 5c5afaa1" "3 2 23e247fc"; do
+for want in "0 1 27530d99" "1 1 38680dae" "2 1 49a5e55b" "3 1 9d3af068" "3 2 6035aa14"; do
   set -- $want
   got=$(./build/bench $1 $2 | awk '{print $3}')
   [ "$got" = "$3" ] || { echo "bench scenario $1 scale $2: checksum $got, want $3"; exit 1; }
 done
-# The BASS synth: LENGTH, SUSTAIN, RELEASE, ATTACK, the filter envelope
-gcc $SAN -o build/synth_test host/synth_test.c engine/vs_engine.c -lm
-./build/synth_test
+# Struck metal (PIPE, SLAB): tuning, RING, stability; SHATTER; locked hits that ring on
+gcc $SAN -o build/metal_test host/metal_test.c engine/vs_engine.c -lm
+./build/metal_test
 T=build/fm1-cudgel
 [ -d "$T" ] || tools/assemble_firmware.sh "$T"
 # a tree from an earlier run: bring in today's sources (as assemble_firmware.sh does)
