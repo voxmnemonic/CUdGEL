@@ -1212,7 +1212,7 @@ VS_RARE void link_step(void)                            /* a step is due, its pa
 }
 VS_RARE void link_block(void)                           /* once a block: Stop, the next pattern, the moves */
 {
-    if (!link_on) return;
+    if (!link_on || (uint8_t)(link_w - link_r) > LINK_N - 8u) return;     /* no room: these can wait, and must not be lost */
     if (link_run && !running) { link_run = 0; link_put(0xfc, 0, 0); }
     unsigned p = pattern_pending;
     if (p == 0xffu) {

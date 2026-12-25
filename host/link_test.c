@@ -110,6 +110,9 @@ int main(void)
     /* trouble: a full queue, the radio out of reach */
     vs_transport(1); run(50); from = air.outs; air.full = 20; run(400);
     CHECK(bl.run && count(from, 0xf8) > 30, "a busy radio loses nothing");
+    from = air.outs; air.full = 100000; run(1500); vs_pattern_select(3); run(200); vs_transport(0); run(50); air.full = 0; run(100);
+    CHECK(count(from, 0xfc) == 1 && find(from, 0xc9) >= 0 && air.out[find(from, 0xc9)] == 0x0003c90cu, "held up until the queue is full: the pattern and Stop still arrive");
+    vs_transport(1); run(50);
     air.asleep = 1; air.at = -1; air_go(FM1_BLE_IDLE, FM1_BLE_IDLE, 1); air.s.count = 0; run(10);
     CHECK(!bl.run && bl.on, "out of reach: looking again");
     from = air.outs; air.asleep = 0; run(6000);
