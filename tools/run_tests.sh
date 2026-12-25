@@ -14,6 +14,7 @@ gcc $SAN -o build/long_kick host/long_kick.c engine/vs_engine.c -lm && ./build/l
 gcc $SAN -o build/tail_test host/tail_test.c engine/vs_engine.c -lm && ./build/tail_test
 gcc $SAN -o build/clock_test host/clock_test.c engine/vs_engine.c -lm && ./build/clock_test
 gcc $SAN -o build/talk_test host/talk_test.c engine/vs_engine.c ui/vs_gfx.c -lm && ./build/talk_test
+gcc $SAN -o build/teeth_test host/teeth_test.c engine/vs_engine.c -lm && ./build/teeth_test
 ./build/solo_hits build
 ./build/screens
 # Golden checksums of every output sample: any change to the sound shows up here.

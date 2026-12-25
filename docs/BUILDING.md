@@ -94,7 +94,7 @@ cd build/fm1-cudgel
 
 `assemble_firmware.sh` clones fm1_open at commit `4c7496d` (V14), adds the
 engine and UI under `app/velvet/`, replaces `app/screen.c`, routes audio and
-MIDI to CUdGEL, trims the unused DX7 factory bank to one voice, and
+MIDI to CUdGEL, replaces the unused DX7 factory bank with one blank voice, and
 sets the version string to `V01`. The stock update protocol (`transfer.c`)
 stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 

@@ -67,6 +67,10 @@ The sound page shows the selected track's settings four at a time, one per knob.
 | 2OSC (two oscillators and a wavefolder) | OSC, OSC 2, FILTER, F.ENV, AMP, FOLD, DIRT, SEND, OUT |
 
 - **BODY** on the drums: TUNE, DECAY, **P.AMT** and P.DEC. P.AMT is the pitch drop: each hit starts higher (up to 6 octaves, shown as OC) and falls to TUNE in the time P.DEC sets. Turn it up for the deep, booming kick; at 0 the hit stays on one pitch. On BASS and 2OSC the same knob is ENV AMT, how far the filter envelope opens (or closes, below 0) the cutoff.
+- **NOISE** has NZ.TYPE: WHITE, METAL or RING. On STMP there is one more past RING: **TEETH**, which plays its own rhythm. One hit chatters on by itself for about three seconds, in random bursts and gaps, never twice the same.
+  - A new hit starts it over; MUTE and STOP end it. A step with a roll takes just 2, 3 or 4 bites.
+  - TEETH comes with its own sound, which you can change like any other. Turn NZ.TYPE back down and STMP's own sound returns, in each pattern its own. That sound is only kept until you load a project or switch off, so save it first if you want to keep it.
+  - Parameter locks change the first bite only.
 - **DIRT** is distortion: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias. Its picture is the distortion curve itself.
 - **GRIT** crushes the bits and the sample rate.
 - **SEND** sets how much of the track goes to the chorus, delay and reverb. Turning a send up switches the track's effects on.
