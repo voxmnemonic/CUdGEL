@@ -24,7 +24,7 @@ git -C "$OUT" checkout --quiet "$FM1_OPEN_COMMIT"
 mkdir -p "$OUT/app/velvet"
 cp "$HERE"/engine/vs_engine.c "$HERE"/engine/vs_engine.h "$HERE"/engine/vs_tables.h "$OUT/app/velvet/"
 cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$HERE"/ui/vs_draw.h "$OUT/app/velvet/"
-cp "$HERE"/firmware/fm1_usb_host.h "$OUT/app/velvet/"
+cp "$HERE"/firmware/fm1_ble_link.h "$OUT/app/velvet/"
 # The panel UI runs only in the control loop, so it is compiled inside
 # app/screen.c, the unit Build.ps1 builds with -Oz (size) instead of -O2.
 # A non-.c name keeps Build.ps1 from also compiling it on its own.
@@ -62,10 +62,6 @@ patch("app/board/audio.c", [
      "     * never runs: vs_stock_engine is always 0. */\n"
      "    if (vs_stock_engine) { if (fm1_engine_render(rendered, FM1_BLOCK_FRAMES) != 0) return; }\n"
      "    else vs_render(rendered, FM1_BLOCK_FRAMES);\n"),
-    ('#include "velvet/vs_engine.h"\n', '#include "velvet/vs_engine.h"\nvoid uh_poll(void);\n'),
-    ("    used = elapsed(start, FM1_AUDIO_TIMER_COUNT);\n",
-     "    uh_poll();   /* the link: what this block queued goes out */\n"
-     "    used = elapsed(start, FM1_AUDIO_TIMER_COUNT);\n"),
 ])
 patch("app/midi_router.c", [
     ("void fm1_app_midi_received(unsigned source, const uint8_t *m, size_t n)\n{",

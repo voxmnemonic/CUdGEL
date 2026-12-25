@@ -7,7 +7,7 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
-- **Link:** hold EDIT and press GLO to make CUdGEL's USB-C port drive a second FM-1 (or another USB-MIDI instrument that has its own power) with one USB-C cable. It sends MIDI clock, Start and Stop, the pattern number ahead of each change (Program Change, so the other one changes on the same bar), every drum hit as a note for sidechain ducking, and the performance moves. It is off at every start-up; to use the port with a computer again, switch the FM-1 off and on.
+- **Link:** hold EDIT and press GLO to play with a second FM-1 running IKLwA, over Bluetooth. CUdGEL finds it by itself and sends MIDI clock, Start and Stop, the pattern number ahead of each change (so IKLwA changes on the same bar), every drum hit as a note for sidechain ducking, and the performance moves. It is off at every start-up.
 - While linked to an FM-1 with IKLwA, the Magic Maker and IKLwA's She Who Weeps talk to each other, taking turns.
 - The FM-1 now refuses M-VAVE's project-editor messages (stock projects and DX7 voices). They only ever edited the stock instrument, which CUdGEL doesn't play. Updating and going back to stock work as before.
 
