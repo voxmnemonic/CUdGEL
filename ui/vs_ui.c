@@ -491,7 +491,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (ui.hooks.link) {                                     /* EDIT + GLO: the link to a second FM-1 */
         int go = (press & (1u << VS_B_GLO)) && (held & (1u << VS_B_EDIT)), l = ui.hooks.link(go);
         if (go) press &= ~(1u << VS_B_GLO);
-        if (l != ui.link) vs_ui_notice(l == 2 ? "LINKED" : (l ? "LINK: WAITING" : "LINK OFF. USB: RESTART"), now, 1600);
+        if (l != ui.link) vs_ui_notice(l == 2 ? "LINKED" : (l ? "LINK: WAITING" : "LINK OFF"), now, 1600);
         /* The talk with IKLwA: a line every 4.5 s, his and hers in turn. The cue tells her which.
          * A new link starts with the greeting; it stops while he sleeps. */
         if (l == 2 && (ui.link != 2 || now - ui.cue_at >= 4500u) && !asleep(now)) {

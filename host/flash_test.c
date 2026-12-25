@@ -6,7 +6,6 @@
 #include "fm1.h"
 #include "instrument.h"
 #include "velvet/vs_engine.h"
-#include "usb_model.h"
 
 static uint8_t part[536576];
 static int fail_after = -1;     /* simulate power loss: fail the Nth write */
@@ -30,10 +29,11 @@ int fm1_screen_pending(void);
 void fm1_screen_fill(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t c) { (void)x; (void)y; (void)w; (void)h; (void)c; }
 int fm1_screen_pending(void) { return 0; }
 int fm1_screen_submit(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t *p, size_t c) { (void)x;(void)y;(void)w;(void)h;(void)p;(void)c; return 0; }
-void fm1_device_delay(unsigned ms) { host_ms += ms; }
+static uint32_t host_ms;
 uint32_t fm1_millis(void) { return host_ms += 50; }
 void fm1_audio_stats_read(struct fm1_audio_stats *s) { memset(s, 0, sizeof *s); }
 /* Bluetooth API: only referenced (SDK link contract), never called here */
+int fm1_midi_send_port(unsigned p, const uint8_t *m, size_t n) { (void)p; (void)m; (void)n; return 0; }
 int fm1_ble_set_role(enum fm1_ble_role r) { (void)r; return 0; }
 int fm1_ble_scan(void) { return 0; }
 int fm1_ble_connect(unsigned i) { (void)i; return 0; }

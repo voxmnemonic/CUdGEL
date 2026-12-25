@@ -9,7 +9,7 @@ ui/         vs_ui.[ch]           panel logic: buttons, keys, knobs, pages
             vs_draw.h            every screen
             vs_gfx.[ch]          240x240 framebuffer, font, palette
 firmware/   screen.c             FM-1 glue: flash storage, LCD, LEDs, MIDI
-            fm1_usb_host.h       the link: USB0 as host of a second FM-1 (MPL-2.0)
+            fm1_ble_link.h       the link: finds a second FM-1 over Bluetooth MIDI
 host/                            tests that run on a PC
 web/                             browser preview (same C code, WebAssembly)
 tools/      assemble_firmware.sh fm1_open (pinned) + these sources + patches
@@ -111,7 +111,7 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 - Integer and fixed-point maths only. A float in the audio interrupt froze the device.
 - `vs_render` and its helpers must stay in RAM (`FM1_AUDIO_CODE`); check `ram-check.txt` in the build output.
 - **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (12 since the punch-in lane), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_synth_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
-- **USB port:** every boot is a USB device, which is what updating needs. The link (`firmware/fm1_usb_host.h`) takes the port from the SDK until the next restart; never save its switch or turn it on at boot. `host/link_test.c` runs the driver against a model of the controller (`host/usb_model.h`), which shows the logic, not the chip.
+- **The link** (`firmware/fm1_ble_link.h`) runs in the control loop on the SDK's Bluetooth calls. Every FM-1 has the same Bluetooth name, so it asks each one who it is. `host/link_test.c` runs it against a model of those calls (`host/ble_model.h`), which shows the logic, not the radio.
 - **Update identity:** `FM-1_84XYYZZ`, from `VERSION` (see "Cutting a release"). Don't reuse fm1_open's `FM-1_80000NN`.
 
 ## Maintenance workflow
