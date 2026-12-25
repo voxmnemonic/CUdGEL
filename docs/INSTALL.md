@@ -85,7 +85,7 @@ Pick one:
 | **BAD CONFIG** on the FM-1 screen | Choose **Boot app**, then reinstall the m-bootloader that ships with M-Flasher |
 | Flash failed half way | Power-cycle the FM-1 and reconnect: download mode is still reachable. Restore your backup or flash again |
 | CUdGEL boots but has no sound, or shows *AUDIO OVERLOAD* | [Open an issue](https://github.com/voxmnemonic/CUdGEL/issues) with your FM-1 revision and the firmware file name |
-| My saved projects are gone | Was the M-VAVE workbench used to upload samples? That overwrites CUdGEL's saves. Otherwise, open an issue |
+| My saved projects are gone | Did you go back to an older CUdGEL? Builds up to v1.2.0 can't load projects saved by a newer one; install the newer one again. On those older builds, uploading samples with the M-VAVE workbench also erases the saves. Otherwise, open an issue |
 
 ## Other ways to flash
 
