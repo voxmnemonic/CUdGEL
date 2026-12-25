@@ -66,8 +66,8 @@ the case. Saving a fresh backup first never hurts.
 
 - **Save your project first.** Nothing autosaves, so press SAVE, check the right slot is picked, and press SAVE again before you flash.
 - **Check it worked:** the boot screen shows the version, e.g. `v1.2.0`. (v1.0.0 didn't show one.)
-- **From v1.0.0:** your projects load as they were, with an empty punch-in lane.
-- **Going back to v1.0.0:** it can't read projects saved by v1.1.0 or later and shows those slots as empty. Make a full backup before you update if you might want to go back.
+- **Older projects still load and sound the same.** What they didn't have yet starts empty (the punch-in lane) or the same everywhere (each pattern starts with the project's one sound).
+- **Going back to an older version:** it can't read projects saved by a newer one and shows those slots as empty. That goes for v1.0.0 with v1.2.0 projects, and for v1.2.0 with projects from any later build. Make a full backup before you update if you might want to go back.
 
 ## Going back to stock
 
@@ -90,7 +90,7 @@ Pick one:
 | **BAD CONFIG** on the FM-1 screen | Choose **Boot app**, then reinstall the m-bootloader that ships with M-Flasher |
 | Flash failed half way | Power-cycle the FM-1 and reconnect: download mode is still reachable. Restore your backup or flash again |
 | CUdGEL boots but has no sound, or shows *AUDIO OVERLOAD* | [Open an issue](https://github.com/voxmnemonic/CUdGEL/issues) with your FM-1 revision and the firmware file name |
-| My saved projects are gone | Was the M-VAVE workbench used to upload samples? That overwrites CUdGEL's saves. Otherwise, open an issue |
+| My saved projects are gone | Did you go back to an older CUdGEL? Builds up to v1.2.0 can't load projects saved by a newer one; install the newer one again. On those older builds, uploading samples with the M-VAVE workbench also erases the saves. Otherwise, open an issue |
 
 ## Other ways to flash
 

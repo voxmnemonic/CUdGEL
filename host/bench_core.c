@@ -65,6 +65,14 @@ static void random_kit(void)
         unsigned pat = rnd(3), step = rnd(16), t = rnd(VS_TRACKS), p = rnd(VS_NPARAM);
         vs_lock_set(pat, step, t, p, (int)rnd(128));
     }
+    /* one sound for every pattern, as a project from before v13 has: these checksums are older */
+    for (unsigned q = 0; q < VS_PATTERNS; ++q) {
+        struct vs_kit *k = &s->kit[q];
+        const uint8_t *from = s->param[0];
+        for (unsigned i = 0; i < sizeof k->param + sizeof k->fx; ++i) ((uint8_t *)k)[i] = from[i];
+        for (unsigned i = 0; i < VS_TRACKS * 8u; ++i) k->lfo[i >> 3][i >> 2 & 1u][i & 3u] = s->lfo[i >> 3][i >> 2 & 1u][i & 3u];
+        k->fx_on = s->fx_on;
+    }
 }
 
 uint32_t vs_bench(unsigned scenario, unsigned scale)

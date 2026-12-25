@@ -52,6 +52,7 @@ enum vs_mparam {
     /* GLOBAL */ VS_M_TEMPO, VS_M_SWING, VS_M_LENGTH, VS_M_PATTERN,
     VS_NMPARAM
 };
+#define VS_NFX VS_M_TEMPO            /* the ones before GLOBAL are part of each pattern's sound */
 
 enum vs_dist { VS_D_SOFT, VS_D_HARD, VS_D_FOLD, VS_D_RECT, VS_D_FUZZ, VS_D_RASP, VS_NDIST };
 enum vs_noise { VS_N_WHITE, VS_N_METAL, VS_N_RING, VS_NNOISE };
@@ -76,7 +77,16 @@ struct vs_pattern {
     uint8_t length[VS_TRACKS];     /* 1..64 */
 };
 
-/* Persistent state: everything a save writes. */
+/* Everything that makes a pattern's sound: the eight tracks, the effects, the
+ * LFOs and which tracks reach the FX. Starts laid out as struct vs_state does. */
+struct vs_kit {
+    uint8_t param[VS_TRACKS][VS_NPARAM], fx[VS_NFX];
+    uint8_t lfo[VS_TRACKS][2][4], fx_on;
+};
+
+/* Persistent state: everything a save writes. param, mparam, lfo and fx_on are
+ * the sound in use, the current pattern's; its own kit is only brought up to
+ * date when another pattern takes over. */
 struct vs_state {
     uint8_t param[VS_TRACKS][VS_NPARAM];
     uint8_t mparam[VS_NMPARAM];
@@ -92,9 +102,11 @@ struct vs_state {
     uint8_t song_len, song_on, song_stop;          /* entries; song mode; stop at the end (else loop) */
     uint8_t lfo[VS_TRACKS][2][4];  /* two LFOs a track: DEST (0 off, 1.. sound entry), RATE, DEPTH (64 = 0), SHAPE (v11) */
     uint8_t punch[VS_PATTERNS][6];      /* punch-in lane (v12): SWARM, RELAPSE, RUPTURE; [row*2 + s/8] bit s%8 = step s of each bar */
+    struct vs_kit kit[VS_PATTERNS];     /* every pattern's sound (v13) */
 };
-/* Older saves are this struct cut short: v11 has no punch-in lane, v8-v10 no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
-#define VS_STATE_V11_BYTES (sizeof(struct vs_state) - VS_PATTERNS * 6)
+/* Older saves are this struct cut short: v12 has one sound for every pattern, v11 has no punch-in lane, v8-v10 no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
+#define VS_STATE_V12_BYTES offsetof(struct vs_state, kit)
+#define VS_STATE_V11_BYTES (VS_STATE_V12_BYTES - VS_PATTERNS * 6)
 #define VS_STATE_V10_BYTES (VS_STATE_V11_BYTES - VS_TRACKS * 8)
 #define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
 #define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
@@ -142,6 +154,8 @@ void vs_perf(unsigned mask);
 unsigned vs_lane_now(void);   /* the punch-in lane: bits 0-2 firing (as VS_PERF_*), 4-7 its step; 0 when stopped */
 void vs_pattern_select(unsigned index);            /* queued to bar end if running */
 unsigned vs_pattern_pending(void);                 /* 0xff when none */
+void vs_pattern_copy(unsigned to);                 /* the current one, its locks, moves and sound */
+unsigned vs_pattern_live(void);                    /* whose sound the state holds: the current one, a moment later */
 void vs_record_hit(unsigned track, unsigned accent); /* quantized live record */
 void vs_record_note(unsigned track, unsigned accent, unsigned note);   /* with its note */
 
@@ -164,7 +178,8 @@ const char *vs_param_label(unsigned track, unsigned p);
 void vs_synth_migrate(struct vs_state *s, unsigned version);
 void vs_engine_new_project(void);   /* a tame kit (no FX sends, no dirt), every pattern empty, no song */
 /* LFOs: the panel task calls vs_lfo_tick often; it moves each track's sound
- * around its settings without touching them. */
+ * around its settings without touching them, and swaps the sound when the
+ * pattern changes. */
 void vs_lfo_tick(uint32_t now_ms);
 int vs_lfo_value(unsigned t, unsigned i);          /* -256..256, the LFO's output now */
 const char *vs_lfo_rate_name(unsigned r);          /* r < VS_LFO_RATES */

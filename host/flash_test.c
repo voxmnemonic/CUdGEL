@@ -74,7 +74,7 @@ int main(void)
     CHECK(vs_state()->param[0][VS_TUNE] == 88, "repaired slot is newest again");
     /* power cut during save 3: the newest complete save (88) must survive */
     vs_param_set(0, VS_TUNE, 99);
-    for (int cut = 0; cut < 3; ++cut) {
+    for (int cut = 0; cut < 4; ++cut) {
         fail_after = cut; writes = 0;
         CHECK(storage_save() != 0, "interrupted save reports failure");
         fail_after = -1;
@@ -157,6 +157,34 @@ int main(void)
         CHECK(project_save(10) == 0, "save with a song");
         st->song_len = 0; st->song_on = 0;
         CHECK(project_load(10) == 0 && st->song_len == 2 && st->song_on && st->song_stop && st->song[0].bars == 3, "song round-trips");
+    }
+    /* every pattern's sound is saved, in the slot's fourth sector too; a v12 project has one, and every pattern gets it */
+    {
+        vs_engine_new_project(); vs_engine_apply_all();
+        vs_param_set(0, VS_TUNE, 21); st->lfo[4][1][0] = 7; vs_fx_route(3, 1);
+        st->kit[5].param[0][VS_TUNE] = 55; st->kit[5].fx[VS_M_RVSIZE] = 7; st->kit[15].lfo[7][1][2] = 9; st->kit[15].fx_on = 0x81;
+        CHECK(project_save(11) == 0 && project_save(15) == 0, "save with several sounds");
+        CHECK(project_info(12, nm) == 0, "the next slot is untouched");
+        vs_engine_new_project(); vs_engine_apply_all();
+        CHECK(project_load(15) == 0 && st->param[0][VS_TUNE] == 21 && st->kit[5].param[0][VS_TUNE] == 55 && st->kit[5].fx[VS_M_RVSIZE] == 7
+              && st->kit[15].lfo[7][1][2] == 9 && st->kit[15].fx_on == 0x81, "each pattern's sound comes back");
+        uint32_t at = VS_PROJ_BASE + 15u * VS_SLOT_BYTES;
+        part[VS_REST(at) + 100] ^= 0x5a;
+        CHECK(project_load(15) != 0, "damage in the fourth sector is noticed");
+        at = VS_PROJ_BASE + 11u * VS_SLOT_BYTES;
+        struct vs_header h12; memcpy(&h12, part + at, sizeof h12);
+        CHECK(VS_STATE_V12_BYTES == 9971, "a v12 save is as long as it was");
+        h12.version = 12u; h12.size = (uint32_t)VS_STATE_V12_BYTES;
+        h12.crc = vs_crc32(part + at + sizeof h12, h12.size);
+        memcpy(part + at, &h12, sizeof h12);
+        memset(part + at + sizeof h12 + h12.size, 0xff, VS_SLOT_BYTES - sizeof h12 - h12.size);
+        memset(part + VS_REST(at), 0xff, 4096);
+        CHECK(project_info(11, nm) == 1 && project_load(11) == 0 && st->param[0][VS_TUNE] == 21, "a v12 project loads");
+        for (unsigned q = 0; q < VS_PATTERNS; ++q)
+            CHECK(!memcmp(st->kit[q].param, st->param, sizeof st->param) && !memcmp(st->kit[q].fx, st->mparam, VS_NFX)
+                  && !memcmp(st->kit[q].lfo, st->lfo, sizeof st->lfo) && st->kit[q].fx_on == st->fx_on, "every pattern has its sound");
+        CHECK(VS_REST_END <= GROOVE_LIBRARY_OFFSET, "the saves stay in the sample area");
+        vs_engine_load_defaults(); vs_engine_apply_all();
     }
     /* MIDI routing */
     vs_device_midi((const uint8_t[]){0xfa}, 1);

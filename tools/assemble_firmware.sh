@@ -68,6 +68,19 @@ patch("app/midi_router.c", [
      "void fm1_app_midi_received(unsigned source, const uint8_t *m, size_t n)\n{"),
     ("    (void)fm1_midi_post(m, n);\n", "    vs_device_midi(m, n);\n"),
 ])
+# M-VAVE's project editor (SysEx commands 1-10 and DX7 voice dumps) edits the
+# stock instrument, which never plays here. Refusing them drops about 4 KB.
+# The sample bank goes too: our saves are in its place, and an upload would
+# erase them. Kept: status, MMC, and the update protocol (the SDK's own).
+patch("app/samples.c", [
+    ("    unbind();\n    state = total = position = 0;\n    checksum = ~0U;\n    state = 1;\n", "    state = 0;   /* CUdGEL: no bank */\n"),
+    ("    if (state == 3 && fm1_millis() - changed_at > 10000U)\n", "    return;\n    if (state == 3 && fm1_millis() - changed_at > 10000U)\n"),
+])
+patch("app/transfer.c", [
+    ("    if (cmd == 12 && n == 4) return groove", "    if (cmd >= 12 && cmd <= 16) return r;   /* CUdGEL: no sample bank */\n    if (cmd == 12 && n == 4) return groove"),
+    ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* CUdGEL: no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
+    ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* CUdGEL: no DX7 voices */\n    if (0) {\n"),
+])
 # Version and update identity, both from the VERSION file (X.Y.Z):
 #   FM1_RELEASE_VERSION  "V" + X Y Z      1.1.0 -> V110   (Build.ps1 accepts V01..V999)
 #   FM1_UPDATE_PRODUCT   FM-1_84XYYZZ     1.1.0 -> FM-1_8410100

@@ -34,7 +34,13 @@ Built on M-VAVE's official open SDK (fm1_open V14).
 
 ## New since v1.0.0
 
-All of this is in the [latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest) (v1.2.0). The links go to the instructions.
+The links go to the instructions.
+
+**Coming in the next release** (already in the [`firmware` branch](https://github.com/voxmnemonic/CUdGEL/tree/firmware) build):
+
+- **[A sound for every pattern](docs/HOW-TO-PLAY.md#a-sound-for-every-pattern):** all eight tracks, their LFOs, the mixer and the effects belong to the pattern and change with it.
+
+**In the [latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest)** (v1.2.0):
 
 - **[Punch-in lane](docs/HOW-TO-PLAY.md#the-punch-in-lane):** tap SEQ on the grid to sequence SWARM, RELAPSE and RUPTURE, one bar per pattern.
 - **[MIDI clock](docs/HOW-TO-PLAY.md#midi):** CUdGEL follows incoming clock step for step, and Program Change picks the pattern.
@@ -86,7 +92,7 @@ reach it.
   - Drums are FM voices with pitch sweep, noise layer, click, and six distortion types (SOFT, HARD, FOLD, RECT, FUZZ, RASP) plus bitcrush.
   - **BASS** is a small subtractive synth: wave, resonant filter with its own envelope, amp envelope.
   - **2OSC** is a two-oscillator synth with a wavefolder.
-- **Sequencer:** 16 patterns, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
+- **Sequencer:** 16 patterns, each with its own sound and effects that change with it, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
 - **Effects:** chorus, ping-pong delay, gated reverb, master distortion.
 - **Live pictures** on every sound and effect page that follow the knobs as you turn them.
 - **Two tempo-synced LFOs per track**, on any sound setting, five shapes.
@@ -100,8 +106,8 @@ Full controls: **[docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)**.
 
 ## Good to know
 
-- **Your stock samples and projects:** CUdGEL keeps its saves in the first sectors of the stock sample area, so saving overwrites part of it. The full-flash backup in step 5 brings everything back.
-- **Don't upload samples with the M-VAVE workbench** while CUdGEL is installed: it overwrites CUdGEL's saves.
+- **Your stock samples and projects:** CUdGEL keeps its saves in the stock sample area, so saving overwrites part of it. The full-flash backup in step 5 brings everything back.
+- **The M-VAVE workbench can't upload samples or edit stock projects** while CUdGEL is installed. CUdGEL never plays them, and its saves are in the samples' place.
 - **Nothing autosaves.** Press SAVE before you power off.
 - **Newer FM-1 units** (M-VAVE logo on the front) use a different flash chip. If yours is one, please [report how it goes](https://github.com/voxmnemonic/CUdGEL/issues).
 

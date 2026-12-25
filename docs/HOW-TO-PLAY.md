@@ -5,9 +5,9 @@ The screen is black text on red, and it shows one thing at a time.
 
 When it starts, the title bleeds away and the boot types out a line about the Magic Maker. Press any key to skip it. The small battery at the top right of every page shows the charge in four bars, and the last bar blinks when it's low.
 
-This guide covers **v1.2.0**. The boot screen shows which version you have.
+The boot screen shows which version you have. This guide follows the newest build: [a sound for every pattern](#a-sound-for-every-pattern) came after v1.2.0. In v1.2.0 and earlier, all patterns share one sound.
 
-**On this page:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Grid](#the-grid-seq) · [Making a beat](#making-a-beat) · [Sounds](#shaping-sounds-env) · [Effects](#effects-fx) · [Song](#global-and-song-glo) · [LFOs](#lfos-tap-lfo) · [Mixer](#mixer-tap-arp) · [Playing live](#playing-live) · [Corrupt](#corrupt-tap-scl) · [Saving](#saving-save) · [Home](#home-home) · [MIDI](#midi) · [Every setting](#every-setting) · [All the combos](#all-the-combos)
+**On this page:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Grid](#the-grid-seq) · [Making a beat](#making-a-beat) · [A sound for every pattern](#a-sound-for-every-pattern) · [Sounds](#shaping-sounds-env) · [Effects](#effects-fx) · [Song](#global-and-song-glo) · [LFOs](#lfos-tap-lfo) · [Mixer](#mixer-tap-arp) · [Playing live](#playing-live) · [Corrupt](#corrupt-tap-scl) · [Saving](#saving-save) · [Home](#home-home) · [MIDI](#midi) · [Every setting](#every-setting) · [All the combos](#all-the-combos)
 
 ## First five minutes
 
@@ -61,8 +61,17 @@ The knobs shape the selected track right from the grid: **K1** drive, **K2** dis
 - **Solo a track:** hold ARP and tap its black key. Tap more black keys to add them to the solo, and tap a soloed one again to take it out. When none are left, the earlier mutes come back.
 - **Clear the track:** hold EDIT and press OCT− twice.
 - **Clear the whole pattern:** hold EDIT and press SEQ twice. This clears its punch-in lane too.
-- **Copy the pattern to the next slot:** EDIT + OCT+. It overwrites what's there, without asking. Locks and the punch-in lane are copied too.
+- **Copy the pattern to the next slot,** sound and all: EDIT + OCT+. It overwrites what's there, without asking. Locks and the punch-in lane are copied too.
 - **Change pattern (1–16):** hold HOME and tap a white key. While playing, the change waits for the end of the bar. Press SEQ afterwards to get back to the grid.
+
+## A sound for every pattern
+
+Each pattern has its own sound: everything on the ENV pages for all eight tracks, their LFOs, the mixer levels, all the FX pages and BLuDGEON. Turn a knob and it changes the pattern you are on, and no other. When the next pattern starts, by hand, in a song or over MIDI, all the tracks and the effects change at once, on its first step.
+
+- **To build a contrast:** make a pattern, copy it with EDIT + OCT+, go to the copy (hold HOME and tap its key) and twist it. A copy starts with the same sound.
+- **The same everywhere:** tempo, swing, key, scale and mutes.
+- A note still ringing when the pattern changes goes on with the new sound. Echoes and reverb tails ring on, in the new pattern's settings.
+- A project from before patterns had their own sounds gives every pattern the one it had, so it plays as it always did.
 
 ## Shaping sounds (ENV)
 
@@ -168,7 +177,7 @@ SAVE opens **Files**, with 16 project slots.
 - When an action needs confirming, the screen asks you to press it again.
 
 **Nothing saves by itself.** Changes you haven't saved are gone when you power off. After a save or a load, the FM-1 starts up with that project next time.
-Uploading samples with the M-VAVE workbench overwrites CUdGEL's saves.
+The M-VAVE workbench can't upload samples while CUdGEL is installed: its saves are in their place.
 
 ## Home (HOME)
 
@@ -176,7 +185,7 @@ Uploading samples with the M-VAVE workbench overwrites CUdGEL's saves.
 
 The Magic Maker, full screen. He watches the music and has things to say. Press HOME again to go back.
 
-**BLuDGEON**, along the bottom, distorts the whole mix: **K1** DRV (drive), **K2** CRSH (bit crush) and **K3** SNRL (a harder, nastier clip). The more you push them, the worse he takes it: his face fills with static, the screen tears, and his other faces break through. They're the same settings as DRIVE and SHAPE on the FX page's M.DIRT group and BITS on its OUTPUT group, so they save with the project.
+**BLuDGEON**, along the bottom, distorts the whole mix: **K1** DRV (drive), **K2** CRSH (bit crush) and **K3** SNRL (a harder, nastier clip). The more you push them, the worse he takes it: his face fills with static, the screen tears, and his other faces break through. They're the same settings as DRIVE and SHAPE on the FX page's M.DIRT group and BITS on its OUTPUT group, so each pattern has its own and they save with the project.
 
 ## MIDI
 
