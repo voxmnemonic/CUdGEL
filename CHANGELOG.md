@@ -9,7 +9,9 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 - **Link:** hold EDIT and press GLO to play with a second FM-1 running IKLwA, over Bluetooth. CUdGEL finds it by itself and sends MIDI clock, Start and Stop, the pattern number ahead of each change (so IKLwA changes on the same bar), every drum hit as a note for sidechain ducking, and the performance moves. It is off at every start-up.
 - While linked to an FM-1 with IKLwA, the Magic Maker and IKLwA's She Who Weeps talk to each other, taking turns.
-- The FM-1 now refuses M-VAVE's project-editor messages (stock projects and DX7 voices). They only ever edited the stock instrument, which CUdGEL doesn't play. Updating and going back to stock work as before.
+- Every pattern has its own sound: all eight tracks, their LFOs, the mixer and the effects. Everything changes at once on the pattern's first step, and EDIT + OCT+ copies the sound along with the pattern. Tempo, swing, key, scale and mutes stay with the project. Your projects still load and sound the same: each pattern starts with the project's sound. Saves are v13; an older CUdGEL can't load projects saved from this one on.
+- The FM-1 no longer takes sample uploads, stock projects or DX7 voices from the M-VAVE workbench. CUdGEL never played them, and a sample upload would have erased your saves. Installing firmware works as before.
+- LFOs and sound locks keep running while the FILES page is open.
 
 ## v1.2.0
 

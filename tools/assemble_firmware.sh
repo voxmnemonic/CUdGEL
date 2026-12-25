@@ -70,10 +70,15 @@ patch("app/midi_router.c", [
     ("    (void)fm1_midi_post(m, n);\n", "    vs_device_midi(m, n);\n"),
 ])
 # M-VAVE's project editor (SysEx commands 1-10 and DX7 voice dumps) edits the
-# stock instrument, which never plays here. Refusing them drops about 4 KB of
-# its project code. Kept: command 0 and 11-22 (status, the sample bank), MMC,
-# and the update protocol, which is the SDK's own (fm1_update_*).
+# stock instrument, which never plays here. Refusing them drops about 4 KB.
+# The sample bank goes too: our saves are in its place, and an upload would
+# erase them. Kept: status, MMC, and the update protocol (the SDK's own).
+patch("app/samples.c", [
+    ("    unbind();\n    state = total = position = 0;\n    checksum = ~0U;\n    state = 1;\n", "    state = 0;   /* CUdGEL: no bank */\n"),
+    ("    if (state == 3 && fm1_millis() - changed_at > 10000U)\n", "    return;\n    if (state == 3 && fm1_millis() - changed_at > 10000U)\n"),
+])
 patch("app/transfer.c", [
+    ("    if (cmd == 12 && n == 4) return groove", "    if (cmd >= 12 && cmd <= 16) return r;   /* CUdGEL: no sample bank */\n    if (cmd == 12 && n == 4) return groove"),
     ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* CUdGEL: no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
     ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* CUdGEL: no DX7 voices */\n    if (0) {\n"),
 ])

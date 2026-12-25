@@ -20,10 +20,10 @@
 #include "velvet/vs_gfx.h"
 
 /* ---------------- Flash storage ----------------
- * CUdGEL has no use for the stock sample bank, so its first sectors
- * hold two save slots. Uploading samples with the M-VAVE workbench while this
- * firmware is installed overwrites them (the CRC then rejects the slot and the
- * default kit loads). */
+ * The stock sample bank is never played here, so the saves go in its first
+ * sectors: two working copies, then the project slots, three sectors each, and
+ * after them one more sector for each, the rest of its save. Uploading samples
+ * would erase them, so assemble_firmware.sh takes that out. */
 #define VS_FLASH_BASE   ((uint32_t)GROOVE_SAMPLE_OFFSET)
 #define VS_SLOT_SECTORS 3u
 #define VS_SLOT_BYTES   (VS_SLOT_SECTORS * FM1_FLASH_SECTOR_BYTES)
@@ -33,17 +33,24 @@
  * their bass is turned into a synth patch. 10: PLCK became 2OSC; older saves
  * get its first patch. */
 /* 11: two LFOs a track, appended; v8-v10 saves load with them off.
- * 12: the punch-in lane, appended; v11 saves load with it empty. */
-#define VS_VERSION      12u
+ * 12: the punch-in lane, appended; v11 saves load with it empty.
+ * 13: a sound for every pattern, appended; in older saves every pattern gets
+ * the one sound they have. */
+#define VS_VERSION      13u
 #define VS_SAME_SIZE(v) ((v) == VS_VERSION)
 #define VS_V10_SIZE(v)  ((v) == 10u || (v) == 9u || (v) == 8u)
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
 #define VS_PROJ_BASE    (VS_FLASH_BASE + 2u * VS_SLOT_BYTES)
-_Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 3u * 4096u <= GROOVE_LIBRARY_OFFSET,
+/* What does not fit a slot's three sectors is in a fourth, found from the slot's address */
+#define VS_REST_BASE    (VS_FLASH_BASE + (2u + VS_SLOTS) * VS_SLOT_BYTES)
+#define VS_REST(at)     (VS_REST_BASE + ((at) - VS_FLASH_BASE) / VS_SLOT_SECTORS)
+#define VS_REST_END     (VS_REST_BASE + (2u + VS_SLOTS) * FM1_FLASH_SECTOR_BYTES)
+_Static_assert(GROOVE_SAMPLE_OFFSET + (2u + VS_SLOTS) * 4u * 4096u <= GROOVE_LIBRARY_OFFSET,
                "project slots overlap the stock voice library");
 
 struct vs_header { uint32_t magic, version, sequence, size, crc; };
-_Static_assert(sizeof(struct vs_header) + sizeof(struct vs_state) <= VS_SLOT_BYTES, "save slot too small");
+#define VS_FIRST_BYTES  (VS_SLOT_BYTES - sizeof(struct vs_header))    /* of the state, in the slot itself */
+_Static_assert(sizeof(struct vs_state) > VS_FIRST_BYTES && sizeof(struct vs_state) - VS_FIRST_BYTES <= FM1_FLASH_SECTOR_BYTES, "a save is four sectors");
 
 /* The save/load copy lives in the UI's shared scratch block (the boot fire
  * uses it only before any save can happen). */
@@ -55,6 +62,7 @@ static uint32_t save_sequence;
 static size_t save_bytes(const struct vs_header *h)
 {
     if (VS_SAME_SIZE(h->version) && h->size == sizeof(struct vs_state)) return sizeof(struct vs_state);
+    if (h->version == 12u && h->size == VS_STATE_V12_BYTES) return VS_STATE_V12_BYTES;
     if (h->version == 11u && h->size == VS_STATE_V11_BYTES) return VS_STATE_V11_BYTES;
     if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) return VS_STATE_V10_BYTES;
     if (h->version == 7u && h->size == VS_STATE_V7_BYTES) return VS_STATE_V7_BYTES;
@@ -69,7 +77,9 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (h->magic != magic) return -1;
     size_t bytes = save_bytes(h);
     if (!bytes) return -1;
-    if (fm1_flash_read(at + sizeof *h, s, bytes) != FM1_FLASH_OK) return -1;
+    const size_t first = bytes < VS_FIRST_BYTES ? bytes : VS_FIRST_BYTES;
+    if (fm1_flash_read(at + sizeof *h, s, first) != FM1_FLASH_OK) return -1;
+    if (bytes > first && fm1_flash_read(VS_REST(at), (uint8_t *)s + first, bytes - first) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
     /* what an older save lacks starts empty: flat bass (v4), no song (v7), LFOs
      * off (v10; vs_synth_migrate sets them), no punch-in lane (v11) */
@@ -100,10 +110,15 @@ static void storage_load(void)
 }
 
 static int storage_write(uint32_t at, uint32_t magic, uint32_t sequence);
+static void save_copy(void)
+{
+    save_buffer = *vs_state();                 /* stable copy: the audio side may change "current" */
+    save_buffer.current = (uint8_t)vs_pattern_live();   /* the pattern these settings are for, if it just did */
+}
 static int storage_save(void)
 {
-    if (fm1_flash_size() < VS_FLASH_BASE + 2u * VS_SLOT_BYTES) return -1;
-    save_buffer = *vs_state();                 /* stable copy: the audio side may change "current" */
+    if (fm1_flash_size() < VS_REST_END) return -1;
+    save_copy();
     unsigned slot = (save_sequence + 1u) & 1u; /* alternate: the other slot survives a power cut */
     uint32_t at = VS_FLASH_BASE + slot * VS_SLOT_BYTES;
     vs_flash_busy(1);                          /* audio side: no Flash-resident setup now */
@@ -117,9 +132,11 @@ static int storage_write(uint32_t at, uint32_t magic, uint32_t sequence)
 {
     for (unsigned k = 0; k < VS_SLOT_SECTORS; ++k)
         if (fm1_flash_erase(at + k * FM1_FLASH_SECTOR_BYTES) != FM1_FLASH_OK) return -1;
+    if (fm1_flash_erase(VS_REST(at)) != FM1_FLASH_OK) return -1;
     struct vs_header h = { 0xffffffffu, VS_VERSION, sequence, sizeof save_buffer,
                            vs_crc32(&save_buffer, sizeof save_buffer) };
-    if (fm1_flash_write(at + sizeof h, &save_buffer, sizeof save_buffer) != FM1_FLASH_OK) return -1;
+    if (fm1_flash_write(at + sizeof h, &save_buffer, VS_FIRST_BYTES) != FM1_FLASH_OK) return -1;
+    if (fm1_flash_write(VS_REST(at), (const uint8_t *)&save_buffer + VS_FIRST_BYTES, sizeof save_buffer - VS_FIRST_BYTES) != FM1_FLASH_OK) return -1;
     if (fm1_flash_write(at, &h, sizeof h) != FM1_FLASH_OK) return -1;
     /* commit last: an interrupted write leaves no valid magic */
     if (fm1_flash_write(at, &magic, sizeof magic) != FM1_FLASH_OK) return -1;
@@ -131,7 +148,7 @@ static int project_save(unsigned slot)
 {
     if (slot >= VS_SLOTS) return -1;
     vs_state()->slot = (uint8_t)slot;
-    save_buffer = *vs_state();
+    save_copy();
     vs_flash_busy(1);
     int r = storage_write(VS_PROJ_BASE + slot * VS_SLOT_BYTES, VS_PMAGIC, 0);
     vs_flash_busy(0);
