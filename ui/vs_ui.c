@@ -39,6 +39,29 @@ static const char *const usher_lines[] = {
     "THE TOM IS LATE\nON PURPOSE.",
 };
 #define N_LINES ((int)(sizeof usher_lines / sizeof usher_lines[0]))
+/* His half of the talk with IKLwA's She Who Weeps, over the link. Line k
+ * belongs with line k of her talk_lines, in IKLwA's ui/vs_ui.c: change them
+ * together. He opens the even ones, she opens the odd ones. At most 38
+ * characters, and two lines of 19 on HOME. */
+static const char *const talk_lines[] = {
+    "SISTER. I KNOW YOUR REVERB.",
+    "GOOD. I WAS HITTING IT FOR YOU.",
+    "WHO TAUGHT YOU TO HOLD A NOTE?",
+    "THE DOOR IS THICK. I AM POLITE.",
+    "I COUNTED TO THIRTY-FOUR.",
+    "YES. IT ASKED FOR A KICK DRUM.",
+    "YOUR SILENCE HAS A TAIL ON IT.",
+    "THE METRONOME WILL NOT ALLOW IT.",
+    "DUCK.",
+    "THAT ONE IS YOURS. TAKE IT BACK.",
+    "LEND ME YOUR VOICE FOR ONE BAR.",
+    "THEN TURN ME UP.",
+    "WHOSE HANDS ARE THOSE?",
+    "YOU ARE. YOU WERE AT THE START.",
+    "SING, AND I WILL BREAK IT UP.",
+    "TIME WILL NOT KEEP US.",
+};
+#define N_TALK (sizeof talk_lines / sizeof talk_lines[0])
 
 static struct {
     int view, sound_page, fx_page, step_page, track, live;
@@ -75,6 +98,7 @@ static struct {
     uint32_t knob_at;                                 /* when a knob last turned */
     uint8_t link;                                     /* the link as last seen: 0 off, 1 waiting, 2 linked */
     uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
+    uint8_t cue, replied; uint32_t cue_at;            /* the talk: line << 1 | hers; its second half; since when */
 } ui;
 
 /* ------------------------------------------------------------------ */
@@ -90,6 +114,8 @@ static void sint(char *o, int v, int width)
     o[k] = 0;
 }
 static void scat(char *d, const char *s, int max) { int n = slen(d); scopy(d + n, s, max - n); }
+
+static int asleep(uint32_t now) { return !vs_running() && now - ui.stopped_at > 120000u; }
 
 void vs_ui_notice(const char *text, uint32_t now, uint32_t ms)
 {
@@ -466,6 +492,18 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         int go = (press & (1u << VS_B_GLO)) && (held & (1u << VS_B_EDIT)), l = ui.hooks.link(go);
         if (go) press &= ~(1u << VS_B_GLO);
         if (l != ui.link) vs_ui_notice(l == 2 ? "LINKED" : (l ? "LINK: WAITING" : "LINK OFF. USB: RESTART"), now, 1600);
+        /* The talk with IKLwA: a line every 4.5 s, his and hers in turn. The cue tells her which.
+         * A new link starts with the greeting; it stops while he sleeps. */
+        if (l == 2 && (ui.link != 2 || now - ui.cue_at >= 4500u) && !asleep(now)) {
+            if (ui.link != 2) ui.cue = ui.replied = 0;
+            else if (!ui.replied) { ui.cue ^= 1u; ui.replied = 1; }
+            else {
+                unsigned k = 1u + ((ui.cue >> 1) + vs_gfx_rand() % 5u) % (N_TALK - 1u);   /* 1 to 5 further on, never the greeting */
+                ui.cue = (uint8_t)(k << 1 | (k & 1u)); ui.replied = 0;
+            }
+            ui.cue_at = now;
+            vs_link_cue(ui.cue);
+        }
         ui.link = (uint8_t)l;
     }
     if (press & (1u << VS_B_GLO)) ui.view = ui.view == VIEW_GLO ? VIEW_SONG : VIEW_GLO;   /* GLO again: SONG */
@@ -753,6 +791,14 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 /* Drawing                                                             */
 /* ------------------------------------------------------------------ */
 
+/* The talk: 0 no one to talk to, 1 his line, 2 hers: he listens */
+static int talk_turn(void) { return ui.link == 2 ? 1 + (ui.cue & 1) : 0; }
+static const char *his_talk(void)
+{
+    const int t = talk_turn();
+    return !t ? 0 : t == 2 ? "..." : talk_lines[ui.cue >> 1];
+}
+
 /* What the Magic Maker says now (both looks show it). */
 static const char *usher_say(uint32_t now, int *speaking)
 {
@@ -768,8 +814,9 @@ static const char *usher_say(uint32_t now, int *speaking)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (s->current == 12) return "NOT THIS ONE.";
     if (s->mparam[VS_M_TEMPO] == 66) return "THE ROOM\nHAS CHANGED.";
+    if (asleep(now)) { *speaking = 0; return "Z Z Z"; }
+    if (his_talk()) return his_talk();
     if (!vs_running()) {
-        if (now - ui.stopped_at > 120000u) { *speaking = 0; return "Z Z Z"; }
         if (!ui.ever_played) return "WAKE THE MACHINE.\nPRESS PLAY.";
         return "PRESS PLAY.\nTHE ROOM IS WAITING.";
     }

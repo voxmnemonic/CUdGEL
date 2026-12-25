@@ -94,6 +94,8 @@ int main(void)
     in.buttons |= 1u << VS_B_EDIT; step(); tap(VS_B_GLO);           /* EDIT + GLO: the link */
     in.buttons &= ~(1u << VS_B_EDIT); step();
     tap(VS_B_GLO); tick_ms(2000); shot("link");
+    tap(VS_B_HOME); link_state = 1; step(); while (now % 11000u > 6000u) tick_ms(90);
+    link_state = 2; step(); tick_ms(900); shot("talk");             /* a new link: his greeting */
     puts("doc screens written");
     return 0;
 }
