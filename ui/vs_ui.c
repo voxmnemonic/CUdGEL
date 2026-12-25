@@ -391,6 +391,9 @@ static void cat_step(int *page, int pages, int d)
 void vs_ui_update(const struct vs_input *in, uint32_t now)
 {
     struct vs_state *st = vs_state();
+    /* first, on every page: when the pattern changes its sound comes in here, before any knob is read */
+    vs_lfo_tick(now);
+    vs_locks_prepare();
     if (ui.boot_start == 0xffffffffu) ui.boot_start = now;
     uint32_t held = in->buttons, press = in->buttons & ~ui.prev_buttons;
     if (in->battery) {                                  /* the battery: smoothed hard, it is a noisy divider */
@@ -487,9 +490,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (press & (1u << VS_B_OCT_UP)) {
         if (held & (1u << VS_B_EDIT)) {
             int next = (st->current + 1) % VS_PATTERNS;
-            st->pattern[next] = st->pattern[st->current];
-            for (int i = 0; i < VS_LOCKS; ++i) st->lock[next][i] = st->lock[st->current][i];
-            for (int i = 0; i < 6; ++i) st->punch[next][i] = st->punch[st->current][i];
+            vs_pattern_copy((unsigned)next);
             char b[24]; scopy(b, "COPIED TO ", sizeof b); char n[4]; sint(n, next + 1, 2); scat(b, n, sizeof b);
             vs_ui_notice(b, now, 1100);
         } else if (ui.step_page < 3) ++ui.step_page;
@@ -734,8 +735,6 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
 
     /* LIVE and playing: the grid pages along with the playhead, so a take can run all 64 steps */
     if (ui.live && vs_running() && ui.hold_key < 0) ui.step_page = (int)(vs_track_position((unsigned)ui.track) / 16u) & 3;
-    vs_locks_prepare();
-    vs_lfo_tick(now);
 
     /* The MASTER knob is hardware volume (SDK output level, set by the
      * platform each loop); OUT on the FX OUTPUT page trims the engine. */

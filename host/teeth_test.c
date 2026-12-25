@@ -26,6 +26,12 @@ static unsigned hits_of(unsigned ms)
     return (vs_track_hits(T) - h) & 255u;
 }
 
+static void tick(unsigned ms)                   /* with the control loop running */
+{
+    static uint32_t now = 1000;
+    for (unsigned k = 0; k < ms; k += 3) { now += 3; vs_lfo_tick(now); vs_locks_prepare(); run_ms(3); }
+}
+
 int main(void)
 {
     char txt[8];
@@ -80,6 +86,26 @@ int main(void)
     CHECK(s->param[T][VS_NZTYPE] != VS_TEETH, "a loaded TEETH can be left");
     vs_param_set(T, VS_NZTYPE, 127);
     CHECK(s->param[T][VS_NZTYPE] == VS_TEETH, "and found again");
+
+    /* every pattern has its own: TEETH here, not there, and its own way back */
+    vs_engine_load_defaults(); vs_engine_apply_all();
+    for (unsigned q = 0; q < 3; ++q) {
+        memset(s->pattern[q].steps[T], 0, VS_MAX_STEPS);
+        vs_pattern_select(q); tick(50);
+        vs_param_set(T, VS_TUNE, 20 + (int)q);
+        if (q != 1) vs_param_set(T, VS_NZTYPE, 127);
+    }
+    for (unsigned q = 0; q < 3; ++q) {
+        vs_pattern_select(q); tick(50); vs_param_format(T, VS_NZTYPE, txt);
+        CHECK(!strcmp(txt, "TEETH") == (q != 1), "TEETH stays in its pattern");
+        vs_trigger(T, 127); CHECK(hits_of(9000) == (q != 1 ? 45 : 1), "and only plays there");
+    }
+    vs_pattern_select(0); tick(50); vs_trigger(T, 127); tick(100);
+    vs_pattern_select(1); tick(50); CHECK(hits_of(5000) == 0, "another pattern without TEETH ends the phrase");
+    for (unsigned q = 0; q < 3; q += 2) {
+        vs_pattern_select(q); tick(50); vs_param_set(T, VS_NZTYPE, VS_TEETH - 43);
+        CHECK(s->param[T][VS_TUNE] == 20 + q, "back to this pattern's own STMP");
+    }
 
     /* an older save with the knob right up */
     vs_engine_load_defaults(); s->param[T][VS_NZTYPE] = 127; vs_engine_apply_all();

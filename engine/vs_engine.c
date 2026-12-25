@@ -48,6 +48,14 @@ static inline __attribute__((always_inline)) int32_t mulq(int32_t a, int32_t b, 
     return (int32_t)(((int64_t)a * b) >> s);
 }
 #define MULQ(a, b, s) mulq((int32_t)(a), (int32_t)(b), (s))
+/* Copies whole words, from RAM: the barrier stops the compiler from turning the
+ * loop into memcpy(), whose code is in flash. 0: they were the same already. */
+VS_INLINE int32_t copy32(void *to, const void *from, unsigned bytes)
+{
+    int32_t *d = (int32_t *)to, x = 0; const int32_t *a = (const int32_t *)from;
+    for (unsigned i = 0; i < bytes / 4u; ++i) { x |= d[i] ^ a[i]; d[i] = a[i]; __asm__ volatile("" ::: "memory"); }
+    return x;
+}
 #define K_Q24(x) ((int32_t)((x) * 16777216.0 + 0.5))     /* constant folding only */
 #define K_Q30(x) ((int32_t)((x) * 1073741824.0 + 0.5))
 
@@ -175,7 +183,7 @@ struct vs_coef {
     int32_t click, punch, vary, accent, sub, snap;                 /* Q24 */
     int32_t index, fdbk;                                           /* Q24 turns */
     int32_t noise;                                                 /* Q24 */
-    int nz_hp, nz_type, hold, gate, choke;
+    int nz_hp, nz_type, hold, gate, choke, teeth;
     int32_t svf_a1, svf_a2, svf_a3;                                /* Q28 */
     struct vs_dirt d;
     int32_t cho, dly, vrb, duck, level, pan_l, pan_r;              /* Q24 */
@@ -197,7 +205,7 @@ struct vs_voice {
     int32_t gain;                                                  /* Q24 */
     uint32_t drive_boost, pitch_mul;                               /* Q16 */
     int crush_n, gate_left, hold_left;
-    int ratchet_left, ratchet_every, ratchet_count, ratchet_vel, note;
+    int ratchet_left, ratchet_every, ratchet_count, ratchet_vel, note, teeth;   /* teeth: this hit is TEETH */
     const struct vs_coef *vc;                                      /* the sound this hit plays with */
     uint32_t rng;                                                  /* its own white-noise generator */
     int32_t fenv, fbump;                                           /* filter env Q30, accent bump Q16 */
@@ -221,13 +229,23 @@ static const struct vs_coef *next_coef;               /* audio side: set just be
 static struct vs_voice voice[VS_TRACKS];
 
 /* Master derived values */
-static struct {
+static struct vs_master {
     uint32_t ch_rate, ch_width; int32_t ch_depth_q16, ch_ret;
     uint32_t dl_target_q16, dl_tone; int32_t dl_fdbk, dl_dirt_q16, dl_dirt_inv;
     int32_t rv_fb, rv_damp, rv_ret; int rv_gate_hold;
     struct vs_dirt d; uint32_t tone; int32_t out;
     uint32_t step_q8; int32_t swing_q16;
 } m;
+
+/* Every pattern has its own sound. The control loop works out the next one
+ * ahead of time, like the locks, and the audio side takes it whole on the step
+ * where the pattern changes. The control loop then moves the settings: the old
+ * ones into their pattern's kit, the new ones out of theirs. */
+static struct vs_coef next_coefs[VS_TRACKS]; static struct vs_master next_m;
+_Static_assert(sizeof coef % 4u == 0 && sizeof m % 4u == 0, "copy32 takes whole words");
+static volatile uint8_t kit_ready = 0xff;             /* the pattern those two are for; 0xff: none yet */
+static volatile uint8_t kit_now;                      /* the pattern whose sound plays */
+static uint8_t kit_live;                              /* control loop: the pattern whose settings st holds */
 
 /* Event rings: one per producer (panel task, MIDI task). */
 struct vs_ring { volatile uint8_t head, tail; uint8_t track[64], vel[64]; };
@@ -452,11 +470,11 @@ VS_CTRL static int key_shift(int tune, unsigned t)
     int off = (int)((tune_semi(tune) + 4 + 12 - k) % 12);    /* semitones down... */
     return off > tune_semi(tune) ? off - 12 : off;            /* ...or up, at the very bottom */
 }
-VS_CTRL static void apply_tracks(void);
+VS_CTRL static void apply_sound(void);
 VS_CTRL unsigned vs_key_step(int d)
 {
     unsigned k = st.mparam[VS_M_LENGTH] < 12 ? st.mparam[VS_M_LENGTH] : 12;
-    if (d) { k = (k + (d > 0 ? 1u : 12u)) % 13u; st.mparam[VS_M_LENGTH] = (uint8_t)k; apply_tracks(); }
+    if (d) { k = (k + (d > 0 ? 1u : 12u)) % 13u; st.mparam[VS_M_LENGTH] = (uint8_t)k; apply_sound(); }
     return k;
 }
 /* TUNE up or down an octave (12 semitones) */
@@ -477,6 +495,7 @@ VS_CTRL const char *vs_scale_name(unsigned sc) { return scale_names[sc < VS_NSCA
 #define STEP_SEMIS scale_now
 #define STEP_MUL scale_mul
 
+VS_CTRL VS_CTRL static __attribute__((noinline)) void copy(void *d, const void *a, unsigned n) { while (n--) ((uint8_t *)d)[n] = ((const uint8_t *)a)[n]; }
 VS_CTRL static uint32_t powseg_q30(uint32_t x)
 {
     for (int k = 0; k < 5; ++k) x = (uint32_t)(((uint64_t)x * x + (1u << 29)) >> 30);   /* ^32 */
@@ -485,10 +504,6 @@ VS_CTRL static uint32_t powseg_q30(uint32_t x)
 
 /* attack: 0 = at once, else up to 2 s, linear */
 VS_CTRL static int32_t syn_attack(int v) { return v ? (int32_t)(Q30 / (1 + v * v * 88200 / 16129)) : Q30; }
-static VS_CTRL __attribute__((noinline)) void patch_in(uint8_t *p, const uint8_t (*q)[2], unsigned n)   /* { parameter, value }... */
-{
-    for (; n; --n, ++q) p[(*q)[0]] = (*q)[1];
-}
 /* 2OSC's first patch: two saws a fifth apart, folded on the hit and
  * settling, through a low-pass with its own envelope */
 VS_CTRL static void syn2_patch(uint8_t *p)
@@ -501,7 +516,7 @@ VS_CTRL static void syn2_patch(uint8_t *p)
         { VS_HOLD, 0 }, { VS_DECAY, 70 }, { VS_CLICK, 50 }, { VS_NZTONE, 62 },
         { VS_BITS, 20 }, { VS_MIX, 90 }, { VS_RATE, 0 }, { VS_VARY, 66 },
         { VS_DRIVE, 30 }, { VS_GATE, 0 } };
-    patch_in(p, patch, sizeof patch / sizeof patch[0]);
+    for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) p[patch[i][0]] = patch[i][1];
 }
 /* the cutoff table in RAM for the audio side: tab_svf_g_q16, every 4th step */
 static const uint32_t syn_g[34] VS_AUDIO_DATA = {
@@ -510,7 +525,7 @@ static const uint32_t syn_g[34] VS_AUDIO_DATA = {
     30931, 37081, 44954, 55429, 70199, 93049, 134591, 240780, 413778, 413778
 };
 
-VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, const uint8_t *p, unsigned t)
+VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, const uint8_t *p, unsigned t, unsigned fx_on)
 {
     {   int sm = tune_semi(p[VS_TUNE]);
         c->freq_inc = (uint32_t)(((uint64_t)(2006434u << (sm / 12)) * semi_q15[sm % 12]) >> 15);   }
@@ -526,7 +541,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->fmmul = tab_dec_d_q30[p[VS_FMDEC]];
     c->fdbk = p[VS_FDBK] * 33641;                          /* 1.6 rad max, in turns */
     c->noise = p[VS_NOISE] * p[VS_NOISE] * 1040;
-    c->nz_type = t == VS_TEETH_T && p[VS_NZTYPE] == VS_TEETH ? VS_N_METAL : (p[VS_NZTYPE] * VS_NNOISE) >> 7;
+    c->teeth = t == VS_TEETH_T && p[VS_NZTYPE] == VS_TEETH;
+    c->nz_type = c->teeth ? VS_N_METAL : (p[VS_NZTYPE] * VS_NNOISE) >> 7;
     c->nzmul = tab_dec_d_q30[p[VS_NZDEC]];
     c->nz_a = tab_nz_a_q30[p[VS_NZTONE]];
     c->nz_hp = p[VS_NZTONE] >= 64;
@@ -553,7 +569,7 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
         c->svf_a3 = (int32_t)((g * c->svf_a2) >> 16);
     }
     /* sends, linear: half way = half the signal into the effect (-6 dB) */
-    int fx = (int)(st.fx_on >> t & 1u) * 132104;           /* routed to the FX or not */
+    int fx = (int)(fx_on >> t & 1u) * 132104;           /* routed to the FX or not */
     c->cho = p[VS_CHO] * fx;
     c->dly = p[VS_DLY] * fx;
     c->vrb = p[VS_VRB] * fx;
@@ -599,7 +615,11 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     }
 }
 
-VS_CTRL static __attribute__((noinline)) void recompute_track(unsigned t) { compute_coef(&coef[t], st.param[t], t); lock_buf[t] = -1; }
+VS_CTRL static __attribute__((noinline)) void recompute_track(unsigned t)
+{
+    if (kit_live != kit_now) return;                        /* the pattern just changed: vs_lfo_tick sorts it out */
+    compute_coef(&coef[t], st.param[t], t, st.fx_on); lock_buf[t] = -1;
+}
 
 /* ---- parameter locks (control context) ---- */
 VS_CTRL int vs_lock_get(unsigned pat, unsigned s, unsigned t, unsigned p)
@@ -644,18 +664,24 @@ VS_CTRL unsigned vs_lock_count(unsigned pat)
 }
 #endif
 
+/* The pattern the next bar plays, or with `far` the one after this, bars away or not */
+VS_CTRL static unsigned pattern_after(int far)
+{
+    if (st.song_on && st.song_len) {                        /* the song may be about to move on */
+        const unsigned sp = song_pos < st.song_len ? song_pos : 0;
+        if (!running) return st.song[song_from < st.song_len ? song_from : 0].pattern;
+        if ((tick && song_bar + 1u >= st.song[sp].bars) || (far && pattern_pending == 0xff)) return st.song[(sp + 1u) % st.song_len].pattern;
+    }
+    const unsigned q = pattern_pending;
+    return q != 0xff ? q : st.current;
+}
+
 VS_CTRL void vs_locks_prepare(void)
 {
     static unsigned rr;
     uint32_t T = running ? tick : 0;                        /* the next step to play */
-    unsigned pi = st.current;
-    if (st.song_on && st.song_len) {                        /* the song may be about to move on */
-        unsigned sp = song_pos < st.song_len ? song_pos : 0;
-        if (!running) pi = st.song[song_from < st.song_len ? song_from : 0].pattern;
-        else if (T && (T & 15u) == 0 && song_bar + 1u >= st.song[sp].bars) pi = st.song[(sp + 1u) % st.song_len].pattern;
-    }
-    if (pattern_pending != 0xff && (T & 15u) == 0) pi = pattern_pending;
-    pi %= VS_PATTERNS;
+    const unsigned pi = T & 15u ? st.current : pattern_after(0);
+    const int own = pi == kit_live;
     const struct vs_pattern *p = &st.pattern[pi];
     const struct vs_lock *l = st.lock[pi];
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
@@ -663,7 +689,7 @@ VS_CTRL void vs_locks_prepare(void)
         unsigned len = p->length[t]; if (!len || len > VS_MAX_STEPS) len = 16;
         unsigned pos = (unsigned)(T % len);
         uint8_t pv[VS_NPARAM]; int any = 0;
-        for (unsigned k = 0; k < VS_NPARAM; ++k) pv[k] = st.param[t][k];
+        copy(pv, own ? st.param[t] : st.kit[pi].param[t], VS_NPARAM);
         for (unsigned i = 0; i < VS_LOCKS; ++i)
             if (l[i].step == pos && l[i].track == t && l[i].param < VS_NPARAM) { pv[l[i].param] = l[i].value; any = 1; }
         lock_buf[t] = -1;
@@ -675,42 +701,41 @@ VS_CTRL void vs_locks_prepare(void)
         for (unsigned k = 0; k < LOCK_BUFS && b < 0; ++k) { unsigned c = (rr + k) % LOCK_BUFS; if (!(busy >> c & 1u)) b = (int)c; }
         if (b < 0) continue;                                /* more locked tracks than buffers */
         rr = (unsigned)b + 1u;
-        compute_coef(&lock_coef[b], pv, t);
+        compute_coef(&lock_coef[b], pv, t, own ? st.fx_on : st.kit[pi].fx_on);
         lock_tick[t] = T; lock_pat[t] = (uint8_t)pi;
         lock_buf[t] = (int8_t)b;
     }
 }
 
-VS_CTRL static void recompute_master(void)
+VS_CTRL static __attribute__((noinline)) void recompute_master(struct vs_master *o, const uint8_t *p)
 {
-    const uint8_t *p = st.mparam;
-    m.ch_rate = tab_chorus_inc[p[VS_M_CHRATE]];
-    m.ch_depth_q16 = p[VS_M_CHDEPTH] * 136545;              /* 6 ms max, samples Q16 */
-    m.ch_width = (uint32_t)p[VS_M_CHWIDTH] * 16909320u;     /* up to half a turn */
-    m.ch_ret = p[VS_M_CHRET] * p[VS_M_CHRET] * 1560;
-    m.dl_fdbk = p[VS_M_DLFDBK] * 129453;                    /* up to 0.98: always decays */
-    m.dl_tone = tab_dltone_q30[p[VS_M_DLTONE]];
-    m.dl_dirt_q16 = 65536 + p[VS_M_DLDIRT] * 3096;
+    o->ch_rate = tab_chorus_inc[p[VS_M_CHRATE]];
+    o->ch_depth_q16 = p[VS_M_CHDEPTH] * 136545;              /* 6 ms max, samples Q16 */
+    o->ch_width = (uint32_t)p[VS_M_CHWIDTH] * 16909320u;     /* up to half a turn */
+    o->ch_ret = p[VS_M_CHRET] * p[VS_M_CHRET] * 1560;
+    o->dl_fdbk = p[VS_M_DLFDBK] * 129453;                    /* up to 0.98: always decays */
+    o->dl_tone = tab_dltone_q30[p[VS_M_DLTONE]];
+    o->dl_dirt_q16 = 65536 + p[VS_M_DLDIRT] * 3096;
     /* DIRT drives the saturator but is divided back out, so small repeats
      * keep unity gain and only FDBK sets how long the echoes last. */
-    m.dl_dirt_inv = (int32_t)(((int64_t)Q24 << 16) / m.dl_dirt_q16);
-    m.rv_fb = K_Q24(0.70) + p[VS_M_RVSIZE] * 36990;
+    o->dl_dirt_inv = (int32_t)(((int64_t)Q24 << 16) / o->dl_dirt_q16);
+    o->rv_fb = K_Q24(0.70) + p[VS_M_RVSIZE] * 36990;
     {   int32_t d = p[VS_M_RVDAMP] * 79262;             /* per full-rate sample... */
-        m.rv_damp = (int32_t)(((int64_t)d * d) >> 24); }   /* ...squared: per half-rate sample */
-    m.rv_gate_hold = p[VS_M_RVGATE] ? 882 + p[VS_M_RVGATE] * 17640 / 127 : 0;
-    m.rv_ret = p[VS_M_RVRET] * p[VS_M_RVRET] * 1560;
-    dirt_setup(&m.d, p[VS_M_DRIVE], p[VS_M_DTYPE], p[VS_M_SHAPE], p[VS_M_BIAS], p[VS_M_MIX],
+        o->rv_damp = (int32_t)(((int64_t)d * d) >> 24); }   /* ...squared: per half-rate sample */
+    o->rv_gate_hold = p[VS_M_RVGATE] ? 882 + p[VS_M_RVGATE] * 17640 / 127 : 0;
+    o->rv_ret = p[VS_M_RVRET] * p[VS_M_RVRET] * 1560;
+    dirt_setup(&o->d, p[VS_M_DRIVE], p[VS_M_DTYPE], p[VS_M_SHAPE], p[VS_M_BIAS], p[VS_M_MIX],
                p[VS_M_BITS], 0, 20);
-    m.tone = tab_tone_q30[p[VS_M_TONE]];
-    m.out = p[VS_M_OUT] * p[VS_M_OUT] * 1248;
+    o->tone = tab_tone_q30[p[VS_M_TONE]];
+    o->out = p[VS_M_OUT] * p[VS_M_OUT] * 1248;
     unsigned bpm = p[VS_M_TEMPO] ? p[VS_M_TEMPO] : 120;
-    m.step_q8 = 169344000u / bpm;                           /* samples per 16th, Q8 */
-    m.swing_q16 = p[VS_M_SWING] * 170;                      /* up to 0.33 */
+    o->step_q8 = 169344000u / bpm;                           /* samples per 16th, Q8 */
+    o->swing_q16 = p[VS_M_SWING] * 170;                      /* up to 0.33 */
     unsigned d = (p[VS_M_DLTIME] * 12) >> 7;
-    uint32_t len = (uint32_t)(((uint64_t)m.step_q8 * div_x12[d]) / (12u * 256u));
+    uint32_t len = (uint32_t)(((uint64_t)o->step_q8 * div_x12[d]) / (12u * 256u));
     if (len > DLY_SPAN - 32) len = DLY_SPAN - 32;
     if (len < 16) len = 16;
-    m.dl_target_q16 = len << 16;
+    o->dl_target_q16 = len << 16;
 }
 
 /* ------------------------------------------------------------------ */
@@ -832,34 +857,47 @@ VS_CTRL static void load_demo(void)
     }
 }
 
-VS_CTRL static __attribute__((noinline)) void lfos_off(struct vs_state *s)
+/* The sound in use becomes pattern q's, or the other way round */
+_Static_assert(offsetof(struct vs_kit, lfo) == offsetof(struct vs_state, mparam) + VS_NFX, "a kit starts as the state does");
+VS_CTRL static void kit_put(struct vs_state *s, unsigned q)
 {
-    uint8_t *l = (uint8_t *)s->lfo;                    /* DEST, RATE, DEPTH, SHAPE */
-    for (unsigned i = 0; i < sizeof s->lfo; ++i) l[i] = (i & 3u) == 1u ? 3 : (i & 3u) == 2u ? 64 : 0;
+    struct vs_kit *k = &s->kit[q];
+    copy(k, s, offsetof(struct vs_kit, lfo)); copy(k->lfo, s->lfo, sizeof k->lfo); k->fx_on = s->fx_on;
 }
-VS_CTRL static __attribute__((noinline)) void name_set(const char *n) { for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = n[i]; }
+VS_CTRL static void kit_get(unsigned q)
+{
+    const struct vs_kit *k = &st.kit[q];
+    copy(&st, k, offsetof(struct vs_kit, lfo)); copy(st.lfo, k->lfo, sizeof k->lfo); st.fx_on = k->fx_on;
+}
+VS_CTRL static void kit_all(struct vs_state *s) { for (unsigned q = 0; q < VS_PATTERNS; ++q) kit_put(s, q); }
+
 /* The shipped kit and master, every pattern empty (length 16), no locks or LFOs */
 VS_CTRL static void kit_defaults(void)
 {
-    /* everything 0 (no steps, no song, LFOs and lane off, nothing muted), then what is not */
-    uint8_t *z = (uint8_t *)&st;
-    for (unsigned i = 0; i < sizeof st; ++i) z[i] = 0;
     for (unsigned i = 0; i < VS_PATTERNS; ++i)
-        for (unsigned t = 0; t < VS_TRACKS; ++t) st.pattern[i].length[t] = 16;
+        for (unsigned t = 0; t < VS_TRACKS; ++t) {
+            st.pattern[i].length[t] = 16;
+            for (unsigned s = 0; s < VS_MAX_STEPS; ++s) st.pattern[i].steps[t][s] = 0;
+        }
     for (unsigned t = 0; t < VS_TRACKS; ++t)
         for (unsigned p = 0; p < VS_NPARAM; ++p) st.param[t][p] = default_kit[t][p];
     for (unsigned p = 0; p < VS_NMPARAM; ++p) st.mparam[p] = default_master[p];
-    name_set("IRON LITURGY");
-    lfos_off(&st);
+    st.mute = 0; st.current = 0;
+    static const char title[VS_NAME_LEN] = { 'I','R','O','N',' ','L','I','T','U','R','G','Y' };
+    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
+    for (unsigned t = 0; t < VS_TRACKS; ++t)
+        for (unsigned i = 0; i < 2; ++i) { st.lfo[t][i][0] = 0; st.lfo[t][i][1] = 3; st.lfo[t][i][2] = 64; st.lfo[t][i][3] = 0; }
     st.slot = 0xff;
+    for (unsigned t = 0; t < VS_TRACKS; ++t) st.bass[t] = 0;
     st.bass[0] = 40; st.bass[5] = 30;          /* a little extra weight on kick and tom */
     st.fx_on = (1u << 1) | (1u << 5) | (1u << 6) | (1u << 7);   /* SNAR TOM PLCK STMP to the FX */
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
+    { uint8_t *z = st.punch[0]; for (unsigned i = 0; i < sizeof st.punch; ++i) z[i] = 0; }
     /* the demo song, off until switched on: LAST RITES in, through all eight, IRON LITURGY out */
     static const uint8_t demo_song[][2] = { { 7, 2 }, { 0, 4 }, { 1, 4 }, { 2, 2 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 3, 2 }, { 0, 4 } };
     for (unsigned i = 0; i < sizeof demo_song / sizeof demo_song[0]; ++i) { st.song[i].pattern = demo_song[i][0]; st.song[i].bars = demo_song[i][1]; }
-    st.song_len = sizeof demo_song / sizeof demo_song[0];
+    st.song_len = sizeof demo_song / sizeof demo_song[0]; st.song_on = 0; st.song_stop = 0;
     {   /* BASS: a saw an octave over a sine sub, through a squelchy low-pass */
         static const uint8_t patch[][2] = {
             { VS_NZTYPE, 64 }, { VS_SUB, 70 }, { VS_ACCENT, 70 }, { VS_INDEX, 0 },
@@ -867,11 +905,11 @@ VS_CTRL static void kit_defaults(void)
             { VS_SNAP, 0 }, { VS_PDEC, 58 }, { VS_NOISE, 8 }, { VS_NZDEC, 45 },
             { VS_HOLD, 0 }, { VS_DECAY, 80 }, { VS_CLICK, 95 }, { VS_NZTONE, 50 },
             { VS_DRIVE, 55 }, { VS_VARY, 0 } };
-        patch_in(st.param[VS_SYNTH_T], patch, sizeof patch / sizeof patch[0]);
+        for (unsigned i = 0; i < sizeof patch / sizeof patch[0]; ++i) st.param[VS_SYNTH_T][patch[i][0]] = patch[i][1];
     }
     syn2_patch(st.param[VS_SYN2_T]);
 }
-VS_CTRL void vs_engine_load_defaults(void) { kit_defaults(); load_demo(); }
+VS_CTRL void vs_engine_load_defaults(void) { kit_defaults(); load_demo(); kit_all(&st); }
 
 /* NEW PROJECT: a tame kit to start from (the demo's sounds with the dirt,
  * crush and sends taken out), nothing in any pattern, no song.
@@ -891,7 +929,9 @@ VS_CTRL void vs_engine_new_project(void)
     for (unsigned i = 0; i < sizeof tame_kit / sizeof tame_kit[0]; ++i)
         for (unsigned t = 0; t < VS_TRACKS; ++t)
             if (tame_kit[i][0] >> t & 1u) st.param[t][tame_kit[i][1]] = tame_kit[i][2];
-    name_set("NEW FLESH   ");
+    static const char title[VS_NAME_LEN] = { 'N','E','W',' ','F','L','E','S','H',' ',' ',' ' };
+    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
+    kit_all(&st);
 }
 
 /* ---- LFOs (panel task) ----
@@ -899,7 +939,8 @@ VS_CTRL void vs_engine_new_project(void)
  * pages list them), RATE a note length synced to the tempo, DEPTH up to
  * +-64 steps of that parameter, SHAPE sine, triangle, saw, square or
  * random. They move the track's working sound (coef) and leave its
- * settings alone, so a save keeps what you set. */
+ * settings alone, so a save keeps what you set. The next pattern's sound is
+ * worked out here too, its LFOs where they will be. */
 static const uint8_t lfo_16ths[VS_LFO_RATES] = { 1, 2, 4, 8, 16, 32, 64, 128 };
 static const char *const lfo_rate_text[VS_LFO_RATES] = { "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
 static const char *const lfo_shape_text[VS_LFO_SHAPES] = { "SINE", "TRI", "SAW", "SQUARE", "RANDOM" };
@@ -908,63 +949,95 @@ VS_CTRL const char *vs_lfo_shape_name(unsigned s) { return lfo_shape_text[s < VS
 static int16_t lfo_out[VS_TRACKS][2], lfo_rnd[VS_TRACKS][2];
 static uint16_t lfo_last[VS_TRACKS][2];
 static uint8_t lfo_was;                               /* tracks the LFOs moved last time */
-static uint32_t lfo_t0, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
+static uint64_t lfo_q16; static uint32_t lfo_t0, lfo_at, lfo_seed = 0x2545f491u; static int lfo_run;
 VS_CTRL int vs_lfo_value(unsigned t, unsigned i) { return t < VS_TRACKS && i < 2 ? lfo_out[t][i] : 0; }
-VS_CTRL void vs_lfo_tick(uint32_t now)
+/* The tracks as their LFOs have them now: the sound playing, or the next */
+VS_CTRL static void lfo_pass(int next, const uint8_t (*param)[VS_NPARAM], const uint8_t (*lfo)[2][4], unsigned fx_on)
 {
-    if (running != lfo_run) { lfo_run = running; if (running) lfo_t0 = now; }   /* PLAY: in step with the bar */
-    if (now - lfo_at < 12u) return;
-    lfo_at = now;
-    uint64_t q16 = (uint64_t)(now - lfo_t0) * st.mparam[VS_M_TEMPO] * 4u * 65536u / 60000u;   /* 16ths, Q16 */
-    uint8_t moved = 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
         uint8_t p[VS_NPARAM];
-        int any = 0;
+        int any = next || (lfo_was >> t & 1u), moved = 0;   /* 1 once more after an LFO lets go: back to its settings */
+        copy(p, param[t], VS_NPARAM);
         for (unsigned i = 0; i < 2; ++i) {
-            const uint8_t *l = st.lfo[t][i];
-            unsigned ph = (unsigned)((q16 / lfo_16ths[l[1] % VS_LFO_RATES]) & 0xffffu);
+            const uint8_t *l = lfo[t][i];
+            unsigned ph = (unsigned)((lfo_q16 / lfo_16ths[l[1] % VS_LFO_RATES]) & 0xffffu);
             int v;
             switch (l[3]) {
             case 1: v = ph < 32768u ? (int)(ph >> 6) - 256 : 768 - (int)(ph >> 6); break;   /* TRI */
             case 2: v = 256 - (int)(ph >> 7); break;                                          /* SAW, falling */
             case 3: v = ph < 32768u ? 256 : -256; break;                                      /* SQUARE */
             case 4:                                                                           /* RANDOM, held */
-                if (ph < lfo_last[t][i]) {
+                if (!next && ph < lfo_last[t][i]) {
                     lfo_seed ^= lfo_seed << 13; lfo_seed ^= lfo_seed >> 17; lfo_seed ^= lfo_seed << 5;
                     lfo_rnd[t][i] = (int16_t)((int)(lfo_seed >> 20 & 511) - 256);
                 }
                 v = lfo_rnd[t][i]; break;
             default: v = lut_sin((uint32_t)ph << 16) >> 16; break;                            /* SINE */
             }
-            lfo_last[t][i] = (uint16_t)ph;
-            lfo_out[t][i] = (int16_t)v;
+            if (!next) { lfo_last[t][i] = (uint16_t)ph; lfo_out[t][i] = (int16_t)v; }
             if (!l[0] || l[0] > VS_NPARAM || l[2] == 64) continue;
-            if (!any) { for (unsigned k = 0; k < VS_NPARAM; ++k) p[k] = st.param[t][k]; any = 1; }
+            any = moved = 1;
             unsigned d = vs_sound_param(t, l[0] - 1u);
             p[d] = (uint8_t)clampi32(p[d] + ((int)l[2] - 64) * v / 256, 0, 127);
         }
-        if (any) { compute_coef(&coef[t], p, t); moved |= (uint8_t)(1u << t); }
-        else if (lfo_was >> t & 1u) compute_coef(&coef[t], st.param[t], t);   /* let go: back to its settings */
+        if (!next && kit_live != kit_now) return;           /* the pattern changed under us: next time */
+        if (any) compute_coef(next ? &next_coefs[t] : &coef[t], p, t, fx_on);
+        if (!next) lfo_was = (uint8_t)((lfo_was & ~(1u << t)) | (unsigned)moved << t);
     }
-    lfo_was = moved;
+}
+VS_CTRL void vs_lfo_tick(uint32_t now)
+{
+    if (running != lfo_run) { lfo_run = running; if (running) lfo_t0 = now; }   /* PLAY: in step with the bar */
+    int due = now - lfo_at >= 12u;
+    if (due) { lfo_at = now; lfo_q16 = (uint64_t)(now - lfo_t0) * st.mparam[VS_M_TEMPO] * 4u * 65536u / 60000u; }   /* 16ths, Q16 */
+    if (kit_live != kit_now) {                              /* another pattern plays: its settings, for the panel */
+        kit_put(&st, kit_live); kit_live = kit_now; kit_get(kit_live);
+        recompute_master(&m, st.mparam);                    /* as it is already, unless a knob came between */
+        lfo_was = 0xff; due = 1;
+    }
+    if (due) lfo_pass(0, (const uint8_t (*)[VS_NPARAM])st.param, (const uint8_t (*)[2][4])st.lfo, st.fx_on);
+    unsigned q = st.current;                                /* picked while stopped: now. Else what comes next */
+    if (q == kit_live) q = pattern_after(1);
+    if (q == kit_live || (!due && kit_ready == q)) return;
+    if (kit_ready != q) kit_ready = 0xff;
+    const struct vs_kit *k = &st.kit[q];
+    uint8_t mp[VS_NMPARAM]; copy(mp, st.mparam, VS_NMPARAM); copy(mp, k->fx, VS_NFX);   /* tempo, swing, key and scale are the project's */
+    recompute_master(&next_m, mp);
+    lfo_pass(1, k->param, k->lfo, k->fx_on);
+    __asm__ volatile("" ::: "memory");
+    kit_ready = (uint8_t)q;
 }
 
 /* TEETH (STMP's NZ.TYPE, one past RING): one hit chatters on by itself, see
  * voice_trigger. It comes with its own sound: turning into it and out of it
- * swaps the track's settings with these, so STMP's own sound comes back. */
+ * swaps the track's settings with these, so STMP's own sound comes back.
+ * Each pattern keeps its own, in RAM only. */
 static const uint8_t teeth_patch[VS_NPARAM] = {
     88, 24, 0, 10,   0, 0, 70, 20,   88, 82, 20, 30,   60, VS_TEETH, 18, 110,   95, 100, 64, 0,
     45, 40, 20, 64,   45, 0, 125, 127,   0, 25, 30, 0,   127, 64, 0, 0 };
-static uint8_t teeth_alt[VS_NPARAM];                  /* the sound not in use */
+static uint8_t teeth_alt[VS_PATTERNS][VS_NPARAM];     /* the sound not in use */
 
-VS_CTRL static __attribute__((noinline)) void apply_tracks(void) { for (unsigned t = 0; t < VS_TRACKS; ++t) recompute_track(t); }
 VS_CTRL void vs_engine_apply_all(void)
 {
-    for (unsigned k = 0; k < VS_NPARAM; ++k) teeth_alt[k] = teeth_patch[k];   /* a loaded project starts clean */
-    scale_build();
-    apply_tracks();
-    recompute_master();
+    for (unsigned q = 0; q < VS_PATTERNS; ++q) copy(teeth_alt[q], teeth_patch, VS_NPARAM);   /* another project */
+    apply_sound();
 }
+VS_CTRL static void apply_sound(void)
+{
+    kit_ready = 0xff; kit_live = kit_now = st.current;
+    scale_build();
+    for (unsigned t = 0; t < VS_TRACKS; ++t) recompute_track(t);
+    recompute_master(&m, st.mparam);
+}
+VS_CTRL void vs_pattern_copy(unsigned to)
+{
+    const unsigned q = st.current;
+    copy(&st.pattern[to], &st.pattern[q], sizeof st.pattern[to]);
+    copy(st.lock[to], st.lock[q], sizeof st.lock[to]); copy(st.punch[to], st.punch[q], sizeof st.punch[to]);
+    copy(teeth_alt[to], teeth_alt[q], VS_NPARAM);
+    if (q == kit_live) kit_put(&st, to); else copy(&st.kit[to], &st.kit[q], sizeof st.kit[to]);
+}
+unsigned vs_pattern_live(void) { return kit_live; }
 
 VS_CTRL void vs_engine_init(void)
 {
@@ -1006,10 +1079,10 @@ VS_CTRL void vs_param_set(unsigned t, unsigned p, int v)
     v = clampi(v, 0, 127);
     if (t == VS_TEETH_T && p == VS_NZTYPE) {
         if (v == 127) v = VS_TEETH;
-        uint8_t *q = st.param[t];
-        if ((v == VS_TEETH) != (q[p] == VS_TEETH)) {
-            for (unsigned k = 0; k < VS_NPARAM; ++k) { uint8_t x = q[k]; q[k] = teeth_alt[k]; teeth_alt[k] = x; }
-            if (v != VS_TEETH && q[p] != VS_TEETH) v = q[p];   /* back to the type it had */
+        uint8_t *a = st.param[t], *b = teeth_alt[kit_live];
+        if ((v == VS_TEETH) != (a[p] == VS_TEETH)) {
+            for (unsigned k = 0; k < VS_NPARAM; ++k) { uint8_t x = a[k]; a[k] = b[k]; b[k] = x; }
+            if (v != VS_TEETH && a[p] != VS_TEETH) v = a[p];   /* back to the type it had */
         }
     }
     st.param[t][p] = (uint8_t)v;
@@ -1037,7 +1110,7 @@ VS_CTRL void vs_mparam_set(unsigned p, int v)
     else if (p == VS_M_LENGTH || p == VS_M_PATTERN) return;   /* UI pseudo-params */
     else v = clampi(v, 0, 127);
     st.mparam[p] = (uint8_t)v;
-    recompute_master();
+    if (kit_live == kit_now) recompute_master(&m, st.mparam);
 }
 
 VS_CTRL static void ring_push(struct vs_ring *r, unsigned t, unsigned v)   /* t: track | note << 3 */
@@ -1124,8 +1197,6 @@ VS_INLINE int32_t white_s(uint32_t *s)              /* Q24, -1..1 */
 
 #define FADE_Q30 K_Q30(0.995)
 
-VS_INLINE int teeth_on(unsigned t) { return t == VS_TEETH_T && st.param[VS_TEETH_T][VS_NZTYPE] == VS_TEETH; }
-
 VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned note)
 {
     hit_count[t] = (uint8_t)(hit_count[t] + 1u);
@@ -1157,7 +1228,8 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
             if (o != t && coef[o].choke == c->choke) voice[o].fade = FADE_Q30;
     }
     v->astage = 0; v->live = 0;
-    if (teeth_on(t)) {
+    v->teeth = c->teeth;
+    if (c->teeth) {
         /* TEETH: the hits after this one come by themselves, as a ratchet with a
          * gap (mostly 10-33 ms, now and then 60-245 ms), pitch and level of its
          * own each time. MUTE ends it. */
@@ -1179,12 +1251,28 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
     }
 }
 
-/* A single hit: no roll, except TEETH's own phrase of 45 */
-VS_RARE void roll_none(unsigned t)
+/* Where one pattern's sound cuts to the next, what is still ringing would jump:
+ * a click. So the jump is taken out of the mix and let back in over a few ms. */
+static uint8_t seam_new; static int32_t seam[2], seam_last[2], bus_last[2];   /* bus_last: into the master's TONE */
+VS_RARE void seam_run(int32_t *o, unsigned n)
 {
-    voice[t].ratchet_left = teeth_on(t) ? 44 : 0;
-    voice[t].ratchet_count = voice[t].ratchet_every;
+    for (unsigned s = 0; s < 2; ++s, ++o) {
+        int32_t c = seam_new ? seam_last[s] - o[0] : seam[s];
+        if (c) VS_NO_UNROLL for (unsigned k = 0; k < n; ++k) { o[2 * k] = clampi32(o[2 * k] + c, -8388607, 8388607); c = c * 127 / 128; }
+        seam[s] = c; seam_last[s] = o[2 * (n - 1u)];
+    }
+    seam_new = 0;
 }
+/* The pattern has changed: its sound comes in whole. A note with locks keeps them till the next. */
+VS_RARE void kit_flip(void)
+{
+    if (kit_ready != st.current) return;                    /* nothing new, or not worked out yet: a moment later, then */
+    if (copy32(coef, next_coefs, sizeof coef) | copy32(&m, &next_m, sizeof m)) seam_new = 1;
+    kit_now = kit_ready; kit_ready = 0xff;
+}
+
+/* A single hit: no roll, except TEETH's own phrase of 45 */
+VS_RARE void roll_none(struct vs_voice *v) { v->ratchet_left = v->teeth ? 44 : 0; v->ratchet_count = v->ratchet_every; }
 
 VS_RARE void step_tick(void)
 {
@@ -1202,6 +1290,7 @@ VS_RARE void step_tick(void)
     }
     if (pattern_pending != 0xff && (tick & 15u) == 0) {
         st.current = pattern_pending; pattern_pending = 0xff;
+        kit_flip();
     }
     p = &st.pattern[st.current];
     unsigned b = tick & 15u, perf = 0;       /* the punch-in lane joins the held keys */
@@ -1256,7 +1345,7 @@ VS_RARE void step_tick(void)
             v->ratchet_every = current_step_len / n;
             v->ratchet_count = v->ratchet_every;
             v->ratchet_vel = (int)vel;
-        } else roll_none(t);
+        } else roll_none(v);
     }
 }
 
@@ -1289,7 +1378,7 @@ VS_RARE void drain_ring(struct vs_ring *r)
         uint8_t i = r->tail;
         unsigned t = r->track[i] & 7u, vel = r->vel[i];
         voice_trigger(t, vel, vel >= 120, r->track[i] >> 3);
-        roll_none(t);
+        roll_none(&voice[t]);
         voice[t].live = r == &ring_ui && (hold_mask >> t & 1u);
         r->tail = (uint8_t)((i + 1) & 63);
     }
@@ -1822,6 +1911,11 @@ VS_SHARED void fx_run(int32_t *out, unsigned len, int blast)
             dirt_run(&m.d, bus_r, len, g);
         }
     }
+    if (seam_new) {                                     /* TONE takes the jump whole, so seam_run can take it out whole */
+        master_lp_l += quantize(bus_l[0], m.d.shift) - bus_last[0];
+        master_lp_r += quantize(bus_r[0], m.d.shift) - bus_last[1];
+    }
+    bus_last[0] = quantize(bus_l[len - 1], m.d.shift); bus_last[1] = quantize(bus_r[len - 1], m.d.shift);
     for (unsigned i = 0; i < len; ++i) {
         if (live[i]) master_left = 8192;
         if (master_left <= 0 && !stop_fading) {          /* silent machine: skip the master bus */
@@ -1865,6 +1959,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
         else if (!rq && running) { running = 0; stop_fading = 1; }
         else if (!rq) silence_all();   /* STOP while stopped: panic */
     }
+    kit_flip();
     drain_ring(&ring_ui);
     drain_ring(&ring_midi);
     /* MIDI clock: a grid pulse fires the step due (its swing still applies) */
@@ -1910,15 +2005,19 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
             for (unsigned t = 0; t < VS_TRACKS; ++t) {
                 struct vs_voice *v = &voice[t];
                 if (v->ratchet_left > 0 && --v->ratchet_count <= 0) {
-                    if (!teeth_on(t)) next_coef = v->vc;    /* rolls keep the step's locks; TEETH outlasts them */
-                    voice_trigger(t, (unsigned)v->ratchet_vel, 0, (unsigned)v->note);
-                    --v->ratchet_left; v->ratchet_count = v->ratchet_every;
+                    if (v->teeth && !coef[t].teeth) v->ratchet_left = 0;   /* TEETH went away: a new pattern, or the knob */
+                    else {
+                        if (!v->teeth) next_coef = v->vc;       /* rolls keep the step's locks; TEETH outlasts them */
+                        voice_trigger(t, (unsigned)v->ratchet_vel, 0, (unsigned)v->note);
+                        --v->ratchet_left; v->ratchet_count = v->ratchet_every;
+                    }
                 }
                 if (t == 0 || v->amp || v->nz_env || v->click) voice_run(t, 1, blast);
             }
         }
 
         fx_run(out + 2 * n, len, blast);
+        seam_run(out + 2 * n, len);
         n += len;
     }
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
@@ -2051,7 +2150,8 @@ VS_CTRL void vs_synth_migrate(struct vs_state *s, unsigned version)
     const int pre2 = version < 10u;                 /* before 2OSC: PLCK's drum settings mean nothing to it */
     if (pre2) syn2_patch(s->param[VS_SYN2_T]);
     if (version < 11u)                              /* before LFOs: both off */
-        lfos_off(s);
+        for (unsigned t = 0; t < VS_TRACKS; ++t)
+            for (unsigned i = 0; i < 2; ++i) { s->lfo[t][i][0] = 0; s->lfo[t][i][1] = 3; s->lfo[t][i][2] = 64; s->lfo[t][i][3] = 0; }
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) {
             struct vs_lock *l = &s->lock[q][i];
@@ -2064,6 +2164,7 @@ VS_CTRL void vs_synth_migrate(struct vs_state *s, unsigned version)
             default: break;
             }
         }
+    kit_all(s);                                     /* before v13 one sound: every pattern gets it */
 }
 static const char *const wave_text[3] = { "SINE", "SAW", "SQUARE" };
 VS_CTRL static int syn_format(unsigned t, unsigned p, int v, char *out)
@@ -2156,11 +2257,19 @@ VS_CTRL uint32_t vs_crc32(const void *data, size_t bytes)
     return ~c;
 }
 
+/* a sound: its settings and effects, and its LFOs */
+VS_CTRL static int kit_valid(const uint8_t *p, const uint8_t *l)
+{
+    for (unsigned i = 0; i < offsetof(struct vs_kit, lfo); ++i) if (p[i] > 127) return 0;
+    for (unsigned i = 0; i < VS_TRACKS * 2u; ++i, l += 4)
+        if (l[0] > VS_NPARAM || l[1] >= VS_LFO_RATES || l[2] > 127 || l[3] >= VS_LFO_SHAPES) return 0;
+    return 1;
+}
 VS_CTRL int vs_state_valid(const struct vs_state *s)
 {
-    for (unsigned t = 0; t < VS_TRACKS; ++t)
-        for (unsigned p = 0; p < VS_NPARAM; ++p) if (s->param[t][p] > 127) return 0;
-    for (unsigned p = 0; p < VS_NMPARAM; ++p) {
+    if (!kit_valid((const uint8_t *)s, s->lfo[0][0])) return 0;
+    for (unsigned q = 0; q < VS_PATTERNS; ++q) if (!kit_valid((const uint8_t *)&s->kit[q], s->kit[q].lfo[0][0])) return 0;
+    for (unsigned p = VS_NFX; p < VS_NMPARAM; ++p) {
         if (p == VS_M_TEMPO) { if (s->mparam[p] < 40 || s->mparam[p] > 250) return 0; }
         else if (s->mparam[p] > 127) return 0;
     }
@@ -2168,11 +2277,6 @@ VS_CTRL int vs_state_valid(const struct vs_state *s)
     if (s->slot >= VS_SLOTS && s->slot != 0xff) return 0;
     for (unsigned t = 0; t < VS_TRACKS; ++t) if (s->bass[t] > 127) return 0;
     if (s->song_len > VS_SONG_LEN || s->song_on > 1 || s->song_stop > 1) return 0;
-    for (unsigned t = 0; t < VS_TRACKS; ++t)
-        for (unsigned i = 0; i < 2; ++i) {
-            const uint8_t *l = s->lfo[t][i];
-            if (l[0] > VS_NPARAM || l[1] >= VS_LFO_RATES || l[2] > 127 || l[3] >= VS_LFO_SHAPES) return 0;
-        }
     for (unsigned i = 0; i < s->song_len; ++i)
         if (s->song[i].pattern >= VS_PATTERNS || !s->song[i].bars || s->song[i].bars > 64) return 0;
     for (unsigned q = 0; q < VS_PATTERNS; ++q)

@@ -42,8 +42,17 @@ The knobs shape the selected track right from the grid: **K1** drive, **K2** dis
 - **Solo a track:** hold ARP and tap its black key. Tap more black keys to add them to the solo, and tap a soloed one again to take it out. When none are left, the earlier mutes come back.
 - **Clear the track:** hold EDIT and press OCT− twice.
 - **Clear the whole pattern:** hold EDIT and press SEQ twice.
-- **Copy the pattern to the next slot:** EDIT + OCT+.
+- **Copy the pattern to the next slot,** sound and all: EDIT + OCT+.
 - **Change pattern (1–16):** hold HOME and tap a white key. While playing, the change waits for the end of the bar. Press SEQ afterwards to get back to the grid.
+
+## A sound for every pattern
+
+Each pattern has its own sound: everything on the ENV pages for all eight tracks, their LFOs, the mixer levels, all the FX pages and BLuDGEON. Turn a knob and it changes the pattern you are on, and no other. When the next pattern starts, by hand, in a song or over MIDI, all the tracks and the effects change at once, on its first step.
+
+- **To build a contrast:** make a pattern, copy it with EDIT + OCT+, go to the copy (hold HOME and tap its key) and twist it. A copy starts with the same sound.
+- **The same everywhere:** tempo, swing, key, scale and mutes.
+- A note still ringing when the pattern changes goes on with the new sound. Echoes and reverb tails ring on, in the new pattern's settings.
+- A project from before patterns had their own sounds gives every pattern the one it had, so it plays as it always did.
 
 ## Shaping sounds (ENV)
 
@@ -60,7 +69,7 @@ The sound page shows the selected track's settings four at a time, one per knob.
 - **BODY** on the drums: TUNE, DECAY, **P.AMT** and P.DEC. P.AMT is the pitch drop: each hit starts higher (up to 6 octaves, shown as OC) and falls to TUNE in the time P.DEC sets. Turn it up for the deep, booming kick; at 0 the hit stays on one pitch. On BASS and 2OSC the same knob is ENV AMT, how far the filter envelope opens (or closes, below 0) the cutoff.
 - **NOISE** has NZ.TYPE: WHITE, METAL or RING. On STMP there is one more past RING: **TEETH**, which plays its own rhythm. One hit chatters on by itself for about three seconds, in random bursts and gaps, never twice the same.
   - A new hit starts it over; MUTE and STOP end it. A step with a roll takes just 2, 3 or 4 bites.
-  - TEETH comes with its own sound, which you can change like any other. Turn NZ.TYPE back down and STMP's own sound returns. That sound is only kept until you load a project or switch off, so save it first if you want to keep it.
+  - TEETH comes with its own sound, which you can change like any other. Turn NZ.TYPE back down and STMP's own sound returns, in each pattern its own. That sound is only kept until you load a project or switch off, so save it first if you want to keep it.
   - Parameter locks change the first bite only.
 - **DIRT** is distortion: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias. Its picture is the distortion curve itself.
 - **GRIT** crushes the bits and the sample rate.
@@ -141,7 +150,7 @@ SAVE opens **Files**, with 16 project slots.
 - When an action needs confirming, the screen asks you to press it again.
 
 **Nothing saves by itself.** Changes you haven't saved are gone when you power off. After a save or a load, the FM-1 starts up with that project next time.
-Uploading samples with the M-VAVE workbench overwrites CUdGEL's saves.
+The M-VAVE workbench can't upload samples while CUdGEL is installed: its saves are in their place.
 
 ## Home (HOME)
 
@@ -149,7 +158,7 @@ Uploading samples with the M-VAVE workbench overwrites CUdGEL's saves.
 
 The Magic Maker, full screen. He watches the music and has things to say. Press HOME again to go back.
 
-**BLuDGEON**, along the bottom, distorts the whole mix: **K1** DRV (drive), **K2** CRSH (bit crush) and **K3** SNRL (a harder, nastier clip). The more you push them, the worse he takes it: his face fills with static, the screen tears, and his other faces break through. These are the master distortion settings from the FX page, so they save with the project.
+**BLuDGEON**, along the bottom, distorts the whole mix: **K1** DRV (drive), **K2** CRSH (bit crush) and **K3** SNRL (a harder, nastier clip). The more you push them, the worse he takes it: his face fills with static, the screen tears, and his other faces break through. These are the master distortion settings from the FX page, so each pattern has its own and they save with the project.
 
 ## MIDI
 

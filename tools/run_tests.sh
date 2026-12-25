@@ -28,6 +28,9 @@ done
 # The BASS synth: LENGTH, SUSTAIN, RELEASE, ATTACK, the filter envelope
 gcc $SAN -o build/synth_test host/synth_test.c engine/vs_engine.c -lm
 ./build/synth_test
+# Every pattern's own sound: edits stay put, changes land on the first step, no click
+gcc $SAN -o build/kit_test host/kit_test.c ui/vs_ui.c ui/vs_gfx.c -lm
+./build/kit_test
 T=build/fm1-cudgel
 [ -d "$T" ] || tools/assemble_firmware.sh "$T"
 # a tree from an earlier run: bring in today's sources (as assemble_firmware.sh does)
