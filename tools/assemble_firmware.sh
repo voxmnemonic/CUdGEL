@@ -24,6 +24,7 @@ git -C "$OUT" checkout --quiet "$FM1_OPEN_COMMIT"
 mkdir -p "$OUT/app/velvet"
 cp "$HERE"/engine/vs_engine.c "$HERE"/engine/vs_engine.h "$HERE"/engine/vs_tables.h "$OUT/app/velvet/"
 cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$HERE"/ui/vs_draw.h "$OUT/app/velvet/"
+cp "$HERE"/firmware/fm1_ble_link.h "$OUT/app/velvet/"
 # The panel UI runs only in the control loop, so it is compiled inside
 # app/screen.c, the unit Build.ps1 builds with -Oz (size) instead of -O2.
 # A non-.c name keeps Build.ps1 from also compiling it on its own.

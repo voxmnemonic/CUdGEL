@@ -209,6 +209,35 @@ CUdGEL listens on every MIDI input (USB, DIN, Bluetooth) and every channel.
 - **Clock:** send MIDI clock and CUdGEL follows it. Every step waits for its clock pulse, and TEMPO changes to the incoming tempo (the delay and LFOs follow it too). Swing still works. Half a second after the clock stops, CUdGEL goes back to its own TEMPO.
 - **Program Change 0 to 15** picks pattern 1 to 16. While playing, the change waits for the end of the bar, like picking a pattern on the panel.
 
+## Playing with a second FM-1 (the link)
+
+<img src="screens/link.png" width="240" alt="The GLOBAL page with LINKED at the top">
+
+CUdGEL can be the main box for a second FM-1 that runs [IKLwA](https://github.com/voxmnemonic/iklwa-fm1), over Bluetooth. No cable.
+1. Switch both on, and disconnect IKLwA from any phone or computer: it takes one Bluetooth connection at a time.
+2. On CUdGEL hold **EDIT** and press **GLO**. It says LINK: WAITING while it looks, then LINKED. This can take half a minute. The GLOBAL page shows it too.
+3. Press PLAY on CUdGEL.
+
+EDIT + GLO again turns it off. The link is off every time CUdGEL starts. While it is on, phones and computers can't find CUdGEL over Bluetooth; its USB port works as always. If the two lose each other, CUdGEL keeps looking, and IKLwA joins again at the next 4-bar line.
+
+What it sends, all on MIDI channel 10 where a channel applies:
+
+| Message | When |
+|---|---|
+| **Clock**, 24 a beat | All the time, also while stopped. It never swings, and it stays locked to the steps |
+| **Start** and **Stop** | With PLAY. A link made while CUdGEL is playing starts the other one at the next 4-bar line |
+| **Program Change 0 to 15** | The pattern: right before Start, and as soon as you pick another one. In a song, halfway through the last bar before the change. The other one should change at the end of its bar |
+| **Notes 36 to 43** | Every hit of tracks 1 to 8 (KICK is 36), with its velocity: use them to duck. Muted tracks send nothing |
+| **CC 102 to 105** | SWARM, RELAPSE, RUPTURE and POSSESSED: 127 on, 0 off |
+| **CC 107** | While connecting: "are you IKLwA?". It answers with CC 108. Other FM-1s are let go |
+| **CC 106** | Every 4.5 seconds, whose line it is when the characters talk: the line times 2, plus 1 if it is IKLwA's |
+
+<img src="screens/talk.png" width="240" alt="HOME while linked: the Magic Maker says SISTER. I KNOW YOUR REVERB.">
+
+**They talk.** When the other FM-1 runs [IKLwA](https://github.com/voxmnemonic/iklwa-fm1), the Magic Maker and She Who Weeps hold a conversation, a line at a time in turn. Open HOME on both to watch: whoever is listening looks aside and shows three dots.
+
+MIDI that comes into CUdGEL is not passed on. If CUdGEL follows an incoming clock, the link follows it too.
+
 ## Secrets
 
 Hold all three performance keys (9, 10 and 11) at the same time. Try pattern 13. Set the tempo to 66. Leave it stopped for two minutes.

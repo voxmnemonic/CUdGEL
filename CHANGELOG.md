@@ -7,6 +7,9 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- **Link:** hold EDIT and press GLO to play with a second FM-1 running IKLwA, over Bluetooth. CUdGEL finds it by itself and sends MIDI clock, Start and Stop, the pattern number ahead of each change (so IKLwA changes on the same bar), every drum hit as a note for sidechain ducking, and the performance moves. It is off at every start-up.
+- While linked to an FM-1 with IKLwA, the Magic Maker and IKLwA's She Who Weeps talk to each other, taking turns.
+
 ## v1.3.0
 
 - **TEETH**, a new sound for STMP that plays its own rhythm: one hit sets off about three seconds of metallic chattering in random bursts and gaps, never twice the same. Turn NZ.TYPE on STMP's NOISE page all the way up. It brings its own sound, and turning back down brings yours back.

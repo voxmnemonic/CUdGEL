@@ -193,6 +193,9 @@ static int project_info(unsigned slot, char name[13])
     return 1;
 }
 
+/* ---------------- The link: a second FM-1 over Bluetooth ---------------- */
+#include "velvet/fm1_ble_link.h"
+
 /* ---------------- MIDI (routing task) ----------------
  * Notes 36..43 on any channel play tracks 1..8. Start/Continue/Stop and MMC
  * drive the transport. MIDI clock: the steps follow it (24 a beat, one step
@@ -218,6 +221,7 @@ void vs_device_midi(const uint8_t *m, size_t n)
     }
     if (status == 0xfa || status == 0xfb) { clk_ph = 0; vs_transport(1); return; }
     if (status == 0xfc) { vs_transport(0); return; }
+    if (status == 0xb9 && n >= 3 && m[1] == 108) { bl_sister = 1; return; }
     if ((status & 0xf0) == 0xc0 && n >= 2) { vs_pattern_select(m[1]); return; }
     if ((status & 0xf0) == 0x90 && n >= 3 && m[2]) {
         unsigned note = m[1];
@@ -231,6 +235,12 @@ void groove_screen_mmc(unsigned command)
     else if (command == 2 || command == 3) vs_transport(1); /* play / deferred play */
 }
 void groove_screen_tap(uint32_t now) { (void)now; }
+
+static int link_switch(int toggle)          /* 0 off, 1 looking for the other FM-1, 2 linked */
+{
+    if (toggle) bl.want ^= 1u;
+    return bl.want ? 1 + bl.run : 0;
+}
 
 /* ---------------- Boot progress stripes ----------------
  * Diagnostics until the first frame is on screen: one 8-pixel stripe per
@@ -364,7 +374,7 @@ void groove_screen_init(void)
     progress(1, 0xFC00);                       /* orange */
     storage_load();
     progress(2, 0xFFE0);                       /* yellow */
-    static const struct vs_ui_hooks hooks = { storage_save, project_save, project_load, project_erase, project_info };
+    static const struct vs_ui_hooks hooks = { storage_save, project_save, project_load, project_erase, project_info, link_switch };
     vs_ui_init(&hooks);
     progress(3, 0x07E0);                       /* green */
     struct fm1_audio_stats a;
@@ -397,6 +407,7 @@ void groove_screen_control(void)
         note[n++] = (char)('0' + level % 10); note[n] = 0;
         vs_ui_notice(note, now, 900);
     }
+    bl_task(now);
     vs_ui_update(&in, now);
     leds_update();
     health_check(now);

@@ -33,6 +33,7 @@ static uint32_t host_ms;
 uint32_t fm1_millis(void) { return host_ms += 50; }
 void fm1_audio_stats_read(struct fm1_audio_stats *s) { memset(s, 0, sizeof *s); }
 /* Bluetooth API: only referenced (SDK link contract), never called here */
+int fm1_midi_send_port(unsigned p, const uint8_t *m, size_t n) { (void)p; (void)m; (void)n; return 0; }
 int fm1_ble_set_role(enum fm1_ble_role r) { (void)r; return 0; }
 int fm1_ble_scan(void) { return 0; }
 int fm1_ble_connect(unsigned i) { (void)i; return 0; }

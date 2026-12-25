@@ -47,12 +47,14 @@ static int f_slot_info(unsigned i, char name[13])
     memcpy(name, slot[i].name, 12); name[12] = 0; return 1;
 }
 
+static int link_state; static int f_link(int go) { if (go) link_state = 2; return link_state; }
+
 int main(void)
 {
     vs_engine_init();
     used[0] = 1; slot[0] = *vs_state();
     used[1] = 1; slot[1] = *vs_state(); memcpy(slot[1].name, "MY FIRST JAM", 12);
-    struct vs_ui_hooks h = { f_save, f_slot_save, f_slot_load, f_slot_erase, f_slot_info };
+    struct vs_ui_hooks h = { f_save, f_slot_save, f_slot_load, f_slot_erase, f_slot_info, f_link };
     vs_ui_init(&h);
     in.knob = 600; in.battery = 630;       /* a nearly full battery */
     step();
@@ -89,6 +91,11 @@ int main(void)
     key(black_keys[9]); tick_ms(1500); shot("punch");
     tap(VS_B_SEQ);
     tap(VS_B_HOME); tick_ms(2000); shot("home");
+    in.buttons |= 1u << VS_B_EDIT; step(); tap(VS_B_GLO);           /* EDIT + GLO: the link */
+    in.buttons &= ~(1u << VS_B_EDIT); step();
+    tap(VS_B_GLO); tick_ms(2000); shot("link");
+    tap(VS_B_HOME); link_state = 1; step(); while (now % 11000u > 6000u) tick_ms(90);
+    link_state = 2; step(); tick_ms(900); shot("talk");             /* a new link: his greeting */
     puts("doc screens written");
     return 0;
 }

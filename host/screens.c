@@ -41,12 +41,14 @@ static int fake_slot_info(unsigned i, char name[13])
     name[12] = 0; return 1;
 }
 
+static int link_on; static int fake_link(int go) { link_on ^= go; return link_on * 2; }
+
 int main(void)
 {
     vs_engine_init();
     fake_used[0] = 1; fake_slot[0] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[0].name[k] = "GRINDER     "[k];
     fake_used[7] = 1; fake_slot[7] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[7].name[k] = "RUST CHAPEL "[k];
-    struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info };
+    struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info, fake_link };
     vs_ui_init(&h);
     in.knob = 600; in.battery = 600;     /* about 3 of 4 bars */
     step();
@@ -180,6 +182,13 @@ int main(void)
         if (vs_state()->song_len != before + 1 || !vs_state()->song_on) { printf("FAIL: SONG page add / mode\n"); return 1; } }
     tick_ms(300); dump("song");
     press_button(VS_B_GLO);
+    /* EDIT + GLO: the link on and off, the page and the keyboard left alone */
+    press_button(VS_B_SEQ); in.buttons = 1u << VS_B_EDIT; step(); vs_ui_draw(now); dump("edit_help");
+    press_button(VS_B_GLO); int was = link_on; tick_ms(60); dump("linked");
+    press_button(VS_B_GLO); in.buttons = 0; step();
+    {   uint8_t led[41]; vs_ui_leds(led);
+        if (!was || link_on || led[VS_B_GLO] || led[VS_B_EDIT]) { printf("FAIL: EDIT + GLO switches the link\n"); return 1; } }
+    press_button(VS_B_GLO); if (link_on) { printf("FAIL: GLO alone leaves the link\n"); return 1; }
     /* Audition: stopped, a track key on a sound page plays the track; on the grid it only selects */
     {   uint8_t led[41]; vs_ui_leds(led); if (led[VS_B_REC]) press_button(VS_B_REC);
         if (vs_running()) press_button(VS_B_PLAY);

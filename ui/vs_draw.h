@@ -344,7 +344,7 @@ static void draw_seq(uint32_t now)
     knob_card(now);
     {   /* EDIT, ARP or a step held: what it does with the others */
         const char *l1 = 0, *l2 = 0;
-        if (ui.prev_buttons >> VS_B_EDIT & 1u) { l1 = "EDIT +  OCT-: CLEAR TRACK"; l2 = "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE"; }
+        if (ui.prev_buttons >> VS_B_EDIT & 1u) { l1 = "EDIT +  OCT-: CLEAR TRACK  GLO: LINK"; l2 = "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE"; }
         else if (ui.prev_buttons >> VS_B_ARP & 1u) { l1 = "ARP +  STEP: RATCHET"; l2 = "BLACK KEY: SOLO (AGAIN: UNSOLO)"; }
         else if (ui.hold_key >= 0) { l1 = "TAP OTHER STEPS: PASTE THIS ONE"; l2 = "KNOBS: LOCK  K4: NOTE"; }
         if (l1) {
@@ -386,6 +386,7 @@ static void bottom_mm(uint32_t now, int hint_k)
     if (ui.live || ui.keys || ((int32_t)(ui.notice_until - now) > 0 && ui.notice[0])) { bottom(now, ui.keys ? "REC + PLAY: RECORD  LFO: ACCENT" : ""); return; }
     int speaking;
     const char *say = usher_say(now, &speaking);
+    if (say == his_talk()) { bottom(now, say); return; }         /* talking: each line stands still */
     char line[80]; int n = 0;
     for (const char *p = say; *p && n < 78; ++p) line[n++] = *p == '\n' ? ' ' : *p;
     line[n] = 0;
@@ -397,13 +398,14 @@ static void bottom_mm(uint32_t now, int hint_k)
 }
 
 /* The Magic Maker's crying eyes, at the right end of a black banner from y0
- * to y1: they look about, shake when shaken, and their tears stay inside. */
+ * to y1: they look about (aside, at her, while IKLwA's character talks),
+ * shake when shaken, and their tears stay inside. */
 static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
 {
     for (int e = 0; e < 2; ++e) {
         int ex = x0 + e * 24 + (shake ? (int)(vs_gfx_rand() % 3u) - 1 : 0), ey = y0 + 6;
         vs_gfx_rect(ex, ey, 18, 9, BG);
-        int px = ex + 6 + (int)((now / 900u + (unsigned)e) % 5u) - 1;
+        int px = talk_turn() == 2 ? ex + 12 : ex + 6 + (int)((now / 900u + (unsigned)e) % 5u) - 1;
         if ((now % 4700u) < 120u) vs_gfx_rect(ex, ey, 18, 9, INK), vs_gfx_rect(ex, ey + 4, 18, 2, BG);   /* a blink */
         else vs_gfx_rect(px, ey + 2, 5, 5, INK);
         int room = y1 - (ey + 9), tear = 4 + (int)((now / 60u + (unsigned)e * 7u) % (unsigned)(room > 6 ? room - 3 : 3));
@@ -502,6 +504,7 @@ static void draw_glo(uint32_t now)
     if (vs_pattern_pending() != 0xff && ((now / 200) & 1)) scopy(r[3].value, "--", sizeof r[3].value);
     char hd[20] = "GLOBAL";                      /* the raw battery reading, for calibrating the icon */
     if (ui.bat16) { char n[6]; scopy(hd, "GLOBAL  BATT ", sizeof hd); sint(n, ui.bat16 / 16, 1); scat(hd, n, sizeof hd); }
+    if (ui.link) scopy(hd, ui.link == 2 ? "LINKED" : "LINK: WAITING", sizeof hd);
     category(hd, "GLOBAL", 0, 1, r, -2, now);
 }
 
@@ -795,7 +798,8 @@ static const char *home_line(uint32_t now)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (vs_state()->current == 12) return "NOT THIS ONE.";
     if (vs_state()->mparam[VS_M_TEMPO] == 66) return "THE ROOM HAS CHANGED.";
-    if (!vs_running() && now - ui.stopped_at > 120000u) return "Z Z Z";
+    if (asleep(now)) return "Z Z Z";
+    if (his_talk()) return his_talk();
     return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
 
@@ -917,6 +921,7 @@ static void draw_home(uint32_t now)
     const uint8_t *mp = vs_state()->mparam;
     int rage = mp[VS_M_DRIVE] + mp[VS_M_BITS] + mp[VS_M_SHAPE];   /* BLuDGEON: 0..381, he takes it badly */
     peak += rage / 2;
+    if (talk_turn() == 1 && now - ui.cue_at < 2200u) peak += 90 + (int)(now / 110u * 5u % 7u) * 22;   /* he talks: the static surges */
     const int cx = VS_W / 2, top_y = 8;
     int g = kick / 64;                                             /* 0..3: the hood swells */
     int sway = (int)(now / 8u) + (hit_flash(1, now) ? 40 : 0);    /* snares jolt the folds */
@@ -950,15 +955,14 @@ static void draw_home(uint32_t now)
     if (ui.possessed) { form = 1; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
     if (form >= 0) other_face(form, cx, fy, top_y, now);
     /* his eyes */
-    int asleep = !vs_running() && now - ui.stopped_at > 120000u;
     if (form < 0 && vs_state()->current != 12) {                   /* pattern 13: turned away */
         int ey = top_y + 64;
         for (int e = 0; e < 2; ++e) {
             int ex = e ? cx + 10 : cx - 26;
-            if (asleep || (now % 5200u) < 130u) { vs_gfx_rect(ex, ey + 3, 16, 2, BG); continue; }
+            if (asleep(now) || (now % 5200u) < 130u) { vs_gfx_rect(ex, ey + 3, 16, 2, BG); continue; }
             if (kick > 150) { vs_gfx_rect(ex - 3, ey - 3, 22, 14, BG); vs_gfx_rect(ex - 1, ey - 1, 18, 10, INK); }
             vs_gfx_rect(ex, ey, 16, 8, BG);
-            if (!ui.possessed) vs_gfx_rect(ex + 6, ey + 2, 4, 4, INK);
+            if (!ui.possessed) vs_gfx_rect(ex + (talk_turn() == 2 ? 12 : 6), ey + 2, 4, 4, INK);   /* aside: he listens to her */
             const int len = 48;
             int pos = (int)((now / 30u * (unsigned)(2 + peak / 64) / 2u + (unsigned)e * 17u) % (unsigned)len);
             vs_gfx_rect(ex + 7, ey + 8, 2, len, BG);

@@ -167,6 +167,17 @@ unsigned vs_track_activity(unsigned track);        /* 0..255 envelope for meters
 unsigned vs_track_hits(unsigned track);            /* counts triggers (wraps at 256): a change = a new hit */
 unsigned vs_output_peak(void);                     /* 0..255 */
 
+/* --- The link: what a second FM-1 on the USB port needs to play along ---
+ * While it is on, vs_render queues USB-MIDI event packets: MIDI clock, Start
+ * and Stop, and on channel 10 the pattern (Program Change), every hit (notes
+ * 36..43), the performance moves (CC 102..105) and whose line it is when the
+ * two characters talk (CC 106, from vs_link_cue). peek copies up to max
+ * packets without taking them; done takes n. MIDI that comes in is not sent on. */
+void vs_link(int on);                                  /* control context; empties the queue */
+void vs_link_cue(unsigned v);                          /* control context; 0..127, goes out with the next block */
+VS_AUDIO_CODE unsigned vs_link_peek(uint32_t *out, unsigned max);
+VS_AUDIO_CODE void vs_link_done(unsigned n);
+
 /* --- Audio context --- */
 VS_AUDIO_CODE void vs_render(int32_t *out_q23, unsigned frames); /* interleaved L/R */
 

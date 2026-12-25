@@ -9,6 +9,7 @@ ui/         vs_ui.[ch]           panel logic: buttons, keys, knobs, pages
             vs_draw.h            every screen
             vs_gfx.[ch]          240x240 framebuffer, font, palette
 firmware/   screen.c             FM-1 glue: flash storage, LCD, LEDs, MIDI
+            fm1_ble_link.h       the link: finds a second FM-1 over Bluetooth MIDI
 host/                            tests that run on a PC
 web/                             browser preview (same C code, WebAssembly)
 tools/      assemble_firmware.sh fm1_open (pinned) + these sources + patches
@@ -118,6 +119,7 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
   A save is four sectors: three in its slot and a fourth further on (`VS_REST`), so slots from older versions stay where they were.
 - **A sound for every pattern:** `param`, `mparam`, `lfo` and `fx_on` in `struct vs_state` are the sound in use, and `kit[]` holds every pattern's. The control loop works out the next pattern's coefficients ahead of time (`vs_lfo_tick`), the audio side takes them on the pattern's first step (`kit_flip`), and the control loop then moves the settings. Tempo, swing, key and scale are the project's.
 - **What the stock firmware loses:** `tools/assemble_firmware.sh` cuts its project editor, DX7 voice import and sample bank, which never play here. That is about 4 KB of flash.
+- **The link** (`firmware/fm1_ble_link.h`) runs in the control loop on the SDK's Bluetooth calls. Every FM-1 has the same Bluetooth name, so it asks each one who it is. `host/link_test.c` runs it against a model of those calls (`host/ble_model.h`), which shows the logic, not the radio.
 - **Update identity:** `FM-1_84XYYZZ`, from `VERSION` (see "Cutting a release"). Don't reuse fm1_open's `FM-1_80000NN`.
 
 ## Maintenance workflow
