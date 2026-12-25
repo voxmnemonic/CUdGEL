@@ -175,6 +175,11 @@ What it sends, all on MIDI channel 10 where a channel applies:
 | **Program Change 0 to 15** | The pattern: right before Start, and as soon as you pick another one. In a song, halfway through the last bar before the change. The other one should change at the end of its bar |
 | **Notes 36 to 43** | Every hit of tracks 1 to 8 (KICK is 36), with its velocity: use them to duck. Muted tracks send nothing |
 | **CC 102 to 105** | SWARM, RELAPSE, RUPTURE and POSSESSED: 127 on, 0 off |
+| **CC 106** | Every 4.5 seconds, whose line it is when the characters talk: the line times 2, plus 1 if it is IKLwA's |
+
+<img src="screens/talk.png" width="240" alt="HOME while linked: the Magic Maker says SISTER. I KNOW YOUR REVERB.">
+
+**They talk.** When the other FM-1 runs [IKLwA](https://github.com/voxmnemonic/iklwa-fm1), the Magic Maker and She Who Weeps hold a conversation, a line at a time in turn. Open HOME on both to watch: whoever is listening looks aside and shows three dots. CUdGEL can't tell what is on the cable, so he talks to any other instrument too, and it doesn't answer.
 
 MIDI that comes into CUdGEL is not passed on. If CUdGEL follows an incoming clock, the link follows it too.
 

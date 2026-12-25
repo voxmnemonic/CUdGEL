@@ -1109,6 +1109,7 @@ static uint32_t link_q[LINK_N];
 static volatile uint8_t link_w, link_r, link_on;
 static uint8_t link_run, link_n, link_pc, link_held, link_quiet, link_perf;   /* link_n: clocks sent this pair */
 static int32_t link_wait;                               /* samples to the next clock */
+static volatile uint8_t link_cue;                       /* a cue to send + 1, 0: none */
 
 VS_RARE void link_put(uint32_t status, uint32_t a, uint32_t b)
 {
@@ -1158,12 +1159,14 @@ VS_RARE void link_block(void)                           /* once a block: Stop, t
     x = (x & 7u) | (x >> 1 & 8u);                       /* SWARM, RELAPSE, RUPTURE, POSSESSED */
     for (unsigned i = 0; i < 4; ++i) if ((x ^ link_perf) >> i & 1u) link_put(0xb9, 102u + i, x >> i & 1u ? 127u : 0u);
     link_perf = (uint8_t)x;
+    if (link_cue) { link_put(0xb9, 106, link_cue - 1u); link_cue = 0; }
 }
+VS_CTRL void vs_link_cue(unsigned v) { link_cue = (uint8_t)((v & 127u) + 1u); }
 VS_CTRL void vs_link(int on)
 {
     link_on = 0;
     __asm__ volatile("" ::: "memory");
-    link_r = link_w; link_run = link_held = link_perf = 0; link_pc = 0xff; link_n = 12; link_wait = 0;
+    link_r = link_w; link_run = link_held = link_perf = 0; link_pc = 0xff; link_n = 12; link_wait = 0; link_cue = 0;
     __asm__ volatile("" ::: "memory");
     link_on = (uint8_t)on;
 }
