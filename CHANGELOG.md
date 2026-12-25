@@ -14,6 +14,7 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - Every pattern has its own sound: all eight tracks, their LFOs, the mixer and the effects. Everything changes at once on the pattern's first step, and EDIT + OCT+ copies the sound along with the pattern. Tempo, swing, key, scale and mutes stay with the project. Your projects still load and sound the same: each pattern starts with the project's sound. Saves are v13; an older CUdGEL can't load projects saved from this one on.
 - The FM-1 no longer takes sample uploads, stock projects or DX7 voices from the M-VAVE workbench. CUdGEL never played them, and a sample upload would have erased your saves. Installing firmware works as before.
 - LFOs and sound locks keep running while the FILES page is open.
+- The guides cover every feature: a first five minutes, every knob on every page, all the button combos, the SELECT, ALGORITHM and PRESETS knobs, and what to expect when updating.
 
 ## v1.2.0
 
@@ -21,6 +22,8 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - The sound (ENV) and FX banners show which page you are on as a number (4/9) instead of dots, so long names like FILTER and REVERB no longer run into them.
 
 ## v1.1.0
+
+Not released on its own: v1.2.0 includes all of this.
 
 - The FM-1 now identifies itself as CUdGEL (update identity `FM-1_8410100`) instead of as M-VAVE's stock open firmware, so flashing tools can tell them apart. The boot screen shows the version.
 - NEW PROJECT starts from a clean kit: no effect sends, ducking, crush or master dirt, light soft drive, a plain two-saw 2OSC and a gentler BASS.

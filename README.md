@@ -9,6 +9,8 @@ chorus / delay / gated reverb, and a black-on-red screen that shows one
 thing at a time in type big enough to read on the FM-1's little display.
 Built on M-VAVE's official open SDK (fm1_open V14).
 
+<img src="docs/screens/grid.png" width="200" alt="The grid: one track and its 16 steps"> <img src="docs/screens/sound.png" width="200" alt="The BASS filter page with its live picture"> <img src="docs/screens/punch.png" width="200" alt="The punch-in lane"> <img src="docs/screens/home.png" width="200" alt="The Magic Maker on the HOME screen">
+
 [![Latest release](https://img.shields.io/github/v/release/voxmnemonic/CUdGEL?include_prereleases&label=latest%20firmware&color=eb1e28)](https://github.com/voxmnemonic/CUdGEL/releases/latest)
 [![Build firmware](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE.md)
@@ -29,6 +31,26 @@ Built on M-VAVE's official open SDK (fm1_open V14).
 > every FM-1 hardware revision**. Back up your FM-1 before you flash (M-Flasher
 > does this in one click, below) and keep M-VAVE's stock firmware handy.
 > Flashing custom firmware is at your own risk.
+
+## New since v1.0.0
+
+All of this is in the [latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest). The links go to the instructions.
+
+**v1.3.0**
+
+- **[A sound for every pattern](docs/HOW-TO-PLAY.md#a-sound-for-every-pattern):** all eight tracks, their LFOs, the mixer and the effects belong to the pattern and change with it.
+- **[TEETH](docs/HOW-TO-PLAY.md#teeth):** a STMP sound that plays its own rhythm. One hit sets off about three seconds of metallic chattering, never twice the same.
+
+**v1.1.0 and v1.2.0**
+
+- **[Punch-in lane](docs/HOW-TO-PLAY.md#the-punch-in-lane):** tap SEQ on the grid to sequence SWARM, RELAPSE and RUPTURE, one bar per pattern.
+- **[MIDI clock](docs/HOW-TO-PLAY.md#midi):** CUdGEL follows incoming clock step for step, and Program Change picks the pattern.
+- **[Live pictures](docs/HOW-TO-PLAY.md#shaping-sounds-env):** every sound and effect page draws what its four knobs are doing.
+- **Faster page turning:** SELECT goes through the sound and effect pages, and the banner shows where you are (3/9).
+- **[A clean start](docs/HOW-TO-PLAY.md#saving-save):** NEW PROJECT gives you a dry kit without the heavy distortion.
+- **Its own identity:** the boot screen shows the version, and flashing tools can tell CUdGEL from M-VAVE's firmware.
+
+Already on CUdGEL? See [updating](docs/INSTALL.md#updating-to-a-newer-cudgel). Every change is in the [changelog](CHANGELOG.md).
 
 ## Install it with M-Flasher
 
@@ -52,7 +74,7 @@ write. It's unofficial and not made by M-VAVE.
    click **REVIEW & FLASH**, check the summary, then **WRITE … SECTORS**.
    Don't unplug until it says it's done.
 7. **Restart:** unplug the FM-1, power it off and on. When the boot title bleeds
-   away, you're in. Press **PLAY**.
+   away, you're in. Press **PLAY**, then try the [first five minutes](docs/HOW-TO-PLAY.md#first-five-minutes).
 
 Step-by-step with troubleshooting: **[docs/INSTALL.md](docs/INSTALL.md)**.
 
@@ -71,11 +93,13 @@ reach it.
   - Drums are FM voices with pitch sweep, noise layer, click, and six distortion types (SOFT, HARD, FOLD, RECT, FUZZ, RASP) plus bitcrush.
   - **BASS** is a small subtractive synth: wave, resonant filter with its own envelope, amp envelope.
   - **2OSC** is a two-oscillator synth with a wavefolder.
+  - **STMP** can switch to **TEETH**, which chatters on by itself in random bursts.
 - **Sequencer:** 16 patterns, each with its own sound and effects that change with it, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
 - **Effects:** chorus, ping-pong delay, gated reverb, master distortion.
+- **Live pictures** on every sound and effect page that follow the knobs as you turn them.
 - **Two tempo-synced LFOs per track**, on any sound setting, five shapes.
 - **BLuDGEON** on the HOME screen: three knobs (drive, crush, snarl) that distort the whole mix while the Magic Maker tears apart.
-- **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat); a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
+- **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), held by hand or sequenced from a punch-in lane in each pattern; a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
 - **Song mode** (up to 64 entries) and **16 named project slots**.
 - **MIDI in:** follows MIDI clock; Start / Continue / Stop drive the transport; Program Change 0–15 picks the pattern; notes 36–43 play tracks 1–8.
 - **Demo project IRON LITURGY:** industrial EBM at 90 BPM in E phrygian. 8 patterns that show off locks, ratchets, polymeter, 2OSC and LFOs (IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING, LAST RITES), plus a song. NEW PROJECT starts empty, with a clean, dry kit.

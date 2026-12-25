@@ -14,8 +14,13 @@ web/                             browser preview (same C code, WebAssembly)
 tools/      assemble_firmware.sh fm1_open (pinned) + these sources + patches
             run_tests.sh         all host checks
             build_web.sh         browser preview
+            doc_screens.sh       the player's guide's pictures
+            gen_tables.py        lookup tables
 docs/       HOW-TO-PLAY.md       the player's guide
             INSTALL.md           flashing with M-Flasher
+VERSION                          the version number, set only here
+CHANGELOG.md                     player-facing changes, used as release notes
+fmhub.json                       the listing for the FM-1 firmware hub
 ```
 
 ## CI (`.github/workflows/build.yml`)
@@ -94,7 +99,7 @@ cd build/fm1-cudgel
 `assemble_firmware.sh` clones fm1_open at commit `4c7496d` (V14), adds the
 engine and UI under `app/velvet/`, replaces `app/screen.c`, routes audio and
 MIDI to CUdGEL, replaces the unused DX7 factory bank with one blank voice, and
-sets the version string to `V01`. The stock update protocol (`transfer.c`)
+sets the version and update identity from `VERSION`. The stock update protocol (`transfer.c`)
 stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 
 ## Tests and preview

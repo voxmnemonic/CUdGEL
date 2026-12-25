@@ -53,9 +53,9 @@ before each write, but keep your own named copy somewhere safe.
 3. Click **WRITE … SECTORS**. Leave the cable alone until it finishes.
 4. Unplug the FM-1, then power it off and on.
 
-You should see the CUdGEL title bleed away, then the grid. Press
-**PLAY** to hear the demo pattern, and see [HOW-TO-PLAY.md](HOW-TO-PLAY.md)
-for everything else.
+You should see the CUdGEL title with the version under it, then a few lines of
+text, then the grid (any key skips ahead). Press **PLAY** to hear the demo
+pattern, then follow the [first five minutes](HOW-TO-PLAY.md#first-five-minutes).
 
 ## Updating to a newer CUdGEL
 
@@ -63,6 +63,11 @@ Same as step 5 with the new `.fwsc`. CUdGEL's own saves live outside
 the firmware area, so your projects usually survive an update; saves from
 older versions are loaded and upgraded. Release notes say when that isn't
 the case. Saving a fresh backup first never hurts.
+
+- **Save your project first.** Nothing autosaves, so press SAVE, check the right slot is picked, and press SAVE again before you flash.
+- **Check it worked:** the boot screen shows the version, e.g. `v1.3.0`. (v1.0.0 didn't show one.)
+- **Older projects still load and sound the same.** What they didn't have yet starts empty (the punch-in lane) or the same everywhere (each pattern starts with the project's one sound).
+- **Going back to an older version:** it can't read projects saved by a newer one and shows those slots as empty. v1.2.0 can't read v1.3.0 projects, and v1.0.0 can't read projects from either. Make a full backup before you update if you might want to go back.
 
 ## Going back to stock
 
