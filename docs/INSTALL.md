@@ -65,9 +65,9 @@ older versions are loaded and upgraded. Release notes say when that isn't
 the case. Saving a fresh backup first never hurts.
 
 - **Save your project first.** Nothing autosaves, so press SAVE, check the right slot is picked, and press SAVE again before you flash.
-- **Check it worked:** the boot screen shows the version, e.g. `v1.2.0`. (v1.0.0 didn't show one.)
+- **Check it worked:** the boot screen shows the version, e.g. `v1.3.0`. (v1.0.0 didn't show one.)
 - **Older projects still load and sound the same.** What they didn't have yet starts empty (the punch-in lane) or the same everywhere (each pattern starts with the project's one sound).
-- **Going back to an older version:** it can't read projects saved by a newer one and shows those slots as empty. That goes for v1.0.0 with v1.2.0 projects, and for v1.2.0 with projects from any later build. Make a full backup before you update if you might want to go back.
+- **Going back to an older version:** it can't read projects saved by a newer one and shows those slots as empty. v1.2.0 can't read v1.3.0 projects, and v1.0.0 can't read projects from either. Make a full backup before you update if you might want to go back.
 
 ## Going back to stock
 

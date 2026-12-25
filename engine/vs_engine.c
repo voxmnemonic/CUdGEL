@@ -183,7 +183,7 @@ struct vs_coef {
     int32_t click, punch, vary, accent, sub, snap;                 /* Q24 */
     int32_t index, fdbk;                                           /* Q24 turns */
     int32_t noise;                                                 /* Q24 */
-    int nz_hp, nz_type, hold, gate, choke;
+    int nz_hp, nz_type, hold, gate, choke, teeth;
     int32_t svf_a1, svf_a2, svf_a3;                                /* Q28 */
     struct vs_dirt d;
     int32_t cho, dly, vrb, duck, level, pan_l, pan_r;              /* Q24 */
@@ -205,7 +205,7 @@ struct vs_voice {
     int32_t gain;                                                  /* Q24 */
     uint32_t drive_boost, pitch_mul;                               /* Q16 */
     int crush_n, gate_left, hold_left;
-    int ratchet_left, ratchet_every, ratchet_count, ratchet_vel, note;
+    int ratchet_left, ratchet_every, ratchet_count, ratchet_vel, note, teeth;   /* teeth: this hit is TEETH */
     const struct vs_coef *vc;                                      /* the sound this hit plays with */
     uint32_t rng;                                                  /* its own white-noise generator */
     int32_t fenv, fbump;                                           /* filter env Q30, accent bump Q16 */
@@ -470,10 +470,11 @@ VS_CTRL static int key_shift(int tune, unsigned t)
     int off = (int)((tune_semi(tune) + 4 + 12 - k) % 12);    /* semitones down... */
     return off > tune_semi(tune) ? off - 12 : off;            /* ...or up, at the very bottom */
 }
+VS_CTRL static void apply_sound(void);
 VS_CTRL unsigned vs_key_step(int d)
 {
     unsigned k = st.mparam[VS_M_LENGTH] < 12 ? st.mparam[VS_M_LENGTH] : 12;
-    if (d) { k = (k + (d > 0 ? 1u : 12u)) % 13u; st.mparam[VS_M_LENGTH] = (uint8_t)k; vs_engine_apply_all(); }
+    if (d) { k = (k + (d > 0 ? 1u : 12u)) % 13u; st.mparam[VS_M_LENGTH] = (uint8_t)k; apply_sound(); }
     return k;
 }
 /* TUNE up or down an octave (12 semitones) */
@@ -540,7 +541,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->fmmul = tab_dec_d_q30[p[VS_FMDEC]];
     c->fdbk = p[VS_FDBK] * 33641;                          /* 1.6 rad max, in turns */
     c->noise = p[VS_NOISE] * p[VS_NOISE] * 1040;
-    c->nz_type = (p[VS_NZTYPE] * VS_NNOISE) >> 7;
+    c->teeth = t == VS_TEETH_T && p[VS_NZTYPE] == VS_TEETH;
+    c->nz_type = c->teeth ? VS_N_METAL : (p[VS_NZTYPE] * VS_NNOISE) >> 7;
     c->nzmul = tab_dec_d_q30[p[VS_NZDEC]];
     c->nz_a = tab_nz_a_q30[p[VS_NZTONE]];
     c->nz_hp = p[VS_NZTONE] >= 64;
@@ -1006,7 +1008,21 @@ VS_CTRL void vs_lfo_tick(uint32_t now)
     kit_ready = (uint8_t)q;
 }
 
+/* TEETH (STMP's NZ.TYPE, one past RING): one hit chatters on by itself, see
+ * voice_trigger. It comes with its own sound: turning into it and out of it
+ * swaps the track's settings with these, so STMP's own sound comes back.
+ * Each pattern keeps its own, in RAM only. */
+static const uint8_t teeth_patch[VS_NPARAM] = {
+    88, 24, 0, 10,   0, 0, 70, 20,   88, 82, 20, 30,   60, VS_TEETH, 18, 110,   95, 100, 64, 0,
+    45, 40, 20, 64,   45, 0, 125, 127,   0, 25, 30, 0,   127, 64, 0, 0 };
+static uint8_t teeth_alt[VS_PATTERNS][VS_NPARAM];     /* the sound not in use */
+
 VS_CTRL void vs_engine_apply_all(void)
+{
+    for (unsigned q = 0; q < VS_PATTERNS; ++q) copy(teeth_alt[q], teeth_patch, VS_NPARAM);   /* another project */
+    apply_sound();
+}
+VS_CTRL static void apply_sound(void)
 {
     kit_ready = 0xff; kit_live = kit_now = st.current;
     scale_build();
@@ -1018,6 +1034,7 @@ VS_CTRL void vs_pattern_copy(unsigned to)
     const unsigned q = st.current;
     copy(&st.pattern[to], &st.pattern[q], sizeof st.pattern[to]);
     copy(st.lock[to], st.lock[q], sizeof st.lock[to]); copy(st.punch[to], st.punch[q], sizeof st.punch[to]);
+    copy(teeth_alt[to], teeth_alt[q], VS_NPARAM);
     if (q == kit_live) kit_put(&st, to); else copy(&st.kit[to], &st.kit[q], sizeof st.kit[to]);
 }
 unsigned vs_pattern_live(void) { return kit_live; }
@@ -1059,7 +1076,16 @@ VS_CTRL static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi 
 VS_CTRL void vs_param_set(unsigned t, unsigned p, int v)
 {
     if (t >= VS_TRACKS || p >= VS_NPARAM) return;
-    st.param[t][p] = (uint8_t)clampi(v, 0, 127);
+    v = clampi(v, 0, 127);
+    if (t == VS_TEETH_T && p == VS_NZTYPE) {
+        if (v == 127) v = VS_TEETH;
+        uint8_t *a = st.param[t], *b = teeth_alt[kit_live];
+        if ((v == VS_TEETH) != (a[p] == VS_TEETH)) {
+            for (unsigned k = 0; k < VS_NPARAM; ++k) { uint8_t x = a[k]; a[k] = b[k]; b[k] = x; }
+            if (v != VS_TEETH && a[p] != VS_TEETH) v = a[p];   /* back to the type it had */
+        }
+    }
+    st.param[t][p] = (uint8_t)v;
     recompute_track(t);
 }
 
@@ -1202,6 +1228,18 @@ VS_RARE void voice_trigger(unsigned t, unsigned vel, int accent_step, unsigned n
             if (o != t && coef[o].choke == c->choke) voice[o].fade = FADE_Q30;
     }
     v->astage = 0; v->live = 0;
+    v->teeth = c->teeth;
+    if (c->teeth) {
+        /* TEETH: the hits after this one come by themselves, as a ratchet with a
+         * gap (mostly 10-33 ms, now and then 60-245 ms), pitch and level of its
+         * own each time. MUTE ends it. */
+        static const uint8_t pitch[5] VS_AUDIO_DATA = { 64, 48, 96, 43, 72 };   /* /64 */
+        uint32_t r = (uint32_t)white_s(&v->rng);
+        v->pitch_mul = (v->pitch_mul >> 6) * pitch[(r >> 14) % 5u];
+        v->ratchet_every = (r & 3u) ? 450 + (int)(r >> 4 & 1023u) : 2600 + (int)(r >> 4 & 8191u);
+        v->ratchet_vel = 60 + (int)(r >> 18 & 63u);
+        if (st.mute >> VS_TEETH_T) v->ratchet_left = 0;
+    }
     if (c->syn) {           /* attack from where it is, phases running on: no click */
         v->amp = was_amp < 0 ? 0 : was_amp;
         v->car = was_car; v->mod = was_mod; v->sub_ph = was_sub;
@@ -1232,6 +1270,9 @@ VS_RARE void kit_flip(void)
     if (copy32(coef, next_coefs, sizeof coef) | copy32(&m, &next_m, sizeof m)) seam_new = 1;
     kit_now = kit_ready; kit_ready = 0xff;
 }
+
+/* A single hit: no roll, except TEETH's own phrase of 45 */
+VS_RARE void roll_none(struct vs_voice *v) { v->ratchet_left = v->teeth ? 44 : 0; v->ratchet_count = v->ratchet_every; }
 
 VS_RARE void step_tick(void)
 {
@@ -1304,7 +1345,7 @@ VS_RARE void step_tick(void)
             v->ratchet_every = current_step_len / n;
             v->ratchet_count = v->ratchet_every;
             v->ratchet_vel = (int)vel;
-        } else v->ratchet_left = 0;
+        } else roll_none(v);
     }
 }
 
@@ -1337,7 +1378,7 @@ VS_RARE void drain_ring(struct vs_ring *r)
         uint8_t i = r->tail;
         unsigned t = r->track[i] & 7u, vel = r->vel[i];
         voice_trigger(t, vel, vel >= 120, r->track[i] >> 3);
-        voice[t].ratchet_left = 0;
+        roll_none(&voice[t]);
         voice[t].live = r == &ring_ui && (hold_mask >> t & 1u);
         r->tail = (uint8_t)((i + 1) & 63);
     }
@@ -1964,9 +2005,12 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
             for (unsigned t = 0; t < VS_TRACKS; ++t) {
                 struct vs_voice *v = &voice[t];
                 if (v->ratchet_left > 0 && --v->ratchet_count <= 0) {
-                    next_coef = v->vc;                      /* rolls keep the step's locks */
-                    voice_trigger(t, (unsigned)v->ratchet_vel, 0, (unsigned)v->note);
-                    --v->ratchet_left; v->ratchet_count = v->ratchet_every;
+                    if (v->teeth && !coef[t].teeth) v->ratchet_left = 0;   /* TEETH went away: a new pattern, or the knob */
+                    else {
+                        if (!v->teeth) next_coef = v->vc;       /* rolls keep the step's locks; TEETH outlasts them */
+                        voice_trigger(t, (unsigned)v->ratchet_vel, 0, (unsigned)v->note);
+                        --v->ratchet_left; v->ratchet_count = v->ratchet_every;
+                    }
                 }
                 if (t == 0 || v->amp || v->nz_env || v->click) voice_run(t, 1, blast);
             }
@@ -2163,7 +2207,7 @@ VS_CTRL void vs_value_format(unsigned t, unsigned p, int v, char out[8])
     case VS_FMDEC: case VS_NZDEC: case VS_DECAY: put_ms(out, disp_decay_ms(v)); break;
     case VS_RATIO: put_str(out, ratio_text[v >> 3]); break;
     case VS_DTYPE: put_str(out, dist_text[(v * VS_NDIST) >> 7]); break;
-    case VS_NZTYPE: put_str(out, noise_text[(v * VS_NNOISE) >> 7]); break;
+    case VS_NZTYPE: put_str(out, t == VS_TEETH_T && v == VS_TEETH ? "TEETH" : noise_text[(v * VS_NNOISE) >> 7]); break;
     case VS_BIAS: if (v == 64) put_str(out, "0"); else put_int(out, v - 64); break;
     case VS_BITS: if (!v) put_str(out, "OFF"); else put_suffix(out, 16 - (v * 14 + 63) / 127, " BIT"); break;
     case VS_RATE: if (!v) put_str(out, "OFF"); else { out[0] = '/'; put_int(out + 1, 1 + v * v * 31 / 16129); } break;

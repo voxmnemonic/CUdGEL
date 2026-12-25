@@ -34,13 +34,14 @@ Built on M-VAVE's official open SDK (fm1_open V14).
 
 ## New since v1.0.0
 
-The links go to the instructions.
+All of this is in the [latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest). The links go to the instructions.
 
-**Coming in the next release** (already in the [`firmware` branch](https://github.com/voxmnemonic/CUdGEL/tree/firmware) build):
+**v1.3.0**
 
 - **[A sound for every pattern](docs/HOW-TO-PLAY.md#a-sound-for-every-pattern):** all eight tracks, their LFOs, the mixer and the effects belong to the pattern and change with it.
+- **[TEETH](docs/HOW-TO-PLAY.md#teeth):** a STMP sound that plays its own rhythm. One hit sets off about three seconds of metallic chattering, never twice the same.
 
-**In the [latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest)** (v1.2.0):
+**v1.1.0 and v1.2.0**
 
 - **[Punch-in lane](docs/HOW-TO-PLAY.md#the-punch-in-lane):** tap SEQ on the grid to sequence SWARM, RELAPSE and RUPTURE, one bar per pattern.
 - **[MIDI clock](docs/HOW-TO-PLAY.md#midi):** CUdGEL follows incoming clock step for step, and Program Change picks the pattern.
@@ -92,6 +93,7 @@ reach it.
   - Drums are FM voices with pitch sweep, noise layer, click, and six distortion types (SOFT, HARD, FOLD, RECT, FUZZ, RASP) plus bitcrush.
   - **BASS** is a small subtractive synth: wave, resonant filter with its own envelope, amp envelope.
   - **2OSC** is a two-oscillator synth with a wavefolder.
+  - **STMP** can switch to **TEETH**, which chatters on by itself in random bursts.
 - **Sequencer:** 16 patterns, each with its own sound and effects that change with it, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
 - **Effects:** chorus, ping-pong delay, gated reverb, master distortion.
 - **Live pictures** on every sound and effect page that follow the knobs as you turn them.

@@ -5,9 +5,9 @@ The screen is black text on red, and it shows one thing at a time.
 
 When it starts, the title bleeds away and the boot types out a line about the Magic Maker. Press any key to skip it. The small battery at the top right of every page shows the charge in four bars, and the last bar blinks when it's low.
 
-The boot screen shows which version you have. This guide follows the newest build: [a sound for every pattern](#a-sound-for-every-pattern) came after v1.2.0. In v1.2.0 and earlier, all patterns share one sound.
+The boot screen shows which version you have. This guide covers **v1.3.0**. Before that, all patterns shared one sound and there was no TEETH.
 
-**On this page:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Grid](#the-grid-seq) · [Making a beat](#making-a-beat) · [A sound for every pattern](#a-sound-for-every-pattern) · [Sounds](#shaping-sounds-env) · [Effects](#effects-fx) · [Song](#global-and-song-glo) · [LFOs](#lfos-tap-lfo) · [Mixer](#mixer-tap-arp) · [Playing live](#playing-live) · [Corrupt](#corrupt-tap-scl) · [Saving](#saving-save) · [Home](#home-home) · [MIDI](#midi) · [Every setting](#every-setting) · [All the combos](#all-the-combos)
+**On this page:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Grid](#the-grid-seq) · [Making a beat](#making-a-beat) · [A sound for every pattern](#a-sound-for-every-pattern) · [Sounds](#shaping-sounds-env) · [TEETH](#teeth) · [Effects](#effects-fx) · [Song](#global-and-song-glo) · [LFOs](#lfos-tap-lfo) · [Mixer](#mixer-tap-arp) · [Playing live](#playing-live) · [Corrupt](#corrupt-tap-scl) · [Saving](#saving-save) · [Home](#home-home) · [MIDI](#midi) · [Every setting](#every-setting) · [All the combos](#all-the-combos)
 
 ## First five minutes
 
@@ -86,12 +86,26 @@ The sound page shows the selected track's settings four at a time, one per knob.
 | 2OSC (two oscillators and a wavefolder) | OSC, OSC 2, FILTER, F.ENV, AMP, FOLD, DIRT, SEND, OUT |
 
 - **BODY** on the drums: TUNE, DECAY, **P.AMT** and P.DEC. P.AMT is the pitch drop: each hit starts higher (up to 6 octaves, shown as OC) and falls to TUNE in the time P.DEC sets. Turn it up for the deep, booming kick; at 0 the hit stays on one pitch. On BASS and 2OSC the same knob is ENV AMT, how far the filter envelope opens (or closes, below 0) the cutoff.
+- **NOISE** has NZ.TYPE: WHITE, METAL or RING. STMP has one more, [TEETH](#teeth).
 - **DIRT** is distortion: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias. Its picture is the distortion curve itself.
 - **GRIT** crushes the bits and the sample rate.
 - **SEND** sets how much of the track goes to the chorus, delay and reverb. Turning a send up switches the track's effects on.
 - **OUT** has level, pan, choke group and gate (LENGTH on the synths).
 
 [Every setting](#every-setting) explains each knob on each page.
+
+### TEETH
+
+TEETH is a sound for **STMP** that plays its own rhythm. One hit chatters on by itself for about three seconds, in random bursts and gaps, never twice the same.
+
+1. Tap **black key 8** to pick STMP.
+2. Press **ENV** until you reach **NOISE**.
+3. Turn **K2** (NZ.TYPE) all the way up, past RING, until it says TEETH.
+4. Tap **black key 8** to hear it, or put a single step in the pattern.
+
+- A new hit starts it over; muting the track or stopping ends it. So does a pattern where STMP isn't on TEETH. A step with a ratchet takes just 2, 3 or 4 bites.
+- TEETH comes with its own sound, which you can change like any other. Turn NZ.TYPE back down and STMP's own sound returns, in each pattern its own. That sound is only kept until you load a project or switch off, so save it first if you want to keep it.
+- Parameter locks change the first bite only.
 
 ## Effects (FX)
 
@@ -210,7 +224,7 @@ Each table lists a page's knobs in order, K1 to K4.
 | **BODY** | TUNE: pitch | DECAY: how long the hit rings | P.AMT: how far the pitch drops | P.DEC: how long the drop takes |
 | **SHAPE** | HOLD: stays at full level this long before it decays | SUB: a sine an octave below | SNAP: a sharper start to the pitch drop | RES: resonance at the TONE cutoff (on GRIT) |
 | **FM** | RATIO: pitch of the modulator against the drum | INDEX: how much FM, from pure to metallic | FM.DEC: how fast the FM fades | FDBK: feedback, towards noise |
-| **NOISE** | NOISE: level | NZ.TYPE: WHITE, METAL or RING | NZ.DEC: how long it lasts | NZ.TONE: darker to the left, brighter to the right |
+| **NOISE** | NOISE: level | NZ.TYPE: WHITE, METAL or RING (and [TEETH](#teeth) on STMP) | NZ.DEC: how long it lasts | NZ.TONE: darker to the left, brighter to the right |
 | **HIT** | CLICK: a tick at the start | PUNCH: extra level while the pitch drops | ACCENT: how much harder accented steps hit | VARY: random pitch and level on each hit |
 | **DIRT** | DRIVE: how hard it's pushed | TYPE: SOFT, HARD, FOLD, RECT, FUZZ or RASP | SHAPE: changes the curve, differently for each type | BIAS: pushes the wave off centre |
 | **GRIT** | BITS: bit crush | RATE: sample-rate crush | TONE: low-pass cutoff | MIX: clean against distorted (DIRT) |

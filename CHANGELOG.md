@@ -7,10 +7,14 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.3.0
+
+- **TEETH**, a new sound for STMP that plays its own rhythm: one hit sets off about three seconds of metallic chattering in random bursts and gaps, never twice the same. Turn NZ.TYPE on STMP's NOISE page all the way up. It brings its own sound, and turning back down brings yours back.
+- The unused FM voice from M-VAVE's fm1_open is gone from the firmware: no outside sounds are left in it.
 - Every pattern has its own sound: all eight tracks, their LFOs, the mixer and the effects. Everything changes at once on the pattern's first step, and EDIT + OCT+ copies the sound along with the pattern. Tempo, swing, key, scale and mutes stay with the project. Your projects still load and sound the same: each pattern starts with the project's sound. Saves are v13; an older CUdGEL can't load projects saved from this one on.
 - The FM-1 no longer takes sample uploads, stock projects or DX7 voices from the M-VAVE workbench. CUdGEL never played them, and a sample upload would have erased your saves. Installing firmware works as before.
 - LFOs and sound locks keep running while the FILES page is open.
-- The guides cover everything up to v1.2.0: a first five minutes, every knob on every page, all the button combos, the SELECT, ALGORITHM and PRESETS knobs, and what to expect when updating.
+- The guides cover every feature: a first five minutes, every knob on every page, all the button combos, the SELECT, ALGORITHM and PRESETS knobs, and what to expect when updating.
 
 ## v1.2.0
 
