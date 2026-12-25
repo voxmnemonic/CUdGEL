@@ -1,0 +1,91 @@
+/* Host test: every pattern has its own sound. An edit stays in its pattern;
+ * while playing, tracks and effects all change on the pattern's first step,
+ * without a click; a copy takes the sound along; no page holds it up. */
+#include <stdio.h>
+#include <string.h>
+#include "../engine/vs_engine.c"
+#include "../ui/vs_ui.h"
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL: " __VA_ARGS__); printf("\n"); ++fails; } } while (0)
+static struct vs_input in; static uint32_t now = 10000; static int32_t b[256], last; static int jump, late, flips;
+static uint8_t was;
+static void ms(int n)                                    /* a control loop every third block, as slow as the FM-1's gets */
+{
+    for (int i = 0; i < n; i += 3) {
+        vs_render(b, 128); now += 3;
+        if (st.current != was) { was = st.current; ++flips; if (kit_now != was) ++late; }
+        for (int k = 0; k < 256; k += 2) { int d = iabs(b[k] - last); if (d > jump) jump = d; last = b[k]; }
+        if (i % 9 == 0) { vs_ui_update(&in, now); memset(in.enc, 0, sizeof in.enc); }
+    }
+}
+static void tap(int x) { in.buttons = 1u << x; ms(27); in.buttons = 0; ms(27); }
+static void pick(unsigned q) { vs_pattern_select(q); ms(30); }
+static int32_t level(int v) { return v * v * 1040; }
+int main(void)
+{
+    vs_engine_init(); vs_engine_new_project(); vs_engine_apply_all(); vs_ui_init(0); ms(30); tap(VS_B_SEQ);
+    /* stopped: three patterns, three sounds */
+    static const uint8_t lev[3] = { 20, 60, 110 }, size[3] = { 10, 60, 100 };
+    for (unsigned q = 0; q < 3; ++q) {
+        pick(q);
+        vs_param_set(0, VS_LEVEL, lev[q]); vs_mparam_set(VS_M_RVSIZE, size[q]); vs_fx_route(q, 1);
+        st.lfo[2][0][0] = 1; st.lfo[2][0][2] = (uint8_t)(40 + q);
+        for (unsigned i = 0; i < 16; i += 4) st.pattern[q].steps[0][i] = VS_STEP_ON;
+        ms(60);
+    }
+    vs_lock_set(1, 0, 0, VS_DECAY, 99);                       /* a lock on the first step of pattern 2 */
+    for (unsigned q = 0; q < 3; ++q) {
+        pick(q);
+        CHECK(st.param[0][VS_LEVEL] == lev[q] && st.mparam[VS_M_RVSIZE] == size[q] && st.lfo[2][0][2] == 40 + q && st.fx_on == 1u << q,
+              "pattern %u did not keep its sound", q + 1);
+        CHECK(coef[0].level == level(lev[q]) && m.rv_fb == K_Q24(0.70) + size[q] * 36990, "pattern %u does not sound like itself", q + 1);
+    }
+    pick(3); CHECK(st.param[0][VS_LEVEL] == default_kit[0][VS_LEVEL] && !st.fx_on, "a pattern nobody touched changed");
+    CHECK(vs_state_valid(&st), "the state is not valid");
+    /* playing, by hand: on the step, not before, not after */
+    pick(0); vs_mparam_set(VS_M_TEMPO, 200); vs_transport(1); ms(100); late = flips = 0;
+    for (unsigned q = 1; q < 6; ++q) {
+        vs_pattern_select(q % 3); ms(30); CHECK(coef[0].level == level(lev[(q - 1) % 3]), "it changed before the bar was over");
+        ms(1300); CHECK(st.current == q % 3 && st.param[0][VS_LEVEL] == lev[q % 3], "pattern %u is not in", q % 3 + 1);
+    }
+    /* and in a song, a bar each, on the FILES page, while TEMPO moves */
+    for (unsigned q = 0; q < 3; ++q) st.song[q] = (struct vs_song_step){ (uint8_t)q, 1 };
+    st.song_len = 3; st.song_on = 1; vs_transport(0); ms(30); vs_transport(1); tap(VS_B_SAVE);
+    int locked = 0;
+    for (int i = 0; i < 24; ++i) {
+        for (int k = 0; k < 50; ++k) {
+            ms(9);
+            if (voice[0].vc >= lock_coef && voice[0].vc < lock_coef + LOCK_BUFS) {
+                ++locked; CHECK(voice[0].vc->level == level(lev[1]) && st.current == 1, "the locked step has another pattern's sound");
+            }
+        }
+        vs_mparam_set(VS_M_TEMPO, 200 + i % 2 * 50);
+    }
+    printf("%d changes while playing, %d late, locks heard %s\n", flips, late, locked ? "yes" : "no");
+    CHECK(flips > 12 && !late, "a sound came late");
+    CHECK(locked, "a lock on a pattern's first step was not played");
+    CHECK(m.step_q8 == 169344000u / st.mparam[VS_M_TEMPO], "TEMPO did not carry over");
+    for (unsigned q = 0; q < 3; ++q) CHECK(q == kit_live || (st.kit[q].param[0][VS_LEVEL] == lev[q] && st.kit[q].fx[VS_M_RVSIZE] == size[q]), "the song moved pattern %u's settings", q + 1);
+    tap(VS_B_SEQ); st.song_on = 0; vs_transport(0); ms(30); vs_transport(0); ms(300);
+    /* no click: a low sine held across the change, loud to quiet, dry */
+    vs_engine_new_project(); vs_engine_apply_all(); was = 0;
+    for (unsigned q = 0; q < 2; ++q) {
+        pick(q); vs_param_set(2, VS_NZTYPE, 0); vs_param_set(2, VS_DRIVE, 0); vs_param_set(2, VS_SUB, 0); vs_param_set(2, VS_LEVEL, q ? 10 : 120);
+        vs_param_set(2, VS_CLICK, 127); vs_param_set(2, VS_GATE, 0); vs_param_set(2, VS_PAMT, 64);
+    }
+    pick(0); vs_transport(1); ms(100); in.keys = 0; vs_hold(1u << 2); vs_trigger_note(2, 100, 0);
+    voice[2].live = 1;
+    for (int i = 0; i < 500; ++i) { hold_mask = 1u << 2; vs_render(b, 128); now += 3; if (i == 300) jump = 0; for (int k = 0; k < 256; k += 2) { int d = iabs(b[k] - last); if (d > jump) jump = d; last = b[k]; } vs_lfo_tick(now); }
+    const int normal = jump, loud = (int)peak_view;
+    vs_pattern_select(1);
+    while (st.current != 1) { jump = 0; vs_render(b, 128); now += 3; for (int k = 0; k < 256; k += 2) { int d = iabs(b[k] - last); if (d > jump) jump = d; last = b[k]; } vs_lfo_tick(now); }
+    printf("largest step between samples before the change %d, at it %d\n", normal, jump);
+    CHECK(normal > 1000 && loud > 10, "nothing was ringing to test the change with (%d)", normal);
+    CHECK(jump < normal * 2, "the change clicks");
+    vs_hold(0); vs_transport(0); ms(300);
+    /* EDIT + OCT+ copies the sound with the pattern */
+    vs_param_set(0, VS_LEVEL, 33); in.buttons = 1u << VS_B_EDIT; ms(27); in.buttons |= 1u << VS_B_OCT_UP; ms(27); in.buttons = 0; ms(27);
+    CHECK(st.kit[2].param[0][VS_LEVEL] == 33 && st.kit[3].param[0][VS_LEVEL] != 33, "the copy left the sound behind");
+    if (fails) { printf("%d failed\n", fails); return 1; }
+    puts("pattern sounds: all checks passed"); return 0;
+}

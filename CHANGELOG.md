@@ -7,6 +7,10 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- Every pattern has its own sound: all eight tracks, their LFOs, the mixer and the effects. Everything changes at once on the pattern's first step, and EDIT + OCT+ copies the sound along with the pattern. Tempo, swing, key, scale and mutes stay with the project. Your projects still load and sound the same: each pattern starts with the project's sound. Saves are v13; an older CUdGEL can't load projects saved from this one on.
+- The FM-1 no longer takes sample uploads, stock projects or DX7 voices from the M-VAVE workbench. CUdGEL never played them, and a sample upload would have erased your saves. Installing firmware works as before.
+- LFOs and sound locks keep running while the FILES page is open.
+
 ## v1.2.0
 
 - Every sound (ENV) and FX page has a small live picture next to its name, drawn from its four knobs: hits, pitch drops, waveforms, the filter, envelopes, echoes, reverb tails and crush. DIRT and M.DIRT keep their curves.
