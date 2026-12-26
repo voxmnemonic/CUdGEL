@@ -11,8 +11,8 @@ The boot screen shows which version you have. This guide covers **v1.3.0**. Befo
 
 ## First five minutes
 
-1. Press **PLAY**. The first time you start CUdGEL, a demo project is loaded.
-2. Hold **HOME** and tap white keys 1–8 to hear its other patterns. Each change waits for the end of the bar. Press **SEQ** to get back to the grid.
+1. Press **PLAY**. The first time you start CUdGEL, BLACK MOTOR is loaded, one of its three [stock projects](#stock-projects).
+2. Hold **HOME** and tap white keys 1–3 to hear its other patterns. Each change waits for the end of the bar. Press **SEQ** to get back to the grid.
 3. Hold **black key 9**, **10** or **11** to wreck the beat. Let go and it comes back.
 4. Tap **black key 1** for the kick and turn **K1** to drive it harder.
 5. To start your own, tap **SAVE**, then press white key **4** twice. That gives you an empty project with a clean kit. It replaces what you're working on, so save that first if you want to keep it.
@@ -192,6 +192,18 @@ SAVE opens **Files**, with 16 project slots.
 
 **Nothing saves by itself.** Changes you haven't saved are gone when you power off. After a save or a load, the FM-1 starts up with that project next time.
 The M-VAVE workbench can't upload samples while CUdGEL is installed: its saves are in their place.
+
+### Stock projects
+
+| Slot | Project | What it is | Patterns |
+|---|---|---|---|
+| 12 | **BLACK MOTOR** | Fast, dark techno. 140 BPM, E phrygian | 1 the engine turning over, 2 the drill, 3 flat out |
+| 13 | **GRAVE WEIGHT** | Doom. 68 BPM, D locrian | 1 the riff, 2 the crawl |
+| 14 | **IRON LITURGY** | Industrial EBM. 90 BPM, E phrygian | 8 patterns that use everything: locks, ratchets, tracks of different lengths, 2OSC and LFOs |
+
+To load one, tap SAVE, turn K1 to its slot and press white key 1. They stay in their slots until you save over them. Clear the slot and the stock project is back.
+
+**With IKLwA:** BLACK MOTOR and GRAVE WEIGHT are half of a pair. IKLwA, the synth firmware, has projects with the same names in the same slots, with the same tempo, key and pattern numbers. CUdGEL plays the drums and IKLwA plays the bass, lead and drone. On their own here, BASS and 2OSC are empty, so you can add your own.
 
 ## Home (HOME)
 

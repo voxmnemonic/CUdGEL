@@ -257,11 +257,14 @@ static void song_action(int key, uint32_t now)
 /* ---------------- FILES page ---------------- */
 static const char name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-#";
 
+/* The stock projects sit in the slots from VS_STOCK_AT on, each until one is saved over it */
 static void files_refresh(void)
 {
     for (unsigned i = 0; i < VS_SLOTS; ++i) {
         ui.slot_used[i] = 0; ui.slot_name[i][0] = 0;
         if (ui.hooks.slot_info) ui.slot_used[i] = (uint8_t)(ui.hooks.slot_info(i, ui.slot_name[i]) == 1);
+        const char *stock = ui.slot_used[i] ? 0 : vs_stock_name(i - VS_STOCK_AT);
+        if (stock) { ui.slot_used[i] = 2; scopy(ui.slot_name[i], stock, sizeof ui.slot_name[i]); }
     }
     ui.slots_known = 1;
 }
@@ -300,19 +303,23 @@ static void file_action(int act, uint32_t now)
     possess(0, now);
     if (act == 0) {
         if (!ui.slot_used[slot]) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
-        int r = ui.hooks.slot_load ? ui.hooks.slot_load((unsigned)slot) : -1;
+        int r = -1;
+        if (ui.slot_used[slot] == 2) {
+            vs_engine_load_stock((unsigned)slot - VS_STOCK_AT); s->slot = (uint8_t)slot; vs_engine_apply_all();
+            if (ui.hooks.save) r = ui.hooks.save();
+        } else if (ui.hooks.slot_load) r = ui.hooks.slot_load((unsigned)slot);
         if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; }
         else scopy(b, "LOAD FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
     } else if (act == 1) {
-        if (ui.slot_used[slot] && s->slot != slot && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
+        if (ui.slot_used[slot] && (ui.slot_used[slot] == 2 || s->slot != slot) && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
         int r = ui.hooks.slot_save ? ui.hooks.slot_save((unsigned)slot) : -1;
         if (r == 0) { slot_label(b, slot, sizeof b); scat(b, " SAVED", sizeof b); ui.saved_at = now; }
         else scopy(b, "SAVE FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
         files_refresh();
     } else if (act == 2) {
-        if (!ui.slot_used[slot]) { vs_ui_notice("ALREADY EMPTY", now, 1000); return; }
+        if (ui.slot_used[slot] != 1) { vs_ui_notice(ui.slot_used[slot] ? "BUILT IN: IT STAYS" : "ALREADY EMPTY", now, 1000); return; }
         if (!confirmed(2, now, "CLEAR SLOT: PRESS AGAIN")) return;
         int r = ui.hooks.slot_erase ? ui.hooks.slot_erase((unsigned)slot) : -1;
         if (r == 0 && s->slot == slot) s->slot = 0xff;

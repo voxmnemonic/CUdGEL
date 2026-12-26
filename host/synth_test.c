@@ -30,7 +30,7 @@ static void fail(const char *m, double a, double b) { printf("synth: %s (%g, %g)
 
 int main(void)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     for (unsigned t = 0; t < VS_TRACKS; ++t) { vs_param_set(t, VS_CHO, 0); vs_param_set(t, VS_DLY, 0); vs_param_set(t, VS_VRB, 0); }
     const unsigned B = 2;
     vs_param_set(B, VS_GATE, 100);            /* LENGTH: 382 ms */

@@ -43,7 +43,7 @@ static int fake_slot_info(unsigned i, char name[13])
 
 int main(void)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     fake_used[0] = 1; fake_slot[0] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[0].name[k] = "GRINDER     "[k];
     fake_used[7] = 1; fake_slot[7] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[7].name[k] = "RUST CHAPEL "[k];
     struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info };
@@ -242,5 +242,22 @@ int main(void)
         if (p1 < 0 || p2 != (p1 + 4) % VS_NPARAM) { printf("FAIL: SELECT turns the sound pages (%d -> %d)\n", p1, p2); return 1; }
         in.enc[0] = -1; step(); }
     printf("ok\n");
+    /* the stock projects: whole, in their slots, not cleared, and a save over one asks first */
+    vs_state()->slot = VS_STOCK_AT; press_button(VS_B_SEQ); press_button(VS_B_SAVE);
+    for (unsigned i = 0; i < VS_STOCKS; ++i) {
+        struct vs_state *st = vs_state();
+        in.keys = 1u << 0; step(); in.keys = 0; step();
+        if (st->slot != VS_STOCK_AT + i || memcmp(st->name, vs_stock_name(i), VS_NAME_LEN)) { printf("FAIL: stock %u: %.12s in %u\n", i, st->name, st->slot); return 1; }
+        for (unsigned q = 0; q < 8; ++q) {
+            unsigned hits = 0;
+            for (unsigned t = 0; t < VS_TRACKS; ++t) for (unsigned k = 0; k < st->pattern[q].length[t]; ++k) hits += st->pattern[q].steps[t][k] & VS_STEP_ON;
+            if (!hits != (q >= (i == VS_IRON ? 8u : 3u - i))) { printf("FAIL: stock %u pattern %u has %u hits\n", i, q + 1, hits); return 1; }
+        }
+        if (i == 0) { tick_ms(1500); dump("files_stock"); }
+        in.keys = 1u << 4; step(); in.keys = 0; step(); in.keys = 1u << 4; step(); in.keys = 0; step();
+        in.keys = 1u << 2; step(); in.keys = 0; step();
+        if (fake_used[VS_STOCK_AT + i]) { printf("FAIL: saved over stock %u without asking\n", i); return 1; }
+        in.enc[2] = 1; step();
+    }
     return 0;
 }

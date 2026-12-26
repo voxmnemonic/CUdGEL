@@ -4,7 +4,7 @@
 #include "../engine/vs_engine.h"
 int main(void)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     for (unsigned t = 0; t < VS_TRACKS; ++t) { vs_param_set(t, VS_DLY, 0); vs_param_set(t, VS_VRB, 0); }
     vs_param_set(0, VS_HOLD, 90); vs_param_set(0, VS_DECAY, 105); vs_param_set(0, VS_SUB, 70);
     int32_t b[256];
