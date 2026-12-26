@@ -1,11 +1,11 @@
 # CUdGEL: how to play it
 
-CUdGEL turns the M-VAVE FM-1 into an 8-track drum machine and synth.
+CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine.
 The screen is black text on red, and it shows one thing at a time.
 
 When it starts, the title bleeds away and the boot types out a line about the Magic Maker. Press any key to skip it. The small battery at the top right of every page shows the charge in four bars, and the last bar blinks when it's low.
 
-The boot screen shows which version you have. This guide covers **v1.3.0**. Before that, all patterns shared one sound and there was no TEETH.
+The boot screen shows which version you have. This guide covers **v1.4.0**. Before that, tracks 3 and 7 were two synths, BASS and 2OSC, and there was no SHATTER.
 
 **On this page:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Grid](#the-grid-seq) · [Making a beat](#making-a-beat) · [A sound for every pattern](#a-sound-for-every-pattern) · [Sounds](#shaping-sounds-env) · [TEETH](#teeth) · [Effects](#effects-fx) · [Song](#global-and-song-glo) · [LFOs](#lfos-tap-lfo) · [Mixer](#mixer-tap-arp) · [Playing live](#playing-live) · [Corrupt](#corrupt-tap-scl) · [Saving](#saving-save) · [Home](#home-home) · [MIDI](#midi) · [Every setting](#every-setting) · [All the combos](#all-the-combos)
 
@@ -24,7 +24,7 @@ The boot screen shows which version you have. This guide covers **v1.3.0**. Befo
 | Control | What it does |
 |---|---|
 | **PLAY** | Start and stop. Stopping also cuts off any ringing echoes and reverb |
-| **Black keys 1–8** | Pick a track: KICK, SNAR, BASS, HATC (closed hat), HATO (open hat), TOM, 2OSC (a two-oscillator synth) and STMP (stomp) |
+| **Black keys 1–8** | Pick a track: KICK, SNAR, PIPE (struck pipe), HATC (closed hat), HATO (open hat), TOM, SLAB (struck sheet metal) and STMP (stomp) |
 | **Black keys 9–11** | Performance effects, while held (see [Playing live](#playing-live)) |
 | **White keys** | The 16 steps of the selected track. On some pages they do other jobs, written on the screen |
 | **OCT− / OCT+** | Steps 1–16, 17–32, 33–48 and 49–64. On the sound, FX and LFO pages they step through the groups |
@@ -54,7 +54,7 @@ The knobs shape the selected track right from the grid: **K1** drive, **K2** dis
 - **Accent:** hold LFO and tap a step.
 - **Ratchet** (2, 3 or 4 fast hits in one step): hold ARP and tap the step. Each tap adds one more.
 - **Track length:** hold SCL and tap the last step you want. Every track can have its own length (1–64), so tracks drift against each other. For a length past 16, press OCT+ first to reach the later steps, or set it with K3 on the GLO page.
-- **Step note:** hold a step and turn K4. This works on any track, but BASS and 2OSC are made for it. The notes follow the scale on the [Keys page](#playing-live), so changing the scale later changes them too.
+- **Step note:** hold a step and turn K4. This works on any track, but PIPE and SLAB are made for it. The notes follow the scale on the [Keys page](#playing-live), so changing the scale later changes them too.
 - **Lock a sound to one step:** hold a step and turn a knob. On the grid, K1–K3 lock drive, type and decay. On a sound page, K1–K4 lock that page's settings. Each pattern holds 16 locks. To clear a step's locks, hold EDIT and tap it.
 - **Copy a step:** hold it and tap other steps. Each one becomes a copy, with its accent, ratchet, note and locks. Press OCT+/− while holding to paste onto another page of steps.
 - **Mute a track:** hold EDIT and tap its black key.
@@ -75,22 +75,32 @@ Each pattern has its own sound: everything on the ENV pages for all eight tracks
 
 ## Shaping sounds (ENV)
 
-<img src="screens/sound.png" width="240" alt="The BASS synth's FILTER page: CUTOFF, RES, ENV AMT, ACC>CUT">
+<img src="screens/sound.png" width="240" alt="PIPE's METAL page: TUNE, RING, BEND, B.DEC"> <img src="screens/shell.png" width="240" alt="PIPE's SHELL page: SHAPE, SPREAD, DAMP, RES">
 
 The sound page shows the selected track's settings four at a time, one per knob. A small live picture next to the group's name shows what its four knobs are doing: the hit and its pitch drop, the waveform, the filter, the envelope, the echoes, the crush. It follows the knobs as you turn them, locks included. Press **ENV again** or **OCT+** for the next group, and **OCT−** for the previous one, or turn SELECT to go through them. The number in the banner (3/9) says which group you're on. Tap a black key to hear the track while you turn, even when stopped.
 
 | Track | Groups |
 |---|---|
 | Drums (KICK, SNAR, HATC, HATO, TOM, STMP) | BODY, SHAPE, FM, NOISE, HIT, DIRT, GRIT, SEND, OUT |
-| BASS (subtractive synth) | OSC, FM, FILTER, F.ENV, AMP, DIRT, GRIT, SEND, OUT |
-| 2OSC (two oscillators and a wavefolder) | OSC, OSC 2, FILTER, F.ENV, AMP, FOLD, DIRT, SEND, OUT |
+| PIPE and SLAB (struck metal) | METAL, SHELL, HAMMER, NOISE, HIT, DIRT, GRIT, SEND, OUT |
 
-- **BODY** on the drums: TUNE, DECAY, **P.AMT** and P.DEC. P.AMT is the pitch drop: each hit starts higher (up to 6 octaves, shown as OC) and falls to TUNE in the time P.DEC sets. Turn it up for the deep, booming kick; at 0 the hit stays on one pitch. On BASS and 2OSC the same knob is ENV AMT, how far the filter envelope opens (or closes, below 0) the cutoff.
+- **BODY** on the drums: TUNE, DECAY, **P.AMT** and P.DEC. P.AMT is the pitch drop: each hit starts higher (up to 6 octaves, shown as OC) and falls to TUNE in the time P.DEC sets. Turn it up for the deep, booming kick; at 0 the hit stays on one pitch.
 - **NOISE** has NZ.TYPE: WHITE, METAL or RING. STMP has one more, [TEETH](#teeth).
 - **DIRT** is distortion: drive, type (SOFT, HARD, FOLD, RECT, FUZZ, RASP), shape and bias. Its picture is the distortion curve itself.
 - **GRIT** crushes the bits and the sample rate.
 - **SEND** sets how much of the track goes to the chorus, delay and reverb. Turning a send up switches the track's effects on.
-- **OUT** has level, pan, choke group and gate (LENGTH on the synths).
+- **OUT** has level, pan, choke group and gate.
+
+### Struck metal (PIPE and SLAB)
+
+These two tracks are a hammer and something for it to hit. The hammer is a short thump, a burst of noise and a click. What it hits is a bank of four tuned resonators, and that is most of what you hear.
+- **METAL:** TUNE, **RING** (how long it rings), **BEND** (the metal starts sharp and sags to its pitch) and B.DEC (how fast).
+- **SHELL:** **SHAPE** picks what is struck: PIPE, BAR, SHEET, GIRDER or BELL. PIPE is the most in tune, SHEET and GIRDER the least. **SPREAD** warps it further out of tune, **DAMP** takes the brightness out as it rings, and RES sharpens the TONE filter on the GRIT page.
+- **HAMMER:** H.PITCH, **HAMMER** (how hard the thump hits), H.DEC (how long it is) and **STRIKE** (how much of the hammer itself you hear).
+- **NOISE** and **HIT** are the drums' own pages. Here they scrape and click the metal: turn NOISE up and HAMMER down for a scraped sheet.
+- **GATE** on the OUT page is a hand on the metal: it stops the ringing. So does a choke group.
+
+The lowest note is C#1. Below that, TUNE stays there.
 
 [Every setting](#every-setting) explains each knob on each page.
 
@@ -111,7 +121,7 @@ TEETH is a sound for **STMP** that plays its own rhythm. One hit chatters on by 
 
 <img src="screens/fx.png" width="240" alt="The FX DELAY page: TIME 1/8D, FDBK, TONE, DIRT">
 
-All tracks share the effects: **CHORUS**, **DELAY** (synced to the tempo), **REVERB**, **M.DIRT** (distortion on the whole mix) and **OUTPUT**. Press FX again, OCT+/−, or turn SELECT to move through them. Each has its own live picture too: the chorus wobble, the delay's echoes, the reverb tail, the M.DIRT curve and the crush.
+All tracks share the effects: **CHORUS**, **DELAY** (synced to the tempo), **REVERB**, **M.DIRT** (distortion on the whole mix) and **OUTPUT**. The sixth page, **SHATTER**, sets the performance effect of that name (see [Playing live](#playing-live)). Press FX again, OCT+/−, or turn SELECT to move through them. Each has its own live picture too: the chorus wobble, the delay's echoes, the reverb tail, the M.DIRT curve and the crush.
 
 ## Global and song (GLO)
 
@@ -125,7 +135,7 @@ Press **GLO again** for **Song mode**, a list of up to 64 patterns played in ord
 
 ## LFOs (tap LFO)
 
-<img src="screens/lfo.png" width="240" alt="LFO 1 on BASS: DEST CUTOFF, RATE 4 BARS, DEPTH +20, SHAPE SINE">
+<img src="screens/lfo.png" width="240" alt="LFO 1 on PIPE: DEST DAMP, RATE 4 BARS, DEPTH +20, SHAPE SINE">
 
 Every track has two LFOs. Each one moves one of the track's settings up and down in time with the tempo. Press **LFO again** or **OCT+/−** to switch between LFO 1 and LFO 2.
 - **K1 DEST:** the setting it moves, or OFF.
@@ -143,10 +153,10 @@ The LFO moves the sound without changing your setting, so a save keeps what you 
 
 ## Playing live
 
-<img src="screens/keys.png" width="240" alt="The KEYS page for BASS: E PHRYGIAN, KEY, SCALE, OCTAVE, TRACK">
+<img src="screens/keys.png" width="240" alt="The KEYS page for PIPE: E PHRYGIAN, KEY, SCALE, OCTAVE, TRACK">
 
 - **REC** turns on live mode. The black keys play the drums, and while PLAY is running they record into the pattern. The grid follows the playhead through all 64 steps, so you can record a long track in one take. Hold LFO while you play for accents.
-- **Tap EDIT** for the **Keys** page. The white keys become a keyboard for the selected track: **K1** sets the key, **K2** the scale (minor, phrygian, locrian, dorian and more), **K3** the octave and **K4** the track. OCT+/− also shift the octave. A held key keeps the synth note sounding. With REC and PLAY both on, what you play is recorded. The key applies to BASS and 2OSC; on the drums, note 1 is always the track's own TUNE. Tap EDIT again to go back to the grid with the keyboard still on, and once more to turn it off.
+- **Tap EDIT** for the **Keys** page. The white keys become a keyboard for the selected track: **K1** sets the key, **K2** the scale (minor, phrygian, locrian, dorian and more), **K3** the octave and **K4** the track. OCT+/− also shift the octave. With REC and PLAY both on, what you play is recorded. The key applies to PIPE and SLAB; on the drums, note 1 is always the track's own TUNE. Tap EDIT again to go back to the grid with the keyboard still on, and once more to turn it off.
 
 <img src="screens/rupture.png" width="240" alt="The grid with RUPTURE across the middle"> <img src="screens/possessed.png" width="240" alt="The grid glitching, with POSSESSED across the middle">
 
@@ -155,6 +165,12 @@ Hold these for as long as you want the effect:
 - **Black key 10, RELAPSE:** loops the current step.
 - **Black key 11, RUPTURE:** slams the distortion.
 - **LFO on its own, POSSESSED:** a small piece of the pattern loops and crawls forward, sometimes backwards. Let go and the pattern comes back right on the beat.
+
+<img src="screens/shatter.png" width="240" alt="The grid breaking up, with SHATTER across the middle">
+
+**SHATTER** breaks up single tracks instead of the whole mix. Hold **FX** and press a track's **black key** (1–8). You can let go of FX: it lasts as long as the black key is down. On the next step the track is struck and that hit is caught, then it repeats, falling apart as it goes. The other tracks play on, and when you let go the track is right back in the pattern. Hold several black keys to break several tracks together. It works while stopped, too.
+
+Its page (the last one under FX) has **SIZE** (1/16, 1/32, 1/64, or FALL, which gets shorter and shorter), **CRUSH** (how much coarser each repeat gets), **DROP** (how far it sinks in pitch) and **FADE** (how fast it dies away; at 0 it goes on for ever).
 
 ### The punch-in lane
 
@@ -233,26 +249,15 @@ Each table lists a page's knobs in order, K1 to K4.
 
 The two hats start in the same choke group, so a closed hat stops an open one.
 
-### BASS and 2OSC
+### Struck metal: PIPE and SLAB
 
-They share these groups. DIRT and SEND are the same as on the drums.
-
-| Group | K1 | K2 | K3 | K4 |
-|---|---|---|---|---|
-| **OSC** | WAVE: SINE, SAW or SQUARE | TUNE: pitch | SUB: a sine an octave below | ACCENT: how much harder accented steps hit |
-| **FILTER** | CUTOFF | RES: resonance | ENV AMT: how far the filter envelope moves the cutoff, up or down | ACC>CUT: how much an accent opens the filter |
-| **F.ENV** (filter) | F.ATTACK | F.DECAY | F.SUSTAIN | F.RELEASE |
-| **AMP** (volume) | ATTACK | DECAY | SUSTAIN | RELEASE |
-| **OUT** | LEVEL | PAN | CHOKE | LENGTH: how long a note is held. STEP is just under one step |
-
-These are only on one of them:
+NOISE, HIT, DIRT, GRIT, SEND and OUT are the same as on the drums. GATE and CHOKE (on OUT) stop the ringing.
 
 | Group | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
-| **FM** (BASS) | RATIO | INDEX | FM.DEC | FDBK |
-| **GRIT** (BASS) | BITS | RATE | MIX: clean against distorted (DIRT) | DRIFT: random pitch and level on each note |
-| **OSC 2** (2OSC) | WAVE 2 | PITCH 2: up to 24 semitones up or down | DETUNE: up to 50 cents | LEVEL 2 |
-| **FOLD** (2OSC) | FOLD: how hard the wave folds back on itself | FOLD ENV: extra folding on each note | FLD ATK: how fast that rises | FLD DEC: how fast it fades |
+| **METAL** | TUNE: pitch, down to C#1 | RING: how long it rings | BEND: how sharp it starts before it sags to its pitch | B.DEC: how long the sag takes |
+| **SHELL** | SHAPE: PIPE, BAR, SHEET, GIRDER or BELL | SPREAD: warps it further out of tune | DAMP: takes the brightness out as it rings | RES: resonance at the TONE cutoff (on GRIT) |
+| **HAMMER** | H.PITCH: pitch of the thump against the metal | HAMMER: how hard the thump hits | H.DEC: how long the thump is | STRIKE: how much of the hammer itself you hear |
 
 ### Effects
 
@@ -263,6 +268,7 @@ These are only on one of them:
 | **REVERB** | SIZE: length of the tail | DAMP: darker tail | GATE: cuts the tail off for the gated sound, or OFF | RETURN: level |
 | **M.DIRT** | DRIVE | TYPE | SHAPE | BIAS |
 | **OUTPUT** | BITS: bit crush on the whole mix | TONE: darkens the whole mix | MIX: clean against distorted (M.DIRT) | OUT: final level |
+| **SHATTER** | SIZE: 1/16, 1/32, 1/64, or FALL (shorter and shorter) | CRUSH: how much coarser each repeat gets | DROP: how far it sinks in pitch | FADE: how fast it dies away |
 
 ## All the combos
 
@@ -275,6 +281,7 @@ These are only on one of them:
 | **LFO** | nothing else | POSSESSED |
 | **ARP** | a step | Ratchet: 1, 2, 3 or 4 hits |
 | **ARP** | black key 1–8 | Solo |
+| **FX** | black key 1–8 | SHATTER that track, until you let go of the black key |
 | **SCL** | a step | Track length |
 | **HOME** | a white key | Pattern 1–16 |
 | **EDIT** | a step | Clears the step's locks |

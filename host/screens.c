@@ -76,6 +76,20 @@ int main(void)
     tick_ms(200); dump("sound_grit");
     press_button(VS_B_FX); press_button(VS_B_FX); press_button(VS_B_FX); press_button(VS_B_FX); /* M.DIRT */
     tick_ms(300); dump("fx_mdirt");
+    press_button(VS_B_FX); press_button(VS_B_FX); tick_ms(300); dump("fx_shatter");
+    in.enc[3] = 5; step();                       /* K2 on SHATTER: CRUSH, kept apart from the master settings */
+    {   int c = vs_mparam_get(VS_M_SHCRUSH);
+        if (c <= 80 || vs_state()->shatter[vs_state()->current][1] != c) { printf("FAIL: SHATTER page K2 (%d)\n", c); return 1; } }
+    /* FX + black keys: SHATTER; the page stays where it was, before and after */
+    press_button(VS_B_SEQ);
+    in.buttons = 1u << VS_B_FX; step(); in.keys = 1u << 3; step(); in.buttons = 0; step(); tick_ms(400); dump("shatter");
+    {   uint8_t led[41]; vs_ui_leds(led); if (!led[VS_B_SEQ] || led[VS_B_FX]) { printf("FAIL: FX + black key left the grid\n"); return 1; } }
+    in.keys = 0; step(); dump("shatter_off");
+    /* PIPE's own pages */
+    in.keys = 1u << 5; step(); in.keys = 0; step(); press_button(VS_B_ENV);
+    press_button(VS_B_ENV); press_button(VS_B_ENV);       /* GRIT + 2 pages = OUT, then the first */
+    dump("metal_a"); press_button(VS_B_ENV); dump("metal_b"); press_button(VS_B_ENV); dump("metal_c");
+    in.keys = 1u << 1; step(); in.keys = 0; step();
     press_button(VS_B_GLO);
     tick_ms(300); dump("glo");
     /* live mode + mute + accent edit on SEQ */
@@ -121,8 +135,8 @@ int main(void)
     { int got = 0; for (int t = 0; t < 8; ++t) got |= vs_state()->pattern[vs_state()->current].length[t] == 3;
       if (!got) { printf("FAIL: SCL+step length\n"); return 1; } }
     { uint8_t led[41]; vs_ui_leds(led); if (led[VS_B_SCL]) { printf("FAIL: SCL hold opened BASS\n"); return 1; } }
-    /* hold a step on the BASS track and turn K1: it gets a note and stays on */
-    in.keys = 1u << 5; step(); vs_ui_update(&in, now);                      /* track 3 (BASS) */
+    /* hold a step on the PIPE track and turn K1: it gets a note and stays on */
+    in.keys = 1u << 5; step(); vs_ui_update(&in, now);                      /* track 3 (PIPE) */
     in.keys = 0; step();
     in.keys = 1u << 14; step();                                             /* white key 9: step 9 */
     in.enc[5] = 3; step(); in.enc[5] = 1; step(); in.enc[5] = 1; step();
@@ -210,7 +224,7 @@ int main(void)
             printf("FAIL: copy and paste a step (%d %d)\n", st->pattern[c].steps[t][4], vs_lock_get(c, 4, 0, VS_DRIVE)); return 1; }
         st->mute = 0;
         in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); dump("solo"); in.buttons = 0; step();
-        if (st->mute != (uint8_t)~(1u << 2)) { printf("FAIL: solo BASS (%02x)\n", st->mute); return 1; }
+        if (st->mute != (uint8_t)~(1u << 2)) { printf("FAIL: solo PIPE (%02x)\n", st->mute); return 1; }
         in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); in.buttons = 0; step();
         if (st->mute != 0) { printf("FAIL: unsolo (%02x)\n", st->mute); return 1; } }
     /* FILES key 4 twice: a new, empty project */

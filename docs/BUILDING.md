@@ -111,10 +111,10 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 ## Limits to keep in mind
 
 - **Flash is full.** The image must stay under 453,921 bytes. v1.0.0 was 453,836 bytes (85 bytes left); every build's summary shows what is left now. Any new feature has to free flash first (shorter strings, a smaller table, dropping a rarely used screen element).
-- **RAM:** boot needs about 117 KB of free heap; the build summary shows the heap.
+- **RAM:** boot needs about 117 KB of free heap; the build summary shows the heap. (The LCD is sent in 8-row bands, and the reverb and metal delay lines are packed end to end, to stay above it.)
 - Integer and fixed-point maths only. A float in the audio interrupt froze the device.
 - `vs_render` and its helpers must stay in RAM (`FM1_AUDIO_CODE`); check `ram-check.txt` in the build output.
-- **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (13 since every pattern has its own sound), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_synth_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
+- **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (14 since PIPE and SLAB replaced the synths), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_state_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
   A save is four sectors: three in its slot and a fourth further on (`VS_REST`), so slots from older versions stay where they were.
 - **A sound for every pattern:** `param`, `mparam`, `lfo` and `fx_on` in `struct vs_state` are the sound in use, and `kit[]` holds every pattern's. The control loop works out the next pattern's coefficients ahead of time (`vs_lfo_tick`), the audio side takes them on the pattern's first step (`kit_flip`), and the control loop then moves the settings. Tempo, swing, key and scale are the project's.
 - **What the stock firmware loses:** `tools/assemble_firmware.sh` cuts its project editor, DX7 voice import and sample bank, which never play here. That is about 4 KB of flash.
