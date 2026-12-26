@@ -8,7 +8,7 @@ struct vs_crt vs_crt_state = { -40, 0, 0, 0 };
 
 /* The screen is two colors: black, and one flat red that every
  * other color index also shows as, except the white light of one of the
- * Magic Maker's faces on HOME (B3, B4, FLASH). */
+ * Magic Maker's faces on HOME (B3, B4, FLASH) and the boot's bluebird (BLUE). */
 #define VS_CLEAN_RED {214, 0, 6}
 static const uint8_t palette_rgb[VS_NCOLORS][3] = {
     {0, 0, 0},
@@ -17,7 +17,7 @@ static const uint8_t palette_rgb[VS_NCOLORS][3] = {
     VS_CLEAN_RED, VS_CLEAN_RED, {255, 176, 150}, {255, 236, 224},              /* B1, B2, B3 halo, B4 glow */
     VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED,
     {255, 255, 255}, VS_CLEAN_RED,                                             /* FLASH: white light */
-    VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED, VS_CLEAN_RED
+    VS_CLEAN_RED, VS_CLEAN_RED, {40, 110, 255}, VS_CLEAN_RED, VS_CLEAN_RED     /* BLUE: the bluebird */
 };
 
 /* 5x8 glyphs for ASCII 0x20..0x5F, column-major, bit 0 at the top. */
