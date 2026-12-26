@@ -8,7 +8,7 @@
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : ".";
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     struct vs_state *s = vs_state();
     /* dry kit: no sends so the FX tails don't blur the measurement */
     for (unsigned t = 0; t < VS_TRACKS; ++t) {

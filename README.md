@@ -102,7 +102,7 @@ reach it.
 - **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), held by hand or sequenced from a punch-in lane in each pattern; a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
 - **Song mode** (up to 64 entries) and **16 named project slots**.
 - **MIDI in:** follows MIDI clock; Start / Continue / Stop drive the transport; Program Change 0–15 picks the pattern; notes 36–43 play tracks 1–8.
-- **Demo project IRON LITURGY:** industrial EBM at 90 BPM in E phrygian. 8 patterns that show off locks, ratchets, polymeter, 2OSC and LFOs (IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING, LAST RITES), plus a song. NEW PROJECT starts empty, with a clean, dry kit.
+- **Three stock projects.** BLACK MOTOR (dark techno at 140 BPM, 3 patterns) and GRAVE WEIGHT (doom at 68 BPM, 2 patterns) are the drums for the projects of the same names on IKLwA, the synth sibling. IRON LITURGY is industrial EBM at 90 BPM in E phrygian: 8 patterns that show off locks, ratchets, polymeter, 2OSC and LFOs (IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING, LAST RITES), plus a song. NEW PROJECT starts empty, with a clean, dry kit.
 
 Full controls: **[docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)**.
 

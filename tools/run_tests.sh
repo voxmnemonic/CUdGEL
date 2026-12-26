@@ -19,11 +19,12 @@ gcc $SAN -o build/teeth_test host/teeth_test.c engine/vs_engine.c -lm && ./build
 # Golden checksums of every output sample: any change to the sound shows up here.
 # (Envelopes run at control rate and the reverb at half rate since the CPU work,
 # and the reverb loops round toward zero so tails die out.)
-gcc $SAN -o build/bench host/bench.c host/bench_core.c engine/vs_engine.c -lm
-for want in "0 1 bfe317a4" "1 1 4d31be89" "2 1 49a5e55b" "3 1 5c5afaa1" "3 2 23e247fc"; do
+# First number: the stock project it boots (0 BLACK MOTOR, 1 GRAVE WEIGHT, 2 IRON LITURGY).
+for boot in 0 1 2; do gcc $SAN -DVS_BOOT_STOCK=$boot -o build/bench$boot host/bench.c host/bench_core.c engine/vs_engine.c -lm; done
+for want in "0 0 1 7b9cfdf2" "1 0 1 75bedf69" "2 0 1 bfe317a4" "2 1 1 4d31be89" "2 2 1 49a5e55b" "2 3 1 5c5afaa1" "2 3 2 23e247fc"; do
   set -- $want
-  got=$(./build/bench $1 $2 | awk '{print $3}')
-  [ "$got" = "$3" ] || { echo "bench scenario $1 scale $2: checksum $got, want $3"; exit 1; }
+  got=$(./build/bench$1 $2 $3 | awk '{print $3}')
+  [ "$got" = "$4" ] || { echo "bench project $1 scenario $2 scale $3: checksum $got, want $4"; exit 1; }
 done
 # The BASS synth: LENGTH, SUSTAIN, RELEASE, ATTACK, the filter envelope
 gcc $SAN -o build/synth_test host/synth_test.c engine/vs_engine.c -lm

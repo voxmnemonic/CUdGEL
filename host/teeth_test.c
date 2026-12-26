@@ -36,7 +36,7 @@ int main(void)
 {
     char txt[8];
     uint8_t own[VS_NPARAM], teeth[VS_NPARAM];
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     struct vs_state *s = vs_state();
     memcpy(own, s->param[T], sizeof own);
     vs_trigger(T, 127);
@@ -88,7 +88,7 @@ int main(void)
     CHECK(s->param[T][VS_NZTYPE] == VS_TEETH, "and found again");
 
     /* every pattern has its own: TEETH here, not there, and its own way back */
-    vs_engine_load_defaults(); vs_engine_apply_all();
+    vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     for (unsigned q = 0; q < 3; ++q) {
         memset(s->pattern[q].steps[T], 0, VS_MAX_STEPS);
         vs_pattern_select(q); tick(50);
@@ -108,7 +108,7 @@ int main(void)
     }
 
     /* an older save with the knob right up */
-    vs_engine_load_defaults(); s->param[T][VS_NZTYPE] = 127; vs_engine_apply_all();
+    vs_engine_load_stock(VS_IRON); s->param[T][VS_NZTYPE] = 127; vs_engine_apply_all();
     vs_param_format(T, VS_NZTYPE, txt);
     CHECK(!strcmp(txt, "RING"), "an older save's 127 is still RING");
     vs_trigger(T, 127); CHECK(hits_of(3000) == 1, "and still one hit");

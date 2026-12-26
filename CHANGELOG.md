@@ -7,6 +7,10 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- Two new stock projects, made to be played together with IKLwA, the synth: **BLACK MOTOR**, fast dark techno at 140 BPM with three patterns, and **GRAVE WEIGHT**, doom at 68 BPM with two. CUdGEL has the drums; IKLwA has the bass, lead and drone under the same names, in the same slots and with the same pattern numbers. BASS and 2OSC are left empty for you.
+- The stock projects now have slots of their own in Files: BLACK MOTOR in 12, GRAVE WEIGHT in 13 and IRON LITURGY, unchanged, in 14. Save over one if you like; clear the slot and it comes back. Anything you have already saved in those slots stays yours.
+- A new FM-1 starts with BLACK MOTOR instead of IRON LITURGY.
+
 ## v1.3.0
 
 - **TEETH**, a new sound for STMP that plays its own rhythm: one hit sets off about three seconds of metallic chattering in random bursts and gaps, never twice the same. Turn NZ.TYPE on STMP's NOISE page all the way up. It brings its own sound, and turning back down brings yours back.

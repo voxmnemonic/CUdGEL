@@ -824,26 +824,29 @@ static const uint8_t demo_lfos[][6] = {
     { 3, 0, 2, 1, 80, 4 },      /* HATC DECAY, random every 8th */
     { 7, 0, 1, 0, 74, 4 },      /* STMP TUNE, random every step */
 };
+/* One pattern from its string; a track with nothing in it keeps its 16 empty steps */
+VS_CTRL static void read_pattern(unsigned q, const char *c)
+{
+    for (unsigned t = 0; t < VS_TRACKS; ++t, ++c) {
+        unsigned n = 0;
+        for (; *c && *c != '|'; ++c, ++n) {
+            char ch = *c; uint8_t v = 0;
+            if (ch == 'x') v = ON;
+            else if (ch == 'X') v = ACC;
+            else if (ch == 'r') v = R2;
+            else if (ch == 'R') v = R3;
+            else if (ch >= '0' && ch <= '9') v = N(ch - '0');
+            else if (ch >= 'a' && ch <= 'f') v = N(ch - 'a' + 10);
+            else if (ch >= 'A' && ch <= 'P') v = NA(ch - 'A');
+            st.pattern[q].steps[t][n] = v;
+        }
+        if (n) st.pattern[q].length[t] = (uint8_t)n;
+    }
+}
+VS_CTRL static void set_title(const char *s) { for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = s[i]; }
 VS_CTRL static void load_demo(void)
 {
-    for (unsigned q = 0; q < 8; ++q) {
-        const char *c = demo_pat[q];
-        for (unsigned t = 0; t < VS_TRACKS; ++t, ++c) {
-            unsigned n = 0;
-            for (; *c && *c != '|'; ++c, ++n) {
-                char ch = *c; uint8_t v = 0;
-                if (ch == 'x') v = ON;
-                else if (ch == 'X') v = ACC;
-                else if (ch == 'r') v = R2;
-                else if (ch == 'R') v = R3;
-                else if (ch >= '0' && ch <= '9') v = N(ch - '0');
-                else if (ch >= 'a' && ch <= 'f') v = N(ch - 'a' + 10);
-                else if (ch >= 'A' && ch <= 'P') v = NA(ch - 'A');
-                st.pattern[q].steps[t][n] = v;
-            }
-            st.pattern[q].length[t] = (uint8_t)n;
-        }
-    }
+    for (unsigned q = 0; q < 8; ++q) read_pattern(q, demo_pat[q]);
     uint8_t used[8] = { 0 };
     for (unsigned i = 0; i < sizeof demo_locks / sizeof demo_locks[0]; ++i) {
         const uint8_t *l = demo_locks[i];
@@ -855,6 +858,10 @@ VS_CTRL static void load_demo(void)
         const uint8_t *l = demo_lfos[i];
         for (unsigned k = 0; k < 4; ++k) st.lfo[l[0]][l[1]][k] = l[2 + k];
     }
+    /* the song, off until switched on: LAST RITES in, through all eight, IRON LITURGY out */
+    static const uint8_t demo_song[][2] = { { 7, 2 }, { 0, 4 }, { 1, 4 }, { 2, 2 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 3, 2 }, { 0, 4 } };
+    st.song_len = sizeof demo_song / sizeof demo_song[0];
+    for (unsigned i = 0; i < st.song_len; ++i) { st.song[i].pattern = demo_song[i][0]; st.song[i].bars = demo_song[i][1]; }
 }
 
 /* The sound in use becomes pattern q's, or the other way round */
@@ -871,6 +878,44 @@ VS_CTRL static void kit_get(unsigned q)
 }
 VS_CTRL static void kit_all(struct vs_state *s) { for (unsigned q = 0; q < VS_PATTERNS; ++q) kit_put(s, q); }
 
+/* BLACK MOTOR and GRAVE WEIGHT: the drums of two projects that IKLwA, the synth
+ * sibling, has the rest of under the same names, with the same tempo, key and
+ * pattern numbers. BASS and 2OSC stay empty here: that is IKLwA's part. */
+static const char stock_names[VS_STOCKS][VS_NAME_LEN + 1] = { "BLACK MOTOR ", "GRAVE WEIGHT", "IRON LITURGY" };
+static const uint8_t duo_global[2][4] = { { 140, 0, 4, 1 }, { 68, 0, 2, 2 } };   /* tempo, swing, key, scale */
+static const char *const duo_pat[5] = {
+    /* four to the floor, tom rolling under it */ "X...X...X...X...|....x.......x...||x.xxx.xxx.xxx.xr|..X...X...X...X.|.......3..0..1..||..........x.....",
+    /* the pipe: a clank every three */ "X...X...X...X.x.|............X..r||xxxxxxxxxxxxxxrx|..x...x...x...x.|.0.0..0..0.3..1.||x..x..x..x..",
+    /* flat out */ "X...X..xX...X.xx|....X.......X.RR||xrxxxrxxxrxxxrxr|..X...X...X...X.|.......0..0.R..1||......X.......x.",
+    /* the riff's own kick, the snare on three */ "X.........x.X...x.....x.....x...X.........x.X...x.......X.....xx|........X.......||x...x...x...x...|................................................X...............|..............................................3.............5.31||",
+    /* the crawl: one blow, and a long wait */ "X.............xxX...........x...|................X...............||........x.......|X...............................................................|........................3.....1.||............................x...",
+};
+/* what is different from the shipped kit: patterns (a bit each), track or 8 for the effects, parameter, value */
+static const uint8_t duo_set[][4] = {
+    { 7, 0, VS_DECAY, 66 }, { 7, 0, VS_LEVEL, 120 }, { 7, 1, VS_DECAY, 44 }, { 7, 1, VS_VRB, 54 },
+    { 7, 1, VS_LEVEL, 88 }, { 7, 4, VS_DECAY, 52 }, { 31, 3, VS_LEVEL, 92 }, { 31, 4, VS_LEVEL, 100 },
+    { 31, 8, VS_M_OUT, 124 }, { 31, 8, VS_M_DRIVE, 34 }, { 7, 5, VS_TUNE, 24 }, { 7, 5, VS_DECAY, 50 },
+    { 7, 5, VS_LEVEL, 78 }, { 7, 7, VS_LEVEL, 70 }, { 7, 8, VS_M_RVSIZE, 84 }, { 24, 0, VS_TUNE, 15 },
+    { 24, 0, VS_DECAY, 104 }, { 24, 0, VS_LEVEL, 118 }, { 24, 1, VS_DECAY, 76 }, { 24, 1, VS_VRB, 92 },
+    { 24, 1, VS_TUNE, 50 }, { 24, 4, VS_DECAY, 104 }, { 24, 5, VS_TUNE, 26 }, { 24, 5, VS_DECAY, 92 },
+    { 24, 8, VS_M_RVSIZE, 122 },
+};
+VS_CTRL static void load_duo(unsigned n)
+{
+    const unsigned first = n * 3u;
+    copy(st.mparam + VS_NFX, duo_global[n], 4);
+    st.song_len = (uint8_t)(3u - n);
+    kit_all(&st);
+    for (unsigned q = 0; q < st.song_len; ++q) {
+        read_pattern(q, duo_pat[first + q]);
+        st.song[q].pattern = (uint8_t)q; st.song[q].bars = (uint8_t)(4u + 4u * n);
+        for (unsigned i = 0; i < sizeof duo_set / sizeof duo_set[0]; ++i) {
+            const uint8_t *l = duo_set[i];
+            if (l[0] >> (first + q) & 1u) (l[1] < VS_TRACKS ? st.kit[q].param[l[1]] : st.kit[q].fx)[l[2]] = l[3];
+        }
+    }
+    kit_get(0);
+}
 /* The shipped kit and master, every pattern empty (length 16), no locks or LFOs */
 VS_CTRL static void kit_defaults(void)
 {
@@ -883,8 +928,6 @@ VS_CTRL static void kit_defaults(void)
         for (unsigned p = 0; p < VS_NPARAM; ++p) st.param[t][p] = default_kit[t][p];
     for (unsigned p = 0; p < VS_NMPARAM; ++p) st.mparam[p] = default_master[p];
     st.mute = 0; st.current = 0;
-    static const char title[VS_NAME_LEN] = { 'I','R','O','N',' ','L','I','T','U','R','G','Y' };
-    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
     for (unsigned t = 0; t < VS_TRACKS; ++t)
         for (unsigned i = 0; i < 2; ++i) { st.lfo[t][i][0] = 0; st.lfo[t][i][1] = 3; st.lfo[t][i][2] = 64; st.lfo[t][i][3] = 0; }
     st.slot = 0xff;
@@ -894,10 +937,7 @@ VS_CTRL static void kit_defaults(void)
     for (unsigned q = 0; q < VS_PATTERNS; ++q)
         for (unsigned i = 0; i < VS_LOCKS; ++i) st.lock[q][i].step = 0xff;
     { uint8_t *z = st.punch[0]; for (unsigned i = 0; i < sizeof st.punch; ++i) z[i] = 0; }
-    /* the demo song, off until switched on: LAST RITES in, through all eight, IRON LITURGY out */
-    static const uint8_t demo_song[][2] = { { 7, 2 }, { 0, 4 }, { 1, 4 }, { 2, 2 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 3, 2 }, { 0, 4 } };
-    for (unsigned i = 0; i < sizeof demo_song / sizeof demo_song[0]; ++i) { st.song[i].pattern = demo_song[i][0]; st.song[i].bars = demo_song[i][1]; }
-    st.song_len = sizeof demo_song / sizeof demo_song[0]; st.song_on = 0; st.song_stop = 0;
+    st.song_len = 0; st.song_on = 0; st.song_stop = 0;
     {   /* BASS: a saw an octave over a sine sub, through a squelchy low-pass */
         static const uint8_t patch[][2] = {
             { VS_NZTYPE, 64 }, { VS_SUB, 70 }, { VS_ACCENT, 70 }, { VS_INDEX, 0 },
@@ -909,7 +949,12 @@ VS_CTRL static void kit_defaults(void)
     }
     syn2_patch(st.param[VS_SYN2_T]);
 }
-VS_CTRL void vs_engine_load_defaults(void) { kit_defaults(); load_demo(); kit_all(&st); }
+const char *vs_stock_name(unsigned i) { return i < VS_STOCKS ? stock_names[i] : 0; }
+VS_CTRL void vs_engine_load_stock(unsigned n)
+{
+    kit_defaults(); set_title(stock_names[n]);
+    if (n == VS_IRON) { load_demo(); kit_all(&st); } else load_duo(n);
+}
 
 /* NEW PROJECT: a tame kit to start from (the demo's sounds with the dirt,
  * crush and sends taken out), nothing in any pattern, no song.
@@ -924,13 +969,12 @@ static const uint8_t tame_kit[][3] = {
 VS_CTRL void vs_engine_new_project(void)
 {
     kit_defaults();
-    st.song_len = 0; st.fx_on = 0;
+    st.fx_on = 0;
     st.mparam[VS_M_DRIVE] = 0; st.mparam[VS_M_OUT] = 122;   /* no master dirt; OUT makes up its gain */
     for (unsigned i = 0; i < sizeof tame_kit / sizeof tame_kit[0]; ++i)
         for (unsigned t = 0; t < VS_TRACKS; ++t)
             if (tame_kit[i][0] >> t & 1u) st.param[t][tame_kit[i][1]] = tame_kit[i][2];
-    static const char title[VS_NAME_LEN] = { 'N','E','W',' ','F','L','E','S','H',' ',' ',' ' };
-    for (unsigned i = 0; i < VS_NAME_LEN; ++i) st.name[i] = title[i];
+    set_title("NEW FLESH   ");
     kit_all(&st);
 }
 
@@ -1039,6 +1083,9 @@ VS_CTRL void vs_pattern_copy(unsigned to)
 }
 unsigned vs_pattern_live(void) { return kit_live; }
 
+#ifndef VS_BOOT_STOCK
+#define VS_BOOT_STOCK 0       /* the project on a new FM-1; the golden checks boot each in turn */
+#endif
 VS_CTRL void vs_engine_init(void)
 {
     sin_unfold();
@@ -1046,7 +1093,7 @@ VS_CTRL void vs_engine_init(void)
         voice[t].fade = Q30; voice[t].amp = 0;
         voice[t].rng = 0x13572468u + 0x9e3779b9u * (t + 1u);   /* each voice its own noise */
     }
-    vs_engine_load_defaults();
+    vs_engine_load_stock(VS_BOOT_STOCK);
     vs_engine_apply_all();
     dly_cur = m.dl_target_q16;
 }
