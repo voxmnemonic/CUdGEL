@@ -55,7 +55,7 @@ int main(void)
     for (int i = 0; i < 24; ++i) {
         for (int k = 0; k < 50; ++k) {
             ms(9);
-            if (voice[0].vc >= lock_coef && voice[0].vc < lock_coef + LOCK_BUFS) {
+            if (voice[0].vc == &held_coef[0]) {
                 ++locked; CHECK(voice[0].vc->level == level(lev[1]) && st.current == 1, "the locked step has another pattern's sound");
             }
         }
@@ -67,24 +67,30 @@ int main(void)
     CHECK(m.step_q8 == 169344000u / st.mparam[VS_M_TEMPO], "TEMPO did not carry over");
     for (unsigned q = 0; q < 3; ++q) CHECK(q == kit_live || (st.kit[q].param[0][VS_LEVEL] == lev[q] && st.kit[q].fx[VS_M_RVSIZE] == size[q]), "the song moved pattern %u's settings", q + 1);
     tap(VS_B_SEQ); st.song_on = 0; vs_transport(0); ms(30); vs_transport(0); ms(300);
-    /* no click: a low sine held across the change, loud to quiet, dry */
+    /* no click: a low, dull pipe ringing across the change, loud to quiet, dry */
     vs_engine_new_project(); vs_engine_apply_all(); was = 0;
     for (unsigned q = 0; q < 2; ++q) {
-        pick(q); vs_param_set(2, VS_NZTYPE, 0); vs_param_set(2, VS_DRIVE, 0); vs_param_set(2, VS_SUB, 0); vs_param_set(2, VS_LEVEL, q ? 10 : 120);
-        vs_param_set(2, VS_CLICK, 127); vs_param_set(2, VS_GATE, 0); vs_param_set(2, VS_PAMT, 64);
+        static const uint8_t pipe[][2] = { { VS_TUNE, 24 }, { VS_DECAY, 127 }, { VS_HOLD, 13 }, { VS_SUB, 0 }, { VS_SNAP, 20 }, { VS_INDEX, 127 }, { VS_FMDEC, 60 }, { VS_FDBK, 0 },
+            { VS_NOISE, 0 }, { VS_CLICK, 0 }, { VS_DRIVE, 0 }, { VS_GATE, 0 } };
+        pick(q); for (unsigned i = 0; i < sizeof pipe / sizeof pipe[0]; ++i) vs_param_set(2, pipe[i][0], pipe[i][1]);
+        vs_param_set(2, VS_LEVEL, q ? 10 : 120);
     }
-    pick(0); vs_transport(1); ms(100); in.keys = 0; vs_hold(1u << 2); vs_trigger_note(2, 100, 0);
-    voice[2].live = 1;
-    for (int i = 0; i < 500; ++i) { hold_mask = 1u << 2; vs_render(b, 128); now += 3; if (i == 300) jump = 0; for (int k = 0; k < 256; k += 2) { int d = iabs(b[k] - last); if (d > jump) jump = d; last = b[k]; } vs_lfo_tick(now); }
-    const int normal = jump, loud = (int)peak_view;
-    vs_pattern_select(1);
-    while (st.current != 1) { jump = 0; vs_render(b, 128); now += 3; for (int k = 0; k < 256; k += 2) { int d = iabs(b[k] - last); if (d > jump) jump = d; last = b[k]; } vs_lfo_tick(now); }
+    /* struck on step 14, so it is ringing when the bar ends */
+    pick(0); st.pattern[0].steps[2][13] = VS_STEP_ON; vs_transport(1); ms(100); vs_pattern_select(1);
+    int normal = 0, loud = 0;
+    while (st.current != 1) {
+        jump = 0; vs_render(b, 128); now += 3;
+        for (int k = 0; k < 256; k += 2) { int d = iabs(b[k] - last); if (d > jump) jump = d; last = b[k]; if (vs_track_position(2) >= 14 && iabs(last) > loud) loud = iabs(last); }
+        if (vs_track_position(2) >= 14 && st.current != 1 && jump > normal) normal = jump;
+        vs_lfo_tick(now);
+    }
     printf("largest step between samples before the change %d, at it %d\n", normal, jump);
-    CHECK(normal > 1000 && loud > 10, "nothing was ringing to test the change with (%d)", normal);
+    CHECK(normal > 1000 && loud > 50000, "nothing was ringing to test the change with (%d)", normal);
     CHECK(jump < normal * 2, "the change clicks");
-    vs_hold(0); vs_transport(0); ms(300);
+    vs_transport(0); ms(300);
     /* EDIT + OCT+ copies the sound with the pattern */
-    vs_param_set(0, VS_LEVEL, 33); in.buttons = 1u << VS_B_EDIT; ms(27); in.buttons |= 1u << VS_B_OCT_UP; ms(27); in.buttons = 0; ms(27);
+    vs_param_set(0, VS_LEVEL, 33); vs_mparam_set(VS_M_SHCRUSH, 99); in.buttons = 1u << VS_B_EDIT; ms(27); in.buttons |= 1u << VS_B_OCT_UP; ms(27); in.buttons = 0; ms(27);
+    CHECK(st.shatter[2][1] == 99 && st.shatter[1][1] == 99 && st.shatter[3][1] != 99, "SHATTER is not the pattern's own, or was not copied");
     CHECK(st.kit[2].param[0][VS_LEVEL] == 33 && st.kit[3].param[0][VS_LEVEL] != 33, "the copy left the sound behind");
     if (fails) { printf("%d failed\n", fails); return 1; }
     puts("pattern sounds: all checks passed"); return 0;
