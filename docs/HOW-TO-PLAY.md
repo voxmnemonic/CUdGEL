@@ -3,7 +3,7 @@
 CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine.
 The screen is black text on red, and it shows one thing at a time.
 
-When it starts, the title bleeds away and the boot types out a line about the Magic Maker. Press any key to skip it. The small battery at the top right of every page shows the charge in four bars, and the last bar blinks when it's low.
+When it starts, the title bleeds away, then a small bluebird lands on a branch and says a few words about the Magic Maker as they are typed out. The grid opens after about 12 seconds. Press any key to skip it. The small battery at the top right of every page shows the charge in four bars, and the last bar blinks when it's low.
 
 The boot screen shows which version you have. This guide covers **v1.4.0**. Before that, tracks 3 and 7 were two synths, BASS and 2OSC, and there was no SHATTER.
 

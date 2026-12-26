@@ -15,7 +15,7 @@ enum vs_color {
     C_S1, C_S2, C_S3, C_S4,                                       /* static grays */
     C_FLASH, C_VOID,
     C_EMBER, C_FLAME,                                             /* fire */
-    C_TEAR1, C_TEAR2, C_TEAR3,                                    /* blue light */
+    C_BLUE, C_TEAR2, C_TEAR3,                                     /* the boot's bluebird; two unused */
     VS_NCOLORS
 };
 
