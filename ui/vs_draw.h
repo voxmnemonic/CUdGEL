@@ -148,29 +148,22 @@ struct row { const char *name; char value[12]; int v, max, locked; };
  * are doing, redrawn every frame from the values shown (locks included).
  * DIRT and M.DIRT plot the engine's own shaper; every other page runs a tiny
  * picture voice (an envelope, two oscillators, noise, echoes, a crusher)
- * set up from its four values, or draws the filter's response. --- */
+ * set up from its four values. --- */
 enum { IK_BODY, IK_SHAPE, IK_FM, IK_NOISE, IK_HIT, IK_DIRT, IK_GRIT, IK_SEND, IK_OUT,
-       IK_OSC, IK_FILTER, IK_ADSR, IK_SGRIT, IK_OSC2, IK_FOLD,
-       IK_CHORUS, IK_DELAY, IK_REVERB, IK_MDIRT, IK_OUTPUT };
-static const uint8_t syn_icon[2][9] = {
-    { IK_OSC, IK_FM, IK_FILTER, IK_ADSR, IK_ADSR, IK_DIRT, IK_SGRIT, IK_SEND, IK_OUT },
-    { IK_OSC, IK_OSC2, IK_FILTER, IK_ADSR, IK_ADSR, IK_FOLD, IK_DIRT, IK_SEND, IK_OUT } };
-static int icon_wave(int w, int p)              /* one turn = 256, out +-100 */
+       IK_SHELL, IK_HAMMER,
+       IK_CHORUS, IK_DELAY, IK_REVERB, IK_MDIRT, IK_OUTPUT, IK_SHATTER };
+static int icon_wave(int p)                     /* a sine, near enough: one turn = 256, out +-100 */
 {
-    p &= 255;
-    if (w == 1) return (p - 128) * 25 / 32;      /* saw */
-    if (w == 2) return p & 128 ? -80 : 80;       /* square */
-    if (w == 3) return 100;                      /* level: an envelope alone */
-    int x = p & 127, y = x * (128 - x) / 41;    /* sine, near enough */
+    int x = p & 127, y = x * (128 - x) / 41;
     return p & 128 ? -y : y;
 }
 /* The picture voice's settings, and what each page's knobs set them to: a
  * table rather than code, which keeps the whole thing in a few hundred bytes. */
-enum { P_AMP, P_F, P_F2, P_W1, P_W2, P_M2, P_SW, P_SWD, P_DEC, P_ATK, P_HOLD, P_SUS, P_RELAT, P_REL,
-       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_FOLD, P_DRV, P_ECHO,
-       P_EFB, P_CLICK, P_UNI, P_JIT, P_AJIT, NP };
-static const int16_t icon_def[NP] = { 100, 192, 96, 0, 0, 0, 0, 256, 250, 0, 0, 0, 64, 256,
-                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 0, 0, 256, 0, 0, 0, 0 };
+enum { P_AMP, P_F, P_F2, P_M2, P_SW, P_SWD, P_DEC, P_HOLD, P_RELAT, P_REL,
+       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_DRV, P_ECHO,
+       P_EFB, P_CLICK, P_AJIT, NP };
+static const int16_t icon_def[NP] = { 100, 192, 96, 0, 0, 256, 250, 0, 64, 256,
+                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 0, 256, 0, 0 };
 /* one setting: knob (K1-K4, or 4: none) times mul, shifted, plus add (bit 3 of
  * sh: add to what an earlier entry set; bit 4: add is doubled) */
 struct icon_op { uint8_t dk, mul, sh, add; };
@@ -187,32 +180,21 @@ static const struct icon_op icon_ops[] = {
     /* GRIT   */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_SM, 2, 7, 2, 32), IO(P_MIX, 3, 1, 0, 1),
     /* SEND   */ IC(P_F, 256), IO(P_DEC, 2, 1, 2, 220), IC(P_CLICK, 100), IC(P_ECHO, 16), IO(P_EFB, 1, 2, 0, 0), IO(P_NZ, 2, 1, 0, 0), IO(P_IDX, 0, 1, 1, 0), IC(P_RAT, 2),
     /* OUT    */ IO(P_AMP, 0, 100, 7, 0), IO(P_RELAT, 3, 1, 1, 4), IC(P_REL, 120),
-    /* OSC    */ IO(P_W1, 0, 3, 7, 0), IO(P_F, 1, 2, 0, 96), IO(P_F2, 1, 1, 0, 48), IO(P_M2, 2, 1, 0, 0), IO(P_AMP, 3, 1, 2, 70), IC(P_DEC, 256),
-    /* FILTER */
-    /* ADSR   */ IC(P_UNI, 1), IC(P_W1, 3), IO(P_ATK, 0, 21, 7, 1), IDK(P_DEC, 1), IO(P_SUS, 2, 2, 0, 0), IC(P_RELAT, 44), IDK(P_REL, 3),
-    /* SGRIT  */ IC(P_F, 64), IC(P_DEC, 256), IO(P_BITS, 0, 5, 4, 0), IO(P_SH, 1, 1, 3, 1), IO(P_MIX, 2, 1, 0, 1), IO(P_JIT, 3, 1, 2, 1),
-    /* OSC2   */ IC(P_F, 96), IO(P_W2, 0, 3, 7, 0), IO(P_F2, 1, 3, 0, 48), IO(P_F2, 2, 1, 2 | 8, 0), IO(P_M2, 3, 1, 0, 0), IC(P_DEC, 256),
-    /* FOLD   */ IC(P_F, 96), IO(P_FOLD, 0, 2, 0, 64), IO(P_IDX, 1, 1, 0, 0), IO(P_ATK, 2, 21, 7, 1), IDK(P_DEC, 3),
+    /* SHELL  */ IC(P_F, 96), IO(P_F2, 0, 4, 0, 130), IO(P_F2, 1, 1, 0 | 8, 0), IC(P_M2, 60), IO(P_SM, 2, -7, 2, 256), IO(P_IDX, 3, 1, 1, 0),
+    /* HAMMER */ IO(P_F, 0, 3, 0, 32), IO(P_AMP, 1, 90, 7, 10), IDK(P_DEC, 2), IO(P_CLICK, 3, 100, 7, 0),
     /* CHORUS */ IC(P_F, 128), IO(P_IDX, 1, 1, 0, 0), IO(P_RAT, 0, 1, 4, 1), IO(P_AMP, 3, 1, 1, 40),
     /* DELAY  */ IC(P_F, 256), IC(P_DEC, 180), IC(P_CLICK, 100), IO(P_ECHO, 0, 25, 7, 6), IO(P_EFB, 1, 3, 1, 64), IO(P_SM, 2, 7, 2, 32), IO(P_DRV, 3, 2, 0, 0),
     /* REVERB */ IC(P_NZ, 128), IDK(P_DEC, 0), IO(P_SM, 1, -3, 1, 256), IO(P_RELAT, 2, -1, 1, 64), IC(P_REL, 100), IO(P_AMP, 3, 70, 7, 30), IC(P_CLICK, 100),
     /* M.DIRT */
     /* OUTPUT */ IC(P_F, 64), IC(P_DEC, 256), IO(P_AMP, 3, 100, 7, 0), IO(P_BITS, 0, 5, 4, 0), IO(P_SM, 1, 7, 2, 32), IO(P_MIX, 2, 1, 0, 1),
+    /* SHATTER*/ IO(P_ECHO, 0, -14, 7, 22), IC(P_F, 160), IC(P_DEC, 226), IC(P_CLICK, 60), IO(P_BITS, 1, 5, 4, 0), IO(P_SH, 1, 1, 4, 1), IO(P_SWD, 2, -1, 0, 255), IO(P_EFB, 3, -1, 0, 250),
 };
 /* where each page's entries start, in IK_ order, and the end */
-static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 52, 59, 65, 71, 76, 80, 87, 94, 94, 100 };
-_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 100 && sizeof icon_op0 == IK_OUTPUT + 2, "icon_op0 out of step with icon_ops");
+static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 56, 60, 67, 74, 74, 80, 88 };
+_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 88 && sizeof icon_op0 == IK_SHATTER + 2, "icon_op0 out of step with icon_ops");
 
 static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
 {
-    if (k == IK_FILTER) {                       /* the response, swept live by ENV AMT */
-        int cp = r[0].v / 2 + (r[2].v - 64) * (63 - (int)(now / 16u % 64u)) / 128;
-        for (int i = 0; i < 64; ++i) {
-            int dd = i - cp, y = 40 - (dd > 0 ? dd * 7 : 0) + r[1].v * 60 / 127 * 4 / (4 + (dd < 0 ? -dd : dd));
-            o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
-        }
-        return;
-    }
     int P[NP];
     for (int i = 0; i < NP; ++i) P[i] = icon_def[i];
     for (int j = icon_op0[k]; j < icon_op0[k + 1]; ++j) {
@@ -222,31 +204,27 @@ static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
     }
     if (P[P_RELAT] < 5) P[P_RELAT] = 64;        /* OUT's GATE at 0: no gate */
     int amp = P[P_AMP] - (int)(P[P_AJIT] ? vs_gfx_rand() % (unsigned)P[P_AJIT] : 0u),
-        f = P[P_F] + (int)(P[P_JIT] ? vs_gfx_rand() % (unsigned)P[P_JIT] : 0u),
-        bits = P[P_NZT] == 1 ? 40 : P[P_BITS], echo = P[P_ECHO], atk = P[P_ATK], sus = P[P_SUS];
-    int e = atk ? 0 : 256, ie = 256, se = 256, p1 = (int)(now / 4u), p2 = 0, pm = 0, prev = 0, lp = 0, hx = 0, g = 256, t0 = 0;
+        f = P[P_F], bits = P[P_NZT] == 1 ? 40 : P[P_BITS], echo = P[P_ECHO];
+    int e = 256, ie = 256, se = 256, p1 = (int)(now / 4u), p2 = 0, pm = 0, prev = 0, lp = 0, hx = 0, g = 256, t0 = 0;
     uint32_t rng = 0x2545f491u + (now / 120u) * 2654435761u;
     for (int i = 0; i < 64; ++i) {
         if (echo && i && i % echo == 0) { g = g * P[P_EFB] >> 8; e = 256; t0 = i; }
-        if (i < atk) e = (i + 1) * 256 / atk;
-        else if (i >= P[P_RELAT]) e = e * P[P_REL] >> 8;
-        else if (i >= atk + P[P_HOLD] + t0) e = sus + ((e - sus) * P[P_DEC] >> 8);
+        if (i >= P[P_RELAT]) e = e * P[P_REL] >> 8;
+        else if (i >= P[P_HOLD] + t0) e = e * P[P_DEC] >> 8;
         int m = P[P_IDX] * ie >> 8; ie = ie * P[P_FDEC] >> 8;
         pm += f * P[P_RAT] >> 4; p1 += f + (P[P_SW] * se >> 8); se = se * P[P_SWD] >> 8; p2 += P[P_F2];
-        int x = icon_wave(P[P_W1], (p1 >> 4) + m * icon_wave(0, (pm >> 4) + (P[P_FB] * prev >> 7)) / 100);
-        if (P[P_M2]) x = (x * (128 - P[P_M2]) + icon_wave(P[P_W2], p2 >> 4) * P[P_M2]) >> 7;
+        int x = icon_wave((p1 >> 4) + m * icon_wave((pm >> 4) + (P[P_FB] * prev >> 7)) / 100);
+        if (P[P_M2]) x = (x * (128 - P[P_M2]) + icon_wave(p2 >> 4) * P[P_M2]) >> 7;
         rng = rng * 1103515245u + 12345u;
         if (P[P_NZ]) { int n = ((int)(rng >> 24) - 128) * 25 / 32; x = P[P_NZT] == 2 ? x * n / 100 : (x * (128 - P[P_NZ]) + n * P[P_NZ]) >> 7; }
-        if (P[P_FOLD]) { x = x * (P[P_FOLD] + (e * P[P_IDX] >> 8)) >> 6; while (x > 100 || x < -100) x = (x > 0 ? 200 : -200) - x; }
         if (P[P_DRV]) { x = x * (64 + P[P_DRV]) >> 6; x = x > 100 ? 100 : x < -100 ? -100 : x; }
         int cl = x;
         if (i % P[P_SH] == 0) hx = x;
         x = bits > 1 ? hx / bits * bits : hx;
         x = cl + ((x - cl) * P[P_MIX] >> 7);
         lp += (x - lp) * P[P_SM] >> 8; x = lp; prev = x;
-        int y = (x * (P[P_FOLD] ? 256 : e) >> 8) * g >> 8;
+        int y = (x * e >> 8) * g >> 8;
         y = y * amp / 100 + (i == t0 ? P[P_CLICK] * g >> 8 : 0);
-        if (P[P_UNI]) y = y * 2 - 100;
         o[i] = (int8_t)(y < -100 ? -100 : y > 100 ? 100 : y);
     }
 }
@@ -460,11 +438,11 @@ static void draw_sound(uint32_t now)
     struct vs_state *s = vs_state();
     const char *group = vs_sound_page((unsigned)ui.track, (unsigned)ui.sound_page);
     char head[24]; scopy(head, vs_track_name((unsigned)ui.track), sizeof head);
-    scat(head, group ? "  SYNTH" : "  SOUND", sizeof head);
+    scat(head, VS_IS_METAL(ui.track) ? "  METAL" : "  SOUND", sizeof head);
     if (!group) group = sound_pages[ui.sound_page];
     struct row r[4];
     for (int k = 0; k < 4; ++k) {
-        int p = (int)vs_sound_param((unsigned)ui.track, (unsigned)(ui.sound_page * 4 + k)), val = s->param[ui.track][p];
+        int p = ui.sound_page * 4 + k, val = s->param[ui.track][p];
         r[k].locked = 0;
         if (ui.hold_key >= 0 && ui.hold_track == ui.track) {
             int lv = vs_lock_get(s->current, (unsigned)ui.hold_step, (unsigned)ui.track, (unsigned)p);
@@ -475,17 +453,16 @@ static void draw_sound(uint32_t now)
         r[k].v = val; r[k].max = 127;
     }
     category(head, group, ui.sound_page, N_SOUND, r,
-             ui.track == VS_SYNTH_T || ui.track == VS_SYN2_T ? syn_icon[ui.track == VS_SYN2_T][ui.sound_page] : ui.sound_page, now);
+             VS_IS_METAL(ui.track) && (ui.sound_page == 1 || ui.sound_page == 2) ? IK_SHELL - 1 + ui.sound_page : ui.sound_page, now);
 }
 
 static void draw_fx(uint32_t now)
 {
-    struct vs_state *s = vs_state();
     struct row r[4];
     for (int k = 0; k < 4; ++k) {
-        int p = ui.fx_page * 4 + k;
+        int p = FX_P(k);
         r[k].name = vs_mparam_name((unsigned)p); vs_mparam_format((unsigned)p, r[k].value);
-        r[k].v = s->mparam[p]; r[k].max = 127; r[k].locked = 0;
+        r[k].v = vs_mparam_get((unsigned)p); r[k].max = 127; r[k].locked = 0;
     }
     category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, IK_CHORUS + ui.fx_page, now);
 }
@@ -685,7 +662,7 @@ static void draw_lfo(uint32_t now)
     const uint8_t *l = s->lfo[t][i];
     struct row r[4];
     r[0].name = "DEST";
-    if (l[0]) scopy(r[0].value, vs_param_label((unsigned)t, vs_sound_param((unsigned)t, l[0] - 1u)), sizeof r[0].value);
+    if (l[0]) scopy(r[0].value, vs_param_label((unsigned)t, l[0] - 1u), sizeof r[0].value);
     else scopy(r[0].value, "OFF", sizeof r[0].value);
     r[0].v = l[0]; r[0].max = VS_NPARAM;
     r[1].name = "RATE"; scopy(r[1].value, vs_lfo_rate_name(l[1]), sizeof r[1].value); r[1].v = l[1]; r[1].max = VS_LFO_RATES - 1;
@@ -806,17 +783,21 @@ static const char *home_line(uint32_t now)
 /* Words, wrapped at 19 letters a line and centred between y0 and y1, big if
  * they fit; only the first n letters (n < -9999: all), the rest kept as
  * room so the lines do not move as they are typed. While flip < 260 the
- * letters spin before they settle, like a departures board. */
-static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
+ * letters spin before they settle, like a departures board. Returns 1 while
+ * the newest letter is one the bluebird opens its beak on. */
+static int words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
 {
-    char ln[8][24]; int len[8] = { 0 }, nl = 0;
+    char ln[8][24]; int len[8] = { 0 }, nl = 0, open = 0;
     for (const char *p = say; *p && nl < 8;) {
         if (*p == ' ' || *p == '\n') { ++p; continue; }
         int wl = 0;
         while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
         if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 8) break; }
         else if (len[nl]) ln[nl][len[nl]++] = ' ';
-        for (int k = 0; k < wl && len[nl] < 23; ++k, --n) ln[nl][len[nl]++] = n > 0 || n < -9999 ? p[k] : ' ';   /* not typed yet: room kept */
+        for (int k = 0; k < wl && len[nl] < 23; ++k, --n) {
+            ln[nl][len[nl]++] = n > 0 || n < -9999 ? p[k] : ' ';   /* not typed yet: room kept */
+            if (n == 1) open = p[k] & 1;                     /* every vowel is odd */
+        }
         p += wl;
     }
     int lines = nl < 8 ? nl + 1 : 8, scale = lines * 20 <= y1 - y0 ? 2 : 1, lh = scale == 2 ? 20 : 12;
@@ -827,6 +808,7 @@ static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
             if (ln[i][k] != ' ' && (int)(vs_gfx_rand() % 260u) > flip) ln[i][k] = (char)('A' + vs_gfx_rand() % 26u);
         vs_gfx_text_center(VS_W / 2, y, ln[i], c, scale);
     }
+    return open;
 }
 
 /* HOME: the Magic Maker, the whole screen. The hood swells on the kick and
@@ -1001,7 +983,14 @@ static void draw_home(uint32_t now)
 }
 
 /* --- Boot: CUdGEL in blood. The drips run down, drops fall, then the
- * whole name bleeds away down the screen, each column at its own speed. --- */
+ * whole name bleeds away down the screen, each column at its own speed.
+ * Then a bluebird drops onto a branch and says the creed as it is typed,
+ * the same bird as in IKLwA. It all stays until BOOT_MS. --- */
+static const uint32_t bird[21] = {               /* 32 across, the left one in the top bit; the beak is drawn apart, it moves */
+    0x00003f00, 0x0000ffc0, 0x0001ffe0, 0x0003fce0, 0x0003fce0, 0x0003ffe0, 0x0007ffe0, 0x001fffe0, 0x007fffc0, 0x01dfffe0,
+    0x03cfffe0, 0x07e7ffe0, 0x0ff1ffe0, 0x1bf83fc0, 0x31fe3fc0, 0x787eff80, 0xf81fff00, 0xf003fc00, 0xc0009000, 0x00009000,
+    0x0001b000
+};
 static uint32_t boot_rs;
 static unsigned brnd(void) { uint32_t x = boot_rs; x ^= x << 13; x ^= x >> 17; x ^= x << 5; boot_rs = x; return x; }
 static void splat(int cx, int cy, int r, int n)
@@ -1059,16 +1048,23 @@ static void draw_boot(uint32_t now)
                 for (int y = top + sft - 36; y < top + sft && y < VS_H; ++y) if (y >= top && (y & 7) != 0) vs_fb[y * VS_W + x] = BG;
         }
     }
-    if (t > 3000u)                                           /* then the creed, typed out of the dark */
-        words("I SEEK THE MAGIC MAKER SO I MAY KNOW HIS NAME AND EVADE HIS BEWITCHMENT. HE SPEAKS THROUGH THE TERROR OF OUR BARENESS.",
-              24, 216, (int)(t - 3000u) / 30, 260, BG);
+    if (t > 3400u) {                                         /* the name is gone: the bird lands, then speaks */
+        const int y = t < 3800u ? 25 - (int)(3800u - t) / 5 : 25;
+        const int say = words("I SEEK THE MAGIC MAKER SO I MAY KNOW HIS NAME AND EVADE HIS BEWITCHMENT. HE SPEAKS THROUGH THE TERROR OF OUR BARENESS.",
+              82, 226, ((int)t - 4100) / 45, 260, BG);
+        for (int i = 0; i < 21; ++i)
+            for (int k = 0; k < 32; ++k) if (bird[i] << k >> 31) vs_gfx_rect(88 + k * 2, y + i * 2, 2, 2, C_BLUE);
+        vs_gfx_rect(142, y + 8 - say * 2, 6, 2, C_BLUE); vs_gfx_rect(142, y + 10 + say * 2, 6 - say * 2, 2, C_BLUE);
+        vs_gfx_rect(60, 65, 120, 2, BG);
+    }
 }
 
 /* --- The whole-mix performance moves take the screen: a black bar across it
  * with one word, and each its own damage. SWARM (fill): the screen crawls
  * with specks. RELAPSE (beat repeat): one slice of the screen repeats down it,
  * stepping with the beat. RUPTURE (blast): it shakes and flashes negative on
- * the kick. POSSESSED (hold LFO): all of it at once, torn rows, and the white
+ * the kick. SHATTER (FX + a track's key): shards knocked loose, more of them
+ * the longer it is held. POSSESSED (hold LFO): all of it at once, torn rows, and the white
  * face bursting through whatever page is up. */
 static void flip_block(int bx, int by, int bw, int bh)
 {
@@ -1079,7 +1075,9 @@ static void perf_overlay(uint32_t now)
 {
     int pos = ui.possessed, kick = (int)vs_track_activity(0);
     unsigned pf = ui.view == VIEW_PUNCH ? 0 : ui.perf | (vs_lane_now() & 7u);   /* the lane shakes the screen, no word */
-    if (!pos && !pf) return;
+    static uint32_t sh_at;
+    if (!ui.shatter) sh_at = now;
+    if (!pos && !pf && !ui.shatter) return;
     if (pos && ui.view != VIEW_USHER && (now % 700u) < 170u) draw_home(now);   /* he comes through */
     if (pf & VS_PERF_FILL || pos)                        /* SWARM */
         for (int k = 0; k < 260 + kick * 2; ++k) {
@@ -1100,13 +1098,16 @@ static void perf_overlay(uint32_t now)
         vs_crt_state.shake = (int)(vs_gfx_rand() % 9u) - 4;
         if (kick > 150) vs_crt_state.invert ^= 1;
     }
+    if (ui.shatter)                                      /* SHATTER */
+        for (unsigned k = 0; k < 4 + (now - sh_at > 2400u ? 16u : (now - sh_at) / 150u); ++k)
+            flip_block((int)(vs_gfx_rand() % VS_W), (int)(vs_gfx_rand() % VS_H), 4 + (int)(vs_gfx_rand() % 40u), 4 + (int)(vs_gfx_rand() % 24u));
     if (pos) {
         glitch_rows(0, VS_H, 14, 40);
         for (int k = 0; k < 6; ++k) flip_block((int)(vs_gfx_rand() % VS_W), (int)(vs_gfx_rand() % VS_H), 10 + (int)(vs_gfx_rand() % 70u), 2 + (int)(vs_gfx_rand() % 14u));
         if ((vs_gfx_rand() & 15u) == 0) vs_crt_state.invert ^= 1;
     }
-    if (!pos && !(pf & ui.perf)) return;
-    const char *word = pos ? "POSSESSED" : (pf & VS_PERF_BLAST) ? "RUPTURE" : (pf & VS_PERF_STUTTER) ? "RELAPSE" : "SWARM";
+    if (!pos && !(pf & ui.perf) && !ui.shatter) return;
+    const char *word = pos ? "POSSESSED" : ui.shatter ? "SHATTER" : (pf & VS_PERF_BLAST) ? "RUPTURE" : (pf & VS_PERF_STUTTER) ? "RELAPSE" : "SWARM";
     int jy = pos ? (int)(vs_gfx_rand() % 9u) - 4 : 0, y = 98 + jy;
     vs_gfx_rect(0, y, VS_W, 46, INK);
     vs_gfx_rect(0, y + 2, VS_W, 1, BG); vs_gfx_rect(0, y + 43, VS_W, 1, BG);

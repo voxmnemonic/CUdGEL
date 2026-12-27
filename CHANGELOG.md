@@ -9,6 +9,16 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 - **Link:** hold EDIT and press GLO to play with a second FM-1 running IKLwA, over Bluetooth. CUdGEL finds it by itself and sends MIDI clock, Start and Stop, the pattern number ahead of each change (so IKLwA changes on the same bar), every drum hit as a note for sidechain ducking, and the performance moves. It is off at every start-up.
 - While linked to an FM-1 with IKLwA, the Magic Maker and IKLwA's She Who Weeps talk to each other, taking turns.
+- **PIPE and SLAB: struck metal** in place of the two synths (BASS and 2OSC). A thump, a noise burst or a click hits a bank of tuned resonators: pipe, bar, sheet, girder or bell. They play step notes in the key and scale, and long RING times really ring.
+- **SHATTER:** hold FX and tap a track's black key. The track's next hit is caught and repeated, shorter, coarser and lower each time, until you let go of the key. Hold several to break them together. Its settings are the new sixth FX page, and like the other effects each pattern has its own.
+- Fixed: a locked step's sound could change while it was still ringing, when another track's locked step came along.
+- Projects from v1.3.0 and older load: drums, patterns and mix are unchanged, and the two synth tracks keep their notes, tuning, level, pan and sends but become metal. **Projects saved with this version don't open in v1.3.0 or older**, so back up first if you may go back.
+- The words at startup are spoken by a small bluebird, the same one as in IKLwA. It lands on a branch once the title has bled away, and its beak moves as the words are typed. The startup is 3 seconds longer; any key still skips it.
+- The KEYS page no longer holds notes open (there is nothing left to hold): a key strikes.
+- **New stock patterns: faster, harder, heavier.** All of them are rewritten for struck metal: clipped kicks, folded bass on TOM, girders and sheet metal instead of tunes, and noise. IRON LITURGY goes from 90 to 155 BPM, still with eight patterns, and each now has its own sound. The old IRON LITURGY is gone from the firmware; a copy you saved in a slot stays as it is, and plays as metal like any older project.
+- **Two stock projects to play with IKLwA,** the synth: **BLACK MOTOR** at 147 BPM with three patterns and **GRAVE WEIGHT** at 104 BPM with two. IKLwA has projects of the same names in the same slots, with the same tempo, key and pattern numbers. They also stand on their own.
+- The stock projects have slots of their own in Files: BLACK MOTOR in 12, GRAVE WEIGHT in 13 and IRON LITURGY in 14. Save over one if you like; clear the slot and it comes back. Anything you have already saved in those slots stays yours.
+- A new FM-1 starts with BLACK MOTOR instead of IRON LITURGY.
 
 ## v1.3.0
 
@@ -17,6 +27,7 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - Every pattern has its own sound: all eight tracks, their LFOs, the mixer and the effects. Everything changes at once on the pattern's first step, and EDIT + OCT+ copies the sound along with the pattern. Tempo, swing, key, scale and mutes stay with the project. Your projects still load and sound the same: each pattern starts with the project's sound. Saves are v13; an older CUdGEL can't load projects saved from this one on.
 - The FM-1 no longer takes sample uploads, stock projects or DX7 voices from the M-VAVE workbench. CUdGEL never played them, and a sample upload would have erased your saves. Installing firmware works as before.
 - LFOs and sound locks keep running while the FILES page is open.
+- The guides cover every feature: a first five minutes, every knob on every page, all the button combos, the SELECT, ALGORITHM and PRESETS knobs, and what to expect when updating.
 
 ## v1.2.0
 
@@ -24,6 +35,8 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - The sound (ENV) and FX banners show which page you are on as a number (4/9) instead of dots, so long names like FILTER and REVERB no longer run into them.
 
 ## v1.1.0
+
+Not released on its own: v1.2.0 includes all of this.
 
 - The FM-1 now identifies itself as CUdGEL (update identity `FM-1_8410100`) instead of as M-VAVE's stock open firmware, so flashing tools can tell them apart. The boot screen shows the version.
 - NEW PROJECT starts from a clean kit: no effect sends, ducking, crush or master dirt, light soft drive, a plain two-saw 2OSC and a gentler BASS.

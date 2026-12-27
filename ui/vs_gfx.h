@@ -15,14 +15,14 @@ enum vs_color {
     C_S1, C_S2, C_S3, C_S4,                                       /* static grays */
     C_FLASH, C_VOID,
     C_EMBER, C_FLAME,                                             /* fire */
-    C_TEAR1, C_TEAR2, C_TEAR3,                                    /* blue light */
+    C_BLUE, C_TEAR2, C_TEAR3,                                     /* the boot's bluebird; two unused */
     VS_NCOLORS
 };
 
 extern uint8_t vs_fb[VS_W * VS_H];
 /* One scratch block shared by things that never run at the same time:
  * the boot fire (boot only) and the platform's save/load copy. */
-#define VS_SCRATCH_BYTES 15940
+#define VS_SCRATCH_BYTES 16004
 extern uint8_t vs_scratch[VS_SCRATCH_BYTES];
 
 /* Effects applied while converting rows (scanlines, roll bar, flicker). */

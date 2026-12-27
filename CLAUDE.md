@@ -1,6 +1,6 @@
 # CUdGEL: notes for working on this repo
 
-CUdGEL is custom drum machine / synth firmware for the M-VAVE FM-1, built on
+CUdGEL is custom drum machine firmware for the M-VAVE FM-1, built on
 fm1_open. v1.0.0 has shipped; the project is in **maintenance**: bug fixes and
 small features, one per branch and pull request. Read docs/BUILDING.md first.
 

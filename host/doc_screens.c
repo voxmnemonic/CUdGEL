@@ -51,7 +51,7 @@ static int link_state; static int f_link(int go) { if (go) link_state = 2; retur
 
 int main(void)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     used[0] = 1; slot[0] = *vs_state();
     used[1] = 1; slot[1] = *vs_state(); memcpy(slot[1].name, "MY FIRST JAM", 12);
     struct vs_ui_hooks h = { f_save, f_slot_save, f_slot_load, f_slot_erase, f_slot_info, f_link };
@@ -66,8 +66,9 @@ int main(void)
     knob(0, 6); tick_ms(200); shot("lock");
     in.keys &= ~(1u << white_keys[4]); step(); tick_ms(1500);
 
-    key(black_keys[2]);                              /* BASS */
-    tap(VS_B_ENV); tap(VS_B_ENV); tap(VS_B_ENV); tick_ms(1500); shot("sound");   /* FILTER */
+    key(black_keys[2]);                              /* PIPE */
+    tap(VS_B_ENV); tick_ms(1500); shot("sound");     /* METAL */
+    tap(VS_B_ENV); tick_ms(1500); shot("shell");
     tap(VS_B_FX); tap(VS_B_FX); tick_ms(1500); shot("fx");                       /* DELAY */
     tap(VS_B_GLO); tick_ms(1500); shot("global");
     tap(VS_B_GLO); tick_ms(1500); shot("song");
@@ -82,6 +83,8 @@ int main(void)
     tap(VS_B_SEQ); key(black_keys[0]);
     in.keys |= 1u << black_keys[10]; hold_for(400); shot("rupture");
     in.keys &= ~(1u << black_keys[10]); step(); tick_ms(800);
+    in.buttons |= 1u << VS_B_FX; step(); in.keys |= 1u << black_keys[1]; step(); in.buttons = 0; hold_for(900); shot("shatter");
+    in.keys = 0; step(); tick_ms(800);
     in.buttons |= 1u << VS_B_LFO; hold_for(900); shot("possessed");
     in.buttons &= ~(1u << VS_B_LFO); step(); tick_ms(800);
     tap(VS_B_SEQ);                                   /* SEQ again: the punch-in lane */

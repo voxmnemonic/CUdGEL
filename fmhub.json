@@ -1,11 +1,11 @@
 {
   "displayname": "CUdGEL",
-  "what": "Industrial drum machine and synth: eight overdriven tracks of FM drums, filter bass and two-oscillator synth. 64-step polymetric sequencer with ratchets and parameter locks, two LFOs per track, song mode, chorus, delay and gated reverb. Big black-on-red screens and keys that wreck the mix.",
+  "what": "A brutal industrial drum machine and synth. Eight overdriven tracks: FM drums, filter bass, a two-oscillator synth and TEETH, a sound that chatters out its own rhythm. Every pattern has its own kit. 64-step polymetric grid, ratchets, locks, LFOs, song mode, and keys that wreck the mix live.",
   "author": "VoXTECH",
-  "kinds": ["drums", "groove", "synth"],
+  "kinds": ["groove"],
   "play": "https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/CUdGEL/firmware/CUdGEL-FM1-v1.fwsc&name=CUdGEL&mhz=200",
   "cheat": "https://github.com/voxmnemonic/CUdGEL/blob/main/docs/HOW-TO-PLAY.md",
-  "image": "docs/screens/home.png",
+  "image": "docs/hub-card.png",
   "color": "#EB1E28",
   "sounds": "none",
   "verify": "hub-f4653bd9"

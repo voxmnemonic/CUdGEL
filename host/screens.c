@@ -45,7 +45,7 @@ static int link_on; static int fake_link(int go) { link_on ^= go; return link_on
 
 int main(void)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     fake_used[0] = 1; fake_slot[0] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[0].name[k] = "GRINDER     "[k];
     fake_used[7] = 1; fake_slot[7] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[7].name[k] = "RUST CHAPEL "[k];
     struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info, fake_link };
@@ -54,13 +54,13 @@ int main(void)
     step();
     /* boot sequence: draw every frame so the fire evolves as on hardware */
     const struct { uint32_t at; const char *name; } boots[] = {
-        { 1000, "boot_a" }, { 1600, "boot_b" }, { 2150, "boot_c" }, { 2600, "boot_d" }, { 3500, "boot_e" }, { 5200, "boot_f" }, { 8000, "boot_g" } };
+        { 1000, "boot_a" }, { 1600, "boot_b" }, { 2150, "boot_c" }, { 2600, "boot_d" }, { 3600, "boot_e" }, { 6200, "boot_f" }, { 9500, "boot_g" } };
     unsigned bi = 0;
-    for (now = 0; now <= 8100; now += 33) {
+    for (now = 0; now <= 9600; now += 33) {
         vs_ui_draw(now);
         if (bi < 7 && now >= boots[bi].at) { dump(boots[bi].name); ++bi; }
     }
-    now = 8200; step();
+    now = 9700; step();
     press_button(VS_B_PLAY);
     tick_ms(1800);
     dump("seq");
@@ -78,6 +78,20 @@ int main(void)
     tick_ms(200); dump("sound_grit");
     press_button(VS_B_FX); press_button(VS_B_FX); press_button(VS_B_FX); press_button(VS_B_FX); /* M.DIRT */
     tick_ms(300); dump("fx_mdirt");
+    press_button(VS_B_FX); press_button(VS_B_FX); tick_ms(300); dump("fx_shatter");
+    in.enc[3] = 5; step();                       /* K2 on SHATTER: CRUSH, kept apart from the master settings */
+    {   int c = vs_mparam_get(VS_M_SHCRUSH);
+        if (c <= 80 || vs_state()->shatter[vs_state()->current][1] != c) { printf("FAIL: SHATTER page K2 (%d)\n", c); return 1; } }
+    /* FX + black keys: SHATTER; the page stays where it was, before and after */
+    press_button(VS_B_SEQ);
+    in.buttons = 1u << VS_B_FX; step(); in.keys = 1u << 3; step(); in.buttons = 0; step(); tick_ms(400); dump("shatter");
+    {   uint8_t led[41]; vs_ui_leds(led); if (!led[VS_B_SEQ] || led[VS_B_FX]) { printf("FAIL: FX + black key left the grid\n"); return 1; } }
+    in.keys = 0; step(); dump("shatter_off");
+    /* PIPE's own pages */
+    in.keys = 1u << 5; step(); in.keys = 0; step(); press_button(VS_B_ENV);
+    press_button(VS_B_ENV); press_button(VS_B_ENV);       /* GRIT + 2 pages = OUT, then the first */
+    dump("metal_a"); press_button(VS_B_ENV); dump("metal_b"); press_button(VS_B_ENV); dump("metal_c");
+    in.keys = 1u << 1; step(); in.keys = 0; step();
     press_button(VS_B_GLO);
     tick_ms(300); dump("glo");
     /* live mode + mute + accent edit on SEQ */
@@ -123,8 +137,8 @@ int main(void)
     { int got = 0; for (int t = 0; t < 8; ++t) got |= vs_state()->pattern[vs_state()->current].length[t] == 3;
       if (!got) { printf("FAIL: SCL+step length\n"); return 1; } }
     { uint8_t led[41]; vs_ui_leds(led); if (led[VS_B_SCL]) { printf("FAIL: SCL hold opened BASS\n"); return 1; } }
-    /* hold a step on the BASS track and turn K1: it gets a note and stays on */
-    in.keys = 1u << 5; step(); vs_ui_update(&in, now);                      /* track 3 (BASS) */
+    /* hold a step on the PIPE track and turn K1: it gets a note and stays on */
+    in.keys = 1u << 5; step(); vs_ui_update(&in, now);                      /* track 3 (PIPE) */
     in.keys = 0; step();
     in.keys = 1u << 14; step();                                             /* white key 9: step 9 */
     in.enc[5] = 3; step(); in.enc[5] = 1; step(); in.enc[5] = 1; step();
@@ -219,7 +233,7 @@ int main(void)
             printf("FAIL: copy and paste a step (%d %d)\n", st->pattern[c].steps[t][4], vs_lock_get(c, 4, 0, VS_DRIVE)); return 1; }
         st->mute = 0;
         in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); dump("solo"); in.buttons = 0; step();
-        if (st->mute != (uint8_t)~(1u << 2)) { printf("FAIL: solo BASS (%02x)\n", st->mute); return 1; }
+        if (st->mute != (uint8_t)~(1u << 2)) { printf("FAIL: solo PIPE (%02x)\n", st->mute); return 1; }
         in.buttons = 1u << VS_B_ARP; in.keys = 1u << 5; step(); in.keys = 0; step(); in.buttons = 0; step();
         if (st->mute != 0) { printf("FAIL: unsolo (%02x)\n", st->mute); return 1; } }
     /* FILES key 4 twice: a new, empty project */
@@ -251,5 +265,27 @@ int main(void)
         if (p1 < 0 || p2 != (p1 + 4) % VS_NPARAM) { printf("FAIL: SELECT turns the sound pages (%d -> %d)\n", p1, p2); return 1; }
         in.enc[0] = -1; step(); }
     printf("ok\n");
+    /* the stock projects: whole, in their slots, not cleared, and a save over one asks first */
+    vs_state()->slot = VS_STOCK_AT; press_button(VS_B_SEQ); press_button(VS_B_SAVE);
+    for (unsigned i = 0; i < VS_STOCKS; ++i) {
+        struct vs_state *st = vs_state();
+        in.keys = 1u << 0; step(); in.keys = 0; step();
+        if (st->slot != VS_STOCK_AT + i || memcmp(st->name, vs_stock_name(i), VS_NAME_LEN)) { printf("FAIL: stock %u: %.12s in %u\n", i, st->name, st->slot); return 1; }
+        for (unsigned q = 0; q < 8; ++q) {
+            unsigned hits = 0;
+            for (unsigned t = 0; t < VS_TRACKS; ++t) for (unsigned k = 0; k < st->pattern[q].length[t]; ++k) hits += st->pattern[q].steps[t][k] & VS_STEP_ON;
+            if (!hits != (q >= (i == VS_IRON ? 8u : 3u - i))) { printf("FAIL: stock %u pattern %u has %u hits\n", i, q + 1, hits); return 1; }
+        }
+        for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned k = 0; k < VS_LOCKS; ++k) {
+            const struct vs_lock l = st->lock[q][k];
+            if (l.step != 0xff && (l.step >= st->pattern[q].length[l.track] || !(st->pattern[q].steps[l.track][l.step] & VS_STEP_ON))) {
+                printf("FAIL: stock %u pattern %u locks track %u step %u, which plays nothing\n", i, q + 1, l.track + 1, l.step + 1); return 1; }
+        }
+        if (i == 0) { tick_ms(1500); dump("files_stock"); }
+        in.keys = 1u << 4; step(); in.keys = 0; step(); in.keys = 1u << 4; step(); in.keys = 0; step();
+        in.keys = 1u << 2; step(); in.keys = 0; step();
+        if (fake_used[VS_STOCK_AT + i]) { printf("FAIL: saved over stock %u without asking\n", i); return 1; }
+        in.enc[2] = 1; step();
+    }
     return 0;
 }
