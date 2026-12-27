@@ -13,6 +13,10 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - Projects from v1.3.0 and older load: drums, patterns and mix are unchanged, and the two synth tracks keep their notes, tuning, level, pan and sends but become metal. **Projects saved with this version don't open in v1.3.0 or older**, so back up first if you may go back.
 - The words at startup are spoken by a small bluebird, the same one as in IKLwA. It lands on a branch once the title has bled away, and its beak moves as the words are typed. The startup is 3 seconds longer; any key still skips it.
 - The KEYS page no longer holds notes open (there is nothing left to hold): a key strikes.
+- **New stock patterns: faster, harder, heavier.** All of them are rewritten for struck metal: clipped kicks, folded bass on TOM, girders and sheet metal instead of tunes, and noise. IRON LITURGY goes from 90 to 155 BPM, still with eight patterns, and each now has its own sound. The old IRON LITURGY is gone from the firmware; a copy you saved in a slot stays as it is, and plays as metal like any older project.
+- **Two stock projects to play with IKLwA,** the synth: **BLACK MOTOR** at 147 BPM with three patterns and **GRAVE WEIGHT** at 104 BPM with two. IKLwA has projects of the same names in the same slots, with the same tempo, key and pattern numbers. They also stand on their own.
+- The stock projects have slots of their own in Files: BLACK MOTOR in 12, GRAVE WEIGHT in 13 and IRON LITURGY in 14. Save over one if you like; clear the slot and it comes back. Anything you have already saved in those slots stays yours.
+- A new FM-1 starts with BLACK MOTOR instead of IRON LITURGY.
 
 ## v1.3.0
 

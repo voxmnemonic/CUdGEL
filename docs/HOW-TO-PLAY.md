@@ -11,8 +11,8 @@ The boot screen shows which version you have. This guide covers **v1.4.0**. Befo
 
 ## First five minutes
 
-1. Press **PLAY**. The first time you start CUdGEL, a demo project is loaded.
-2. Hold **HOME** and tap white keys 1–8 to hear its other patterns. Each change waits for the end of the bar. Press **SEQ** to get back to the grid.
+1. Press **PLAY**. The first time you start CUdGEL, a stock project, BLACK MOTOR, is loaded.
+2. Hold **HOME** and tap white keys 1–3 to hear its other patterns. Each change waits for the end of the bar. Press **SEQ** to get back to the grid.
 3. Hold **black key 9**, **10** or **11** to wreck the beat. Let go and it comes back.
 4. Tap **black key 1** for the kick and turn **K1** to drive it harder.
 5. To start your own, tap **SAVE**, then press white key **4** twice. That gives you an empty project with a clean kit. It replaces what you're working on, so save that first if you want to keep it.
@@ -48,7 +48,7 @@ The knobs shape the selected track right from the grid: **K1** drive, **K2** dis
 
 ## Making a beat
 
-<img src="screens/lock.png" width="240" alt="A held step on the grid, with a card showing LOCK STEP 05, DRIVE 90">
+<img src="screens/lock.png" width="240" alt="A held step on the grid, with a card showing LOCK STEP 05, DRIVE 118">
 
 - **Step on or off:** tap its white key.
 - **Accent:** hold LFO and tap a step.
@@ -135,7 +135,7 @@ Press **GLO again** for **Song mode**, a list of up to 64 patterns played in ord
 
 ## LFOs (tap LFO)
 
-<img src="screens/lfo.png" width="240" alt="LFO 1 on PIPE: DEST DAMP, RATE 4 BARS, DEPTH +20, SHAPE SINE">
+<img src="screens/lfo.png" width="240" alt="LFO 1 on PIPE: DEST SPREAD, RATE 4 BARS, DEPTH +36, SHAPE SINE">
 
 Every track has two LFOs. Each one moves one of the track's settings up and down in time with the tempo. Press **LFO again** or **OCT+/−** to switch between LFO 1 and LFO 2.
 - **K1 DEST:** the setting it moves, or OFF.
@@ -208,6 +208,8 @@ SAVE opens **Files**, with 16 project slots.
 
 **Nothing saves by itself.** Changes you haven't saved are gone when you power off. After a save or a load, the FM-1 starts up with that project next time.
 The M-VAVE workbench can't upload samples while CUdGEL is installed: its saves are in their place.
+
+Slots 12 to 14 start out with stock projects in them. They stay until you save over them, and come back when you clear the slot. BLACK MOTOR and GRAVE WEIGHT are made to play along with the projects of the same names in the same slots on IKLwA, the synth firmware: same tempo, key and pattern numbers.
 
 ## Home (HOME)
 

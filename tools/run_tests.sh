@@ -19,11 +19,12 @@ gcc $SAN -o build/teeth_test host/teeth_test.c engine/vs_engine.c -lm && ./build
 # Golden checksums of every output sample: any change to the sound shows up here.
 # (Envelopes run at control rate and the reverb at half rate since the CPU work,
 # and the reverb loops round toward zero so tails die out.)
-gcc $SAN -o build/bench host/bench.c host/bench_core.c engine/vs_engine.c -lm
-for want in "0 1 27530d99" "1 1 38680dae" "2 1 49a5e55b" "3 1 9d3af068" "3 2 6035aa14"; do
+# First number: the stock project it boots (0 BLACK MOTOR, 1 GRAVE WEIGHT, 2 IRON LITURGY).
+for boot in 0 1 2; do gcc $SAN -DVS_BOOT_STOCK=$boot -o build/bench$boot host/bench.c host/bench_core.c engine/vs_engine.c -lm; done
+for want in "0 0 1 fd511b5b" "1 0 1 44bc7d07" "2 0 1 24cefdc1" "2 1 1 7867eb81" "2 2 1 49a5e55b" "2 3 1 2bc37787" "2 3 2 bcecedc7"; do
   set -- $want
-  got=$(./build/bench $1 $2 | awk '{print $3}')
-  [ "$got" = "$3" ] || { echo "bench scenario $1 scale $2: checksum $got, want $3"; exit 1; }
+  got=$(./build/bench$1 $2 $3 | awk '{print $3}')
+  [ "$got" = "$4" ] || { echo "bench project $1 scenario $2 scale $3: checksum $got, want $4"; exit 1; }
 done
 # Struck metal (PIPE, SLAB): tuning, RING, stability; SHATTER; locked hits that ring on
 gcc $SAN -o build/metal_test host/metal_test.c engine/vs_engine.c -lm

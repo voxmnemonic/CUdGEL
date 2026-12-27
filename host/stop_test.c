@@ -4,7 +4,7 @@
 #include "../engine/vs_engine.h"
 int main(void)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     int32_t b[256];
     vs_transport(1);
     for (int i = 0; i < 344 * 4; ++i) vs_render(b, 128);       /* ~4 s */
