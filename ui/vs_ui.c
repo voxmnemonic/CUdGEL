@@ -10,9 +10,10 @@ enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER
 static const uint8_t white_keys[16] = { 0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26 };
 static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
 #define N_SOUND 9
-#define N_FX 5
+#define N_FX 6
 static const char *const sound_pages[N_SOUND] = { "BODY", "SHAPE", "FM", "NOISE", "HIT", "DIRT", "GRIT", "SEND", "OUT" };
-static const char *const fx_pages[N_FX] = { "CHORUS", "DELAY", "REVERB", "M.DIRT", "OUTPUT" };
+static const char *const fx_pages[N_FX] = { "CHORUS", "DELAY", "REVERB", "M.DIRT", "OUTPUT", "SHATTER" };
+#define FX_P(k) (ui.fx_page < 5 ? ui.fx_page * 4 + (k) : VS_M_SHSIZE + (k))   /* the setting K1-K4 turn there */
 
 /* The Magic Maker's lines: all original. Up to three lines of 23 characters. */
 static const char *const usher_lines[] = {
@@ -73,6 +74,7 @@ static struct {
     uint8_t knob_focus;                               /* the last of K1-K4 turned */
     uint8_t pick;                                     /* the entry K1 has picked */
     uint32_t knob_at;                                 /* when a knob last turned */
+    uint8_t shatter, fx_view, fx_was;                 /* tracks held in SHATTER; the page FX was pressed on */
     uint8_t punch_row;                                /* PUNCH page: the row the steps paint */
 } ui;
 
@@ -114,7 +116,8 @@ static int param_step(int p)
 {
     switch (p) {
     case VS_DTYPE: return 22;
-    case VS_RATIO: return ui.track == 6 ? 43 : 8;   /* 2OSC: WAVE 2 */
+    case VS_RATIO: return 8;
+    case VS_HOLD: return VS_IS_METAL(ui.track) ? 26 : 1;   /* what is struck */
     case VS_CHOKE: return 32;
     case VS_NZTYPE: return 43;
     default: return 1;
@@ -125,6 +128,7 @@ static int mparam_step(int p)
     switch (p) {
     case VS_M_DTYPE: return 22;
     case VS_M_DLTIME: return 11;
+    case VS_M_SHSIZE: return 32;
     default: return 1;
     }
 }
@@ -384,8 +388,8 @@ static void cat_step(int *page, int pages, int d)
 {
     *page = (*page + d + pages) % pages; ui.knob_focus = 4;
 }
-/* the parameter a sound-page entry edits (BASS is a synth in this build) */
-#define SOUND_P(k) ((int)vs_sound_param((unsigned)ui.track, (unsigned)(ui.sound_page * 4 + (k))))
+/* the parameter a sound-page entry edits */
+#define SOUND_P(k) (ui.sound_page * 4 + (k))
 #define PARAM_NAME(t, p) vs_param_label((unsigned)(t), (unsigned)(p))
 
 void vs_ui_update(const struct vs_input *in, uint32_t now)
@@ -424,6 +428,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         ui.view = VIEW_SOUND;
     }
     if (press & (1u << VS_B_FX)) {
+        ui.fx_view = (uint8_t)ui.view; ui.fx_was = (uint8_t)ui.fx_page;
         if (ui.view == VIEW_FX) cat_step(&ui.fx_page, N_FX, 1);
         ui.view = VIEW_FX;
     }
@@ -523,6 +528,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     /* --- black keys: tracks and performance macros --- */
     for (int b = 0; b < 8; ++b) {
         if (!(kpress >> black_keys[b] & 1u)) continue;
+        if (held & (1u << VS_B_FX)) {         /* FX + black key: SHATTER, for as long as the key is down */
+            ui.shatter |= (uint8_t)(1u << b);
+            ui.view = ui.fx_view; ui.fx_page = ui.fx_was;    /* the press did not mean the page */
+            continue;
+        }
         if (held & (1u << VS_B_EDIT)) {
             st->mute ^= (uint8_t)(1u << b);
             continue;
@@ -547,11 +557,8 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
             vs_trigger((unsigned)b, 100);             /* audition: hear the shaping, stopped or not */
         }
     }
-    {   /* KEYS: a white key held keeps the synth's note open */
-        unsigned down = 0;
-        for (int i = 0; i < 16; ++i) down |= in->keys >> white_keys[i] & 1u;
-        vs_hold(ui.keys && down ? 1u << ui.track : 0u);
-    }
+    for (int b = 0; b < 8; ++b) if (!(in->keys >> black_keys[b] & 1u)) ui.shatter &= (uint8_t)~(1u << b);
+    vs_shatter(ui.shatter);
     unsigned perf = 0;
     if (in->keys >> black_keys[8] & 1u) perf |= VS_PERF_FILL;
     if (in->keys >> black_keys[9] & 1u) perf |= VS_PERF_STUTTER;
@@ -714,16 +721,15 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
                 vs_ui_notice(st->song_stop ? "SONG ENDS: STOP" : "SONG ENDS: LOOP", now, 900);
             }
         } else if (ui.view == VIEW_FX) {
-            int p = ui.fx_page * 4 + k, step = mparam_step(p);
-            int v = st->mparam[p];
+            int p = FX_P(k), step = mparam_step(p);
+            int v = vs_mparam_get((unsigned)p);
             v = step > 1 ? snap(v, step) + (d > 0 ? step : -step) : v + d;
             vs_mparam_set((unsigned)p, v);
         } else if (ui.view == VIEW_GLO) {
             glo_edit(k, d, now);
-        } else if (ui.view == VIEW_BASS || ui.view == VIEW_MIX) {   /* K1-K4: the selected track's bank of four */
+        } else if (ui.view == VIEW_MIX) {   /* K1-K4: the selected track's bank of four */
             int t = (ui.track & ~3) + k;
-            if (ui.view == VIEW_BASS) vs_bass_set((unsigned)t, st->bass[t] + d);
-            else vs_param_set((unsigned)t, VS_LEVEL, st->param[t][VS_LEVEL] + d);
+            vs_param_set((unsigned)t, VS_LEVEL, st->param[t][VS_LEVEL] + d);
         } else {                                   /* SEQ: quick sound shaping */
             static const uint8_t quick[4] = { VS_DRIVE, VS_DTYPE, VS_DECAY, VS_TUNE };
             int p = quick[k], step = param_step(p);
@@ -753,6 +759,7 @@ static const char *usher_say(uint32_t now, int *speaking)
     if ((int32_t)(ui.seam_until - now) > 0) return "YOU FOUND THE SEAM.";
     if (ui.possessed) return "SOMETHING ELSE\nIS PLAYING NOW.";
     if (ui.view == VIEW_BASS) return ui.cr_key >= 0 ? "IT IS SPREADING.\nTOUCH IT AGAIN TO MAKE IT FORGET." : "GIVE IT A KEY.\nIT WILL ROT FROM THERE.";
+    if (ui.shatter) return "PICK UP THE PIECES.\nBREAK THEM AGAIN.";
     if (ui.perf & VS_PERF_BLAST) return "YES.\nLOUDER.";
     if (ui.perf & VS_PERF_STUTTER) return "AGAIN. AGAIN.\nAGAIN. AGAIN.";
     if (ui.perf & VS_PERF_FILL) return "EVERYTHING\nAT ONCE.";

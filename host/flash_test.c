@@ -173,7 +173,7 @@ int main(void)
         CHECK(project_load(15) != 0, "damage in the fourth sector is noticed");
         at = VS_PROJ_BASE + 11u * VS_SLOT_BYTES;
         struct vs_header h12; memcpy(&h12, part + at, sizeof h12);
-        CHECK(VS_STATE_V12_BYTES == 9971, "a v12 save is as long as it was");
+        CHECK(VS_STATE_V12_BYTES == 9971 && VS_STATE_V13_BYTES == 15939, "v12 and v13 saves are as long as they were");
         h12.version = 12u; h12.size = (uint32_t)VS_STATE_V12_BYTES;
         h12.crc = vs_crc32(part + at + sizeof h12, h12.size);
         memcpy(part + at, &h12, sizeof h12);
@@ -184,6 +184,58 @@ int main(void)
             CHECK(!memcmp(st->kit[q].param, st->param, sizeof st->param) && !memcmp(st->kit[q].fx, st->mparam, VS_NFX)
                   && !memcmp(st->kit[q].lfo, st->lfo, sizeof st->lfo) && st->kit[q].fx_on == st->fx_on, "every pattern has its sound");
         CHECK(VS_REST_END <= GROOVE_LIBRARY_OFFSET, "the saves stay in the sample area");
+        vs_engine_load_defaults(); vs_engine_apply_all();
+    }
+    /* a v12 project, from when tracks 3 and 7 were synths: its drums, steps and mix as they were, the synths now metal */
+    {
+        struct vs_header h12 = { VS_PMAGIC, 12u, 0, (uint32_t)VS_STATE_V12_BYTES, 0 };
+        struct vs_state old = *st; old.slot = 11;
+        old.param[0][VS_HOLD] = 33; old.param[2][VS_HOLD] = 101; old.param[2][VS_TUNE] = 41; old.param[2][VS_LEVEL] = 71; old.param[6][VS_GATE] = 99;
+        old.pattern[1].steps[2][5] = VS_STEP_ON | 0x70; old.punch[1][0] = 5;
+        old.lfo[2][0][0] = 9; old.lfo[3][0][0] = 2; old.lfo[3][0][2] = 80;
+        for (int i = 0; i < VS_LOCKS; ++i) old.lock[1][i].step = 0xff;
+        old.lock[1][0] = (struct vs_lock){ 5, 2, VS_TONE, 90 }; old.lock[1][1] = (struct vs_lock){ 5, 0, VS_DRIVE, 90 };
+        h12.crc = vs_crc32(&old, VS_STATE_V12_BYTES);
+        uint32_t at = VS_PROJ_BASE + 11u * VS_SLOT_BYTES;
+        memset(part + at, 0xff, VS_SLOT_BYTES);
+        memcpy(part + at, &h12, sizeof h12); memcpy(part + at + sizeof h12, &old, VS_STATE_V12_BYTES);
+        st->shatter[0][1] = 1;
+        CHECK(project_info(11, nm) == 1 && project_load(11) == 0, "v12 slot loads");
+        CHECK(st->param[0][VS_HOLD] == 33 && st->lfo[3][0][0] == 2 && st->punch[1][0] == 5 && vs_lock_get(1, 5, 0, VS_DRIVE) == 90, "v12: drums, LFOs, lane and locks as they were");
+        CHECK(st->param[2][VS_TUNE] == 41 && st->param[2][VS_LEVEL] == 71 && st->pattern[1].steps[2][5] == (VS_STEP_ON | 0x70), "v12: the bass line's notes, tuning and level stay");
+        CHECK(st->param[2][VS_HOLD] != 101 && st->param[6][VS_GATE] == 0 && !st->lfo[2][0][0] && vs_lock_get(1, 5, 2, VS_TONE) == -1, "v12: synth settings, locks and LFOs give way to metal");
+        CHECK(st->shatter[0][1] > 1 && !memcmp(st->shatter[0], st->shatter[15], 4), "v12: SHATTER at its defaults");
+        for (unsigned q = 0; q < VS_PATTERNS; ++q)
+            CHECK(!memcmp(st->kit[q].param, st->param, sizeof st->param) && !memcmp(st->kit[q].lfo, st->lfo, sizeof st->lfo), "v12: every pattern has the migrated sound");
+        st->shatter[7][2] = 77; CHECK(project_save(11) == 0, "save as v14"); st->shatter[7][2] = 0;
+        CHECK(project_load(11) == 0 && st->shatter[7][2] == 77, "each pattern's SHATTER round-trips");
+    }
+    /* a v13 project, as v1.3.0 writes it: every pattern's own drums and mix as they were, its synths now metal */
+    {
+        vs_engine_load_defaults(); vs_engine_apply_all();
+        static struct vs_state old; old = *st; old.slot = 12; old.current = 3;
+        old.param[0][VS_HOLD] = 33; old.param[2][VS_HOLD] = 101; old.param[2][VS_LEVEL] = 71;
+        old.kit[5].param[0][VS_HOLD] = 44; old.kit[5].param[7][VS_NZTYPE] = VS_TEETH; old.kit[5].fx[VS_M_RVSIZE] = 7; old.kit[5].fx_on = 0x81;
+        old.kit[5].param[2][VS_HOLD] = 101; old.kit[5].param[2][VS_TUNE] = 41; old.kit[5].param[6][VS_GATE] = 99; old.kit[5].param[6][VS_PAN] = 12;
+        old.kit[5].lfo[6][1][0] = 9; old.kit[5].lfo[3][0][0] = 2; old.kit[5].lfo[3][0][2] = 81;
+        old.pattern[5].steps[6][2] = VS_STEP_ON | 0x30;
+        for (int i = 0; i < VS_LOCKS; ++i) old.lock[5][i].step = 0xff;
+        old.lock[5][0] = (struct vs_lock){ 5, 6, VS_TONE, 90 }; old.lock[5][1] = (struct vs_lock){ 5, 0, VS_DRIVE, 90 };
+        struct vs_header h13 = { VS_PMAGIC, 13u, 0, (uint32_t)VS_STATE_V13_BYTES, 0 };
+        h13.crc = vs_crc32(&old, VS_STATE_V13_BYTES);
+        uint32_t at = VS_PROJ_BASE + 12u * VS_SLOT_BYTES;
+        memset(part + at, 0xff, VS_SLOT_BYTES); memset(part + VS_REST(at), 0xff, 4096);
+        memcpy(part + at, &h13, sizeof h13); memcpy(part + at + sizeof h13, &old, VS_FIRST_BYTES);
+        memcpy(part + VS_REST(at), (const uint8_t *)&old + VS_FIRST_BYTES, VS_STATE_V13_BYTES - VS_FIRST_BYTES);
+        CHECK(project_info(12, nm) == 1 && project_load(12) == 0, "a v13 project loads");
+        CHECK(st->current == 3 && st->param[0][VS_HOLD] == 33 && st->param[2][VS_LEVEL] == 71 && st->param[2][VS_HOLD] != 101, "v13: the sound in use");
+        const struct vs_kit *k = &st->kit[5];
+        CHECK(k->param[0][VS_HOLD] == 44 && k->param[7][VS_NZTYPE] == VS_TEETH && k->fx[VS_M_RVSIZE] == 7 && k->fx_on == 0x81
+              && k->lfo[3][0][0] == 2 && k->lfo[3][0][2] == 81 && vs_lock_get(5, 5, 0, VS_DRIVE) == 90, "v13: a pattern keeps its own drums, TEETH, effects, LFOs and locks");
+        CHECK(k->param[2][VS_TUNE] == 41 && k->param[6][VS_PAN] == 12 && st->pattern[5].steps[6][2] == (VS_STEP_ON | 0x30), "v13: a pattern keeps its synths' notes, tuning and pan");
+        CHECK(k->param[2][VS_HOLD] != 101 && k->param[6][VS_GATE] == 0 && !k->lfo[6][1][0] && vs_lock_get(5, 5, 6, VS_TONE) == -1, "v13: a pattern's synth settings, locks and LFOs give way to metal");
+        CHECK(st->shatter[5][1] == 80, "v13: SHATTER at its defaults");
+        CHECK(VS_REST(at) + sizeof(struct vs_state) - VS_FIRST_BYTES <= VS_REST_END, "the save fits");
         vs_engine_load_defaults(); vs_engine_apply_all();
     }
     /* MIDI routing */

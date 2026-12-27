@@ -35,8 +35,10 @@
 /* 11: two LFOs a track, appended; v8-v10 saves load with them off.
  * 12: the punch-in lane, appended; v11 saves load with it empty.
  * 13: a sound for every pattern, appended; in older saves every pattern gets
- * the one sound they have. */
-#define VS_VERSION      13u
+ * the one sound they have.
+ * 14: BASS and 2OSC became struck metal (PIPE, SLAB): older saves get the
+ * shipped metal there. Each pattern's SHATTER settings, appended. */
+#define VS_VERSION      14u
 #define VS_SAME_SIZE(v) ((v) == VS_VERSION)
 #define VS_V10_SIZE(v)  ((v) == 10u || (v) == 9u || (v) == 8u)
 /* Layout: working copy A/B, then VS_SLOTS project slots. */
@@ -62,6 +64,7 @@ static uint32_t save_sequence;
 static size_t save_bytes(const struct vs_header *h)
 {
     if (VS_SAME_SIZE(h->version) && h->size == sizeof(struct vs_state)) return sizeof(struct vs_state);
+    if (h->version == 13u && h->size == VS_STATE_V13_BYTES) return VS_STATE_V13_BYTES;
     if (h->version == 12u && h->size == VS_STATE_V12_BYTES) return VS_STATE_V12_BYTES;
     if (h->version == 11u && h->size == VS_STATE_V11_BYTES) return VS_STATE_V11_BYTES;
     if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) return VS_STATE_V10_BYTES;
@@ -82,13 +85,13 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (bytes > first && fm1_flash_read(VS_REST(at), (uint8_t *)s + first, bytes - first) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
     /* what an older save lacks starts empty: flat bass (v4), no song (v7), LFOs
-     * off (v10; vs_synth_migrate sets them), no punch-in lane (v11) */
+     * off (v10), no punch-in lane (v11), one sound (v12), SHATTER (v13): vs_state_migrate does the rest */
     for (size_t i = bytes; i < sizeof *s; ++i) ((uint8_t *)s)[i] = 0;
     if (bytes < VS_STATE_V6_BYTES) s->fx_on = 0xff;     /* before routing: every track reached the FX */
     if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
-    if (h->version != VS_VERSION) vs_synth_migrate(s, h->version);
+    if (h->version != VS_VERSION) vs_state_migrate(s, h->version);
     return 0;
 }
 static int slot_read(unsigned slot, struct vs_header *h, struct vs_state *s)
@@ -245,7 +248,7 @@ static void progress(unsigned step, uint16_t rgb565)
 }
 
 /* ---------------- LCD streaming ---------------- */
-#define BAND_ROWS 16u
+#define BAND_ROWS 8u                         /* half of what the DMA takes: 4 KB more RAM for the SDK */
 _Static_assert(FM1_SCREEN_WIDTH * BAND_ROWS <= FM1_SCREEN_DMA_PIXELS, "band too large");
 /* One band buffer: a band is only refilled once the previous DMA has finished. */
 static uint16_t band_buf[FM1_SCREEN_WIDTH * BAND_ROWS] __attribute__((aligned(4)));
@@ -253,7 +256,7 @@ static int band_next = -1;          /* next band to send, -1 when idle */
 static uint32_t frame_at;
 #define N_BANDS (FM1_SCREEN_HEIGHT / BAND_ROWS)
 /* Only bands whose pixels changed are sent: a frame that moves one playhead
- * streams one or two bands instead of fifteen, so what you see trails the
+ * streams a few bands instead of thirty, so what you see trails the
  * sequencer by far less. */
 static uint32_t band_sent[N_BANDS], band_now[N_BANDS];
 static uint8_t bands_valid;
@@ -296,10 +299,10 @@ static void lcd_pump(uint32_t now)
         band_next = next_dirty(0);
         if (band_next < 0) bands_valid = 1;
     }
-    /* Submit as many bands as the DMA accepts this call. */
-    while (band_next >= 0) {
-        int pending = fm1_screen_pending();
-        if (pending > 0) return;              /* still busy: come back next call */
+    /* Two bands a call, waiting out the first one's DMA (4 KB), and more if it keeps up. */
+    for (unsigned sent = 0; band_next >= 0; ++sent) {
+        while (fm1_screen_pending() > 0)
+            if (sent != 1) return;            /* still busy: come back next call */
         uint16_t *buf = band_buf;
         band_fill(buf, (unsigned)band_next);
         int r = fm1_screen_submit(0, (unsigned)band_next * BAND_ROWS, FM1_SCREEN_WIDTH, BAND_ROWS,

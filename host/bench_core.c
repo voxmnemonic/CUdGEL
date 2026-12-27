@@ -49,7 +49,7 @@ static void random_kit(void)
     for (unsigned t = 0; t < VS_TRACKS; ++t) {
         for (unsigned p = 0; p < VS_NPARAM; ++p)
             if (rnd(3) == 0) vs_param_set(t, p, (int)rnd(128));
-        vs_bass_set(t, (int)rnd(128));
+        s->bass[t] = (uint8_t)rnd(128);
         vs_fx_route(t, (int)rnd(2));
         for (unsigned q = 0; q < 3; ++q) {
             s->pattern[q].length[t] = (uint8_t)(1 + rnd(64));

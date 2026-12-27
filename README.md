@@ -2,14 +2,14 @@
 
 *by VoXTECH*
 
-**Industrial drum machine and synth firmware for the M-VAVE FM-1.**
+**Industrial drum machine firmware for the M-VAVE FM-1.**
 
 Eight overdriven tracks, a 64-step polymetric sequencer, LFOs, song mode,
 chorus / delay / gated reverb, and a black-on-red screen that shows one
 thing at a time in type big enough to read on the FM-1's little display.
 Built on M-VAVE's official open SDK (fm1_open V14).
 
-<img src="docs/screens/grid.png" width="200" alt="The grid: one track and its 16 steps"> <img src="docs/screens/sound.png" width="200" alt="The BASS filter page with its live picture"> <img src="docs/screens/punch.png" width="200" alt="The punch-in lane"> <img src="docs/screens/home.png" width="200" alt="The Magic Maker on the HOME screen">
+<img src="docs/screens/grid.png" width="200" alt="The grid: one track and its 16 steps"> <img src="docs/screens/sound.png" width="200" alt="PIPE's METAL page with its live picture"> <img src="docs/screens/punch.png" width="200" alt="The punch-in lane"> <img src="docs/screens/home.png" width="200" alt="The Magic Maker on the HOME screen">
 
 [![Latest release](https://img.shields.io/github/v/release/voxmnemonic/CUdGEL?include_prereleases&label=latest%20firmware&color=eb1e28)](https://github.com/voxmnemonic/CUdGEL/releases/latest)
 [![Build firmware](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml)
@@ -89,20 +89,19 @@ reach it.
 
 ## What's in it
 
-- **8 tracks:** KICK, SNAR, BASS, HATC, HATO, TOM, 2OSC, STMP.
+- **8 tracks:** KICK, SNAR, PIPE, HATC, HATO, TOM, SLAB, STMP.
   - Drums are FM voices with pitch sweep, noise layer, click, and six distortion types (SOFT, HARD, FOLD, RECT, FUZZ, RASP) plus bitcrush.
-  - **BASS** is a small subtractive synth: wave, resonant filter with its own envelope, amp envelope.
-  - **2OSC** is a two-oscillator synth with a wavefolder.
+  - **PIPE** and **SLAB** are struck metal: a thump or noise burst into a bank of tuned resonators (pipe, bar, sheet, girder, bell).
   - **STMP** can switch to **TEETH**, which chatters on by itself in random bursts.
 - **Sequencer:** 16 patterns, each with its own sound and effects that change with it, up to 64 steps per track, every track its own length. Accents, ratchets, step notes in 9 scales, 16 parameter locks per pattern, step copy, mute and solo.
 - **Effects:** chorus, ping-pong delay, gated reverb, master distortion.
 - **Live pictures** on every sound and effect page that follow the knobs as you turn them.
 - **Two tempo-synced LFOs per track**, on any sound setting, five shapes.
 - **BLuDGEON** on the HOME screen: three knobs (drive, crush, snarl) that distort the whole mix while the Magic Maker tears apart.
-- **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), held by hand or sequenced from a punch-in lane in each pattern; a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
+- **Performance:** SWARM, RELAPSE, RUPTURE and POSSESSED (a crawling beat repeat), held by hand or sequenced from a punch-in lane in each pattern; SHATTER, which catches a track's hit and breaks it up while you hold it; a playable KEYS page with recording; CORRUPT, which mangles a track one key at a time and undoes with the same key.
 - **Song mode** (up to 64 entries) and **16 named project slots**.
 - **MIDI in:** follows MIDI clock; Start / Continue / Stop drive the transport; Program Change 0–15 picks the pattern; notes 36–43 play tracks 1–8.
-- **Demo project IRON LITURGY:** industrial EBM at 90 BPM in E phrygian. 8 patterns that show off locks, ratchets, polymeter, 2OSC and LFOs (IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING, LAST RITES), plus a song. NEW PROJECT starts empty, with a clean, dry kit.
+- **Demo project IRON LITURGY:** industrial EBM at 90 BPM in E phrygian. 8 patterns that show off locks, ratchets, polymeter, struck metal and LFOs (IRON LITURGY, FLESH MACHINE, PISTON, CATHEDRAL OF RUST, SIGIL, HYMN, BLOODLETTING, LAST RITES), plus a song. NEW PROJECT starts empty, with a clean, dry kit.
 
 Full controls: **[docs/HOW-TO-PLAY.md](docs/HOW-TO-PLAY.md)**.
 

@@ -64,8 +64,9 @@ int main(void)
     knob(0, 6); tick_ms(200); shot("lock");
     in.keys &= ~(1u << white_keys[4]); step(); tick_ms(1500);
 
-    key(black_keys[2]);                              /* BASS */
-    tap(VS_B_ENV); tap(VS_B_ENV); tap(VS_B_ENV); tick_ms(1500); shot("sound");   /* FILTER */
+    key(black_keys[2]);                              /* PIPE */
+    tap(VS_B_ENV); tick_ms(1500); shot("sound");     /* METAL */
+    tap(VS_B_ENV); tick_ms(1500); shot("shell");
     tap(VS_B_FX); tap(VS_B_FX); tick_ms(1500); shot("fx");                       /* DELAY */
     tap(VS_B_GLO); tick_ms(1500); shot("global");
     tap(VS_B_GLO); tick_ms(1500); shot("song");
@@ -80,6 +81,8 @@ int main(void)
     tap(VS_B_SEQ); key(black_keys[0]);
     in.keys |= 1u << black_keys[10]; hold_for(400); shot("rupture");
     in.keys &= ~(1u << black_keys[10]); step(); tick_ms(800);
+    in.buttons |= 1u << VS_B_FX; step(); in.keys |= 1u << black_keys[1]; step(); in.buttons = 0; hold_for(900); shot("shatter");
+    in.keys = 0; step(); tick_ms(800);
     in.buttons |= 1u << VS_B_LFO; hold_for(900); shot("possessed");
     in.buttons &= ~(1u << VS_B_LFO); step(); tick_ms(800);
     tap(VS_B_SEQ);                                   /* SEQ again: the punch-in lane */

@@ -7,6 +7,12 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- **PIPE and SLAB: struck metal** in place of the two synths (BASS and 2OSC). A thump, a noise burst or a click hits a bank of tuned resonators: pipe, bar, sheet, girder or bell. They play step notes in the key and scale, and long RING times really ring.
+- **SHATTER:** hold FX and tap a track's black key. The track's next hit is caught and repeated, shorter, coarser and lower each time, until you let go of the key. Hold several to break them together. Its settings are the new sixth FX page, and like the other effects each pattern has its own.
+- Fixed: a locked step's sound could change while it was still ringing, when another track's locked step came along.
+- Projects from v1.3.0 and older load: drums, patterns and mix are unchanged, and the two synth tracks keep their notes, tuning, level, pan and sends but become metal. **Projects saved with this version don't open in v1.3.0 or older**, so back up first if you may go back.
+- The KEYS page no longer holds notes open (there is nothing left to hold): a key strikes.
+
 ## v1.3.0
 
 - **TEETH**, a new sound for STMP that plays its own rhythm: one hit sets off about three seconds of metallic chattering in random bursts and gaps, never twice the same. Turn NZ.TYPE on STMP's NOISE page all the way up. It brings its own sound, and turning back down brings yours back.
