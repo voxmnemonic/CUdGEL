@@ -1,6 +1,6 @@
 {
   "displayname": "CUdGEL",
-  "what": "A brutal industrial drum machine and synth. Eight overdriven tracks: FM drums, filter bass, a two-oscillator synth and TEETH, a sound that chatters out its own rhythm. Every pattern has its own kit. 64-step polymetric grid, ratchets, locks, LFOs, song mode, and keys that wreck the mix live.",
+  "what": "A brutal industrial drum machine. Eight overdriven tracks: FM drums, two of struck metal pipes, sheets and bells, and TEETH, which chatters out its own rhythm. SHATTER breaks up any hit live. A kit for every pattern, 64-step polymetric grid, ratchets, locks, LFOs, song mode and heavy stock beats.",
   "author": "VoXTECH",
   "kinds": ["groove"],
   "play": "https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/CUdGEL/firmware/CUdGEL-FM1-v1.fwsc&name=CUdGEL&mhz=200",
