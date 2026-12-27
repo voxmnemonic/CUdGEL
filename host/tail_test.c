@@ -6,7 +6,7 @@
 
 static double silent_after(int size, int damp)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     if (size >= 0) vs_mparam_set(VS_M_RVSIZE, (unsigned)size);
     if (damp >= 0) vs_mparam_set(VS_M_RVDAMP, (unsigned)damp);
     int32_t b[256];

@@ -35,9 +35,10 @@ static void start(void)
 
 int main(void)
 {
-    vs_engine_init();
+    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
     vs_mparam_set(VS_M_SWING, 0);
 
+    vs_mparam_set(VS_M_TEMPO, 90);
     /* internal tempo: 90 BPM, a step every 7350 samples */
     start(); run(0, 12);
     CHECK(steps >= 11 && steps <= 13, "no clock: internal tempo runs");

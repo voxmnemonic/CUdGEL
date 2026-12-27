@@ -54,7 +54,7 @@ before each write, but keep your own named copy somewhere safe.
 4. Unplug the FM-1, then power it off and on.
 
 You should see the CUdGEL title with the version under it, then a few lines of
-text, then the grid (any key skips ahead). Press **PLAY** to hear the demo
+text, then the grid (any key skips ahead). Press **PLAY** to hear the first
 pattern, then follow the [first five minutes](HOW-TO-PLAY.md#first-five-minutes).
 
 ## Updating to a newer CUdGEL
