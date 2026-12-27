@@ -11,7 +11,7 @@ The boot screen shows which version you have. This guide covers **v1.4.0**. Befo
 
 ## First five minutes
 
-1. Press **PLAY**. The first time you start CUdGEL, BLACK MOTOR is loaded, one of its three [stock projects](#stock-projects).
+1. Press **PLAY**. The first time you start CUdGEL, a stock project, BLACK MOTOR, is loaded.
 2. Hold **HOME** and tap white keys 1–3 to hear its other patterns. Each change waits for the end of the bar. Press **SEQ** to get back to the grid.
 3. Hold **black key 9**, **10** or **11** to wreck the beat. Let go and it comes back.
 4. Tap **black key 1** for the kick and turn **K1** to drive it harder.
@@ -209,17 +209,7 @@ SAVE opens **Files**, with 16 project slots.
 **Nothing saves by itself.** Changes you haven't saved are gone when you power off. After a save or a load, the FM-1 starts up with that project next time.
 The M-VAVE workbench can't upload samples while CUdGEL is installed: its saves are in their place.
 
-### Stock projects
-
-| Slot | Project | What it is | Patterns |
-|---|---|---|---|
-| 12 | **BLACK MOTOR** | Hard industrial. 147 BPM, E locrian | 1 the engine turning over, 2 the drill, 3 flat out |
-| 13 | **GRAVE WEIGHT** | The same, slower and heavier. 104 BPM, D locrian | 1 the riff, 2 the crawl |
-| 14 | **IRON LITURGY** | Power noise. 155 BPM, E locrian | 8 patterns that use everything: locks, ratchets, tracks of different lengths, the punch-in lane and LFOs |
-
-To load one, tap SAVE, turn K1 to its slot and press white key 1. They stay in their slots until you save over them. Clear the slot and the stock project is back.
-
-**With IKLwA:** BLACK MOTOR and GRAVE WEIGHT are half of a pair. IKLwA, the synth firmware, has projects with the same names in the same slots, with the same tempo, key and pattern numbers. CUdGEL plays the drums and IKLwA plays the bass, lead and drone. They work on their own too. TOM is a bass here: mute it (EDIT + black key 6) if you want to leave the low end to IKLwA.
+Slots 12 to 14 start out with stock projects in them. They stay until you save over them, and come back when you clear the slot. BLACK MOTOR and GRAVE WEIGHT are made to play along with the projects of the same names in the same slots on IKLwA, the synth firmware: same tempo, key and pattern numbers.
 
 ## Home (HOME)
 
