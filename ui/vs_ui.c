@@ -6,6 +6,7 @@
 #include "../engine/vs_engine.h"
 
 enum { VIEW_BOOT, VIEW_SEQ, VIEW_SOUND, VIEW_FX, VIEW_GLO, VIEW_FILE, VIEW_USHER, VIEW_BASS, VIEW_MIX, VIEW_LFO, VIEW_SONG, VIEW_KEY, VIEW_PUNCH };
+#define BOOT_MS 12500u                            /* the title, then the bluebird's words */
 
 static const uint8_t white_keys[16] = { 0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26 };
 static const uint8_t black_keys[11] = { 1,3,5,8,10,13,15,17,20,22,25 };
@@ -409,7 +410,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     ui.prev_buttons = in->buttons; ui.prev_keys = in->keys;
 
     if (ui.view == VIEW_BOOT) {
-        if (now - ui.boot_start > 9500u || press || kpress) ui.view = VIEW_SEQ;   /* any key skips it */
+        if (now - ui.boot_start > BOOT_MS || press || kpress) ui.view = VIEW_SEQ;   /* any key skips it */
         if (!press && !kpress) return;
     }
 

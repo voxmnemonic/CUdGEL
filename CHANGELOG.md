@@ -11,6 +11,7 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - **SHATTER:** hold FX and tap a track's black key. The track's next hit is caught and repeated, shorter, coarser and lower each time, until you let go of the key. Hold several to break them together. Its settings are the new sixth FX page, and like the other effects each pattern has its own.
 - Fixed: a locked step's sound could change while it was still ringing, when another track's locked step came along.
 - Projects from v1.3.0 and older load: drums, patterns and mix are unchanged, and the two synth tracks keep their notes, tuning, level, pan and sends but become metal. **Projects saved with this version don't open in v1.3.0 or older**, so back up first if you may go back.
+- The words at startup are spoken by a small bluebird, the same one as in IKLwA. It lands on a branch once the title has bled away, and its beak moves as the words are typed. The startup is 3 seconds longer; any key still skips it.
 - The KEYS page no longer holds notes open (there is nothing left to hold): a key strikes.
 
 ## v1.3.0

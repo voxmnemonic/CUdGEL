@@ -779,17 +779,21 @@ static const char *home_line(uint32_t now)
 /* Words, wrapped at 19 letters a line and centred between y0 and y1, big if
  * they fit; only the first n letters (n < -9999: all), the rest kept as
  * room so the lines do not move as they are typed. While flip < 260 the
- * letters spin before they settle, like a departures board. */
-static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
+ * letters spin before they settle, like a departures board. Returns 1 while
+ * the newest letter is one the bluebird opens its beak on. */
+static int words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
 {
-    char ln[8][24]; int len[8] = { 0 }, nl = 0;
+    char ln[8][24]; int len[8] = { 0 }, nl = 0, open = 0;
     for (const char *p = say; *p && nl < 8;) {
         if (*p == ' ' || *p == '\n') { ++p; continue; }
         int wl = 0;
         while (p[wl] && p[wl] != ' ' && p[wl] != '\n') ++wl;
         if (len[nl] && len[nl] + 1 + wl > 19) { if (++nl >= 8) break; }
         else if (len[nl]) ln[nl][len[nl]++] = ' ';
-        for (int k = 0; k < wl && len[nl] < 23; ++k, --n) ln[nl][len[nl]++] = n > 0 || n < -9999 ? p[k] : ' ';   /* not typed yet: room kept */
+        for (int k = 0; k < wl && len[nl] < 23; ++k, --n) {
+            ln[nl][len[nl]++] = n > 0 || n < -9999 ? p[k] : ' ';   /* not typed yet: room kept */
+            if (n == 1) open = p[k] & 1;                     /* every vowel is odd */
+        }
         p += wl;
     }
     int lines = nl < 8 ? nl + 1 : 8, scale = lines * 20 <= y1 - y0 ? 2 : 1, lh = scale == 2 ? 20 : 12;
@@ -800,6 +804,7 @@ static void words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
             if (ln[i][k] != ' ' && (int)(vs_gfx_rand() % 260u) > flip) ln[i][k] = (char)('A' + vs_gfx_rand() % 26u);
         vs_gfx_text_center(VS_W / 2, y, ln[i], c, scale);
     }
+    return open;
 }
 
 /* HOME: the Magic Maker, the whole screen. The hood swells on the kick and
@@ -974,7 +979,14 @@ static void draw_home(uint32_t now)
 }
 
 /* --- Boot: CUdGEL in blood. The drips run down, drops fall, then the
- * whole name bleeds away down the screen, each column at its own speed. --- */
+ * whole name bleeds away down the screen, each column at its own speed.
+ * Then a bluebird drops onto a branch and says the creed as it is typed,
+ * the same bird as in IKLwA. It all stays until BOOT_MS. --- */
+static const uint32_t bird[21] = {               /* 32 across, the left one in the top bit; the beak is drawn apart, it moves */
+    0x00003f00, 0x0000ffc0, 0x0001ffe0, 0x0003fce0, 0x0003fce0, 0x0003ffe0, 0x0007ffe0, 0x001fffe0, 0x007fffc0, 0x01dfffe0,
+    0x03cfffe0, 0x07e7ffe0, 0x0ff1ffe0, 0x1bf83fc0, 0x31fe3fc0, 0x787eff80, 0xf81fff00, 0xf003fc00, 0xc0009000, 0x00009000,
+    0x0001b000
+};
 static uint32_t boot_rs;
 static unsigned brnd(void) { uint32_t x = boot_rs; x ^= x << 13; x ^= x >> 17; x ^= x << 5; boot_rs = x; return x; }
 static void splat(int cx, int cy, int r, int n)
@@ -1032,9 +1044,15 @@ static void draw_boot(uint32_t now)
                 for (int y = top + sft - 36; y < top + sft && y < VS_H; ++y) if (y >= top && (y & 7) != 0) vs_fb[y * VS_W + x] = BG;
         }
     }
-    if (t > 3000u)                                           /* then the creed, typed out of the dark */
-        words("I SEEK THE MAGIC MAKER SO I MAY KNOW HIS NAME AND EVADE HIS BEWITCHMENT. HE SPEAKS THROUGH THE TERROR OF OUR BARENESS.",
-              24, 216, (int)(t - 3000u) / 30, 260, BG);
+    if (t > 3400u) {                                         /* the name is gone: the bird lands, then speaks */
+        const int y = t < 3800u ? 25 - (int)(3800u - t) / 5 : 25;
+        const int say = words("I SEEK THE MAGIC MAKER SO I MAY KNOW HIS NAME AND EVADE HIS BEWITCHMENT. HE SPEAKS THROUGH THE TERROR OF OUR BARENESS.",
+              82, 226, ((int)t - 4100) / 45, 260, BG);
+        for (int i = 0; i < 21; ++i)
+            for (int k = 0; k < 32; ++k) if (bird[i] << k >> 31) vs_gfx_rect(88 + k * 2, y + i * 2, 2, 2, C_BLUE);
+        vs_gfx_rect(142, y + 8 - say * 2, 6, 2, C_BLUE); vs_gfx_rect(142, y + 10 + say * 2, 6 - say * 2, 2, C_BLUE);
+        vs_gfx_rect(60, 65, 120, 2, BG);
+    }
 }
 
 /* --- The whole-mix performance moves take the screen: a black bar across it
