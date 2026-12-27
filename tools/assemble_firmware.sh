@@ -91,7 +91,14 @@ head, poll = s[:s.index("void groove_project_poll(void)")], s[s.index("void groo
 marks = ["    if (session_pending == 2) {\n", "    if (role_pending == 2) {\n", "    if (settings_dirty && "]
 if any(poll.count(m) != 1 for m in marks): sys.exit("patch failed: project.c: groove_project_poll (fm1_open changed?)")
 a, b, c = (poll.index(m) for m in marks)
-p.write_text(head + poll[:a] + "    restore_pending = 0;   /* no stock projects */\n" + poll[b:c] + "}\n", encoding="utf-8", newline="")
+s = head + poll[:a] + "    restore_pending = 0;   /* no stock projects */\n" + poll[b:c] + "}\n"
+# Its 4 KB record buffer now only reads those settings at start-up: use the
+# scratch that our own saves use (the same control loop, never at once).
+import re
+if s.count("\n} record;\n") != 1 or s.count("static struct record {") != 1: sys.exit("patch failed: project.c: record")
+s = re.sub(r"(?<=sizeof )record\b|(?<=&)record\b|(?<!struct )\brecord(?=\.|;)", "VS_RECORD", s)
+s = s.replace("static struct record {", "extern uint8_t vs_scratch[];   /* velvet/vs_gfx.h */\nstruct record {").replace("\n} VS_RECORD;\n", "\n};\n#define VS_RECORD (*(struct record *)vs_scratch)\n")
+p.write_text(s, encoding="utf-8", newline="")
 # Build.ps1 insists on that code, and the SDK's manifest on Build.ps1.
 import hashlib
 ps, mf = root / "sdk/Build.ps1", root / "sdk/manifest.json"

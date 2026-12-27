@@ -46,7 +46,7 @@ gcc $SAN -DFM1_HOST_TEST -I$T/sdk/include -Ihost -o build/link_test host/link_te
 ./build/link_test
 # Device sources against the SDK headers (syntax/type only; the real compiler is JieLi's)
 RD=$(clang -print-resource-dir)/include
-for f in app/screen.c app/velvet/vs_engine.c app/velvet/vs_gfx.c app/board/audio.c app/midi_router.c; do
+for f in app/screen.c app/velvet/vs_engine.c app/velvet/vs_gfx.c app/board/audio.c app/midi_router.c app/project.c; do
   clang --target=armv7m-none-eabi -fsyntax-only -nostdinc -isystem "$RD" -ffreestanding -D__GCC_PI32V2__ \
     -fms-extensions -Wall -Wextra -Wno-unused-parameter -Wno-unknown-attributes -Wno-ignored-attributes \
     -I$T/sdk/include -I$T/sdk/include/libc -I$T/app/synth -I$T/sdk/config -I$T/app -I$T/app/board "$T/$f"
