@@ -36,6 +36,12 @@ Built on M-VAVE's official open SDK (fm1_open V14).
 
 All of this is in the [latest release](https://github.com/voxmnemonic/CUdGEL/releases/latest). The links go to the instructions.
 
+**v1.4.0**
+
+- **[PIPE and SLAB](docs/HOW-TO-PLAY.md#struck-metal-pipe-and-slab):** struck metal in place of the two synths. Pipes, bars, sheets, girders and bells that ring in the key and scale.
+- **[SHATTER](docs/HOW-TO-PLAY.md#playing-live):** hold FX and tap a track's black key, and its next hit breaks into shorter, coarser, lower repeats until you let go.
+- **New stock patterns:** IRON LITURGY rewritten at 155 BPM, plus BLACK MOTOR and GRAVE WEIGHT, which also play together with IKLwA.
+
 **v1.3.0**
 
 - **[A sound for every pattern](docs/HOW-TO-PLAY.md#a-sound-for-every-pattern):** all eight tracks, their LFOs, the mixer and the effects belong to the pattern and change with it.

@@ -7,6 +7,8 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.4.0
+
 - **PIPE and SLAB: struck metal** in place of the two synths (BASS and 2OSC). A thump, a noise burst or a click hits a bank of tuned resonators: pipe, bar, sheet, girder or bell. They play step notes in the key and scale, and long RING times really ring.
 - **SHATTER:** hold FX and tap a track's black key. The track's next hit is caught and repeated, shorter, coarser and lower each time, until you let go of the key. Hold several to break them together. Its settings are the new sixth FX page, and like the other effects each pattern has its own.
 - Fixed: a locked step's sound could change while it was still ringing, when another track's locked step came along.
