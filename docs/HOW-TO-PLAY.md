@@ -2,7 +2,7 @@
 
 CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine. New here? Do the first five minutes, then come back for the rest when you need it. Not installed yet? Start with the [install guide](INSTALL.md).
 
-This guide covers **v1.5.0**. The version is on the startup screen.
+This guide covers **v1.6.0**. The version is on the startup screen.
 
 **Start here:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Make a beat](#make-a-beat) · [Save](#save-your-work) · [Tips](#tips)
 
