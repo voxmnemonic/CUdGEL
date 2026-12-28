@@ -7,6 +7,12 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.6.0
+
+- **The stock projects are at the top of Files,** as S1 to S3, above your 16 slots. They are always there: a save can no longer hide one. Saving on one moves you to your first empty slot, and SAVE again saves there. Your own projects stay in the slots they are in.
+- IKLwA v1.2.0 lists its stock projects the same way: BLACK MOTOR and GRAVE WEIGHT, made to play together, are S1 and S2 on both.
+- Projects are saved as in v1.4.0 and v1.5.0, so you can go back and forth.
+
 ## v1.5.0
 
 - **Play with a second FM-1:** hold EDIT and press GLO to lead an FM-1 running IKLwA over Bluetooth. It follows CUdGEL's tempo, start, stop and patterns, and the drums can duck its sound. Use [IKLwA v1.1.0](https://github.com/voxmnemonic/iklwa-fm1/releases) or newer: it finds its place again after Bluetooth drops out for a moment.

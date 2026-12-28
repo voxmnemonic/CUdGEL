@@ -64,6 +64,8 @@ static const char *const talk_lines[] = {
     "TIME WILL NOT KEEP US.",
 };
 #define N_TALK (sizeof talk_lines / sizeof talk_lines[0])
+/* The project list: the stock projects, always, and then the slots. file_cur is a row */
+#define FILE_ROWS (VS_STOCKS + VS_SLOTS)
 
 static struct {
     int view, sound_page, fx_page, step_page, track, live;
@@ -79,7 +81,7 @@ static struct {
     /* FILES page */
     int file_cur, name_pos;
     int confirm_key; uint32_t confirm_until;           /* armed double-press action */
-    char slot_name[VS_SLOTS][13]; uint8_t slot_used[VS_SLOTS], slots_known;
+    char slot_name[FILE_ROWS][13]; uint8_t slot_used[FILE_ROWS], slots_known;
     /* SCL / ARP: a tap opens BASS / MIXER, held with a step key they edit */
     uint32_t scl_at, arp_at; uint8_t scl_used, arp_used;
     uint32_t edit_at; uint8_t edit_used, keys;          /* a tap of EDIT = KEYS mode */
@@ -289,14 +291,12 @@ static void song_action(int key, uint32_t now)
 /* ---------------- FILES page ---------------- */
 static const char name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-#";
 
-/* The stock projects sit in the slots from VS_STOCK_AT on, each until one is saved over it */
 static void files_refresh(void)
 {
-    for (unsigned i = 0; i < VS_SLOTS; ++i) {
+    for (unsigned i = 0; i < FILE_ROWS; ++i) {
         ui.slot_used[i] = 0; ui.slot_name[i][0] = 0;
-        if (ui.hooks.slot_info) ui.slot_used[i] = (uint8_t)(ui.hooks.slot_info(i, ui.slot_name[i]) == 1);
-        const char *stock = ui.slot_used[i] ? 0 : vs_stock_name(i - VS_STOCK_AT);
-        if (stock) { ui.slot_used[i] = 2; scopy(ui.slot_name[i], stock, sizeof ui.slot_name[i]); }
+        if (i < VS_STOCKS) { ui.slot_used[i] = 2; scopy(ui.slot_name[i], vs_stock_name(i), sizeof ui.slot_name[i]); }
+        else if (ui.hooks.slot_info) ui.slot_used[i] = (uint8_t)(ui.hooks.slot_info(i - VS_STOCKS, ui.slot_name[i]) == 1);
     }
     ui.slots_known = 1;
 }
@@ -330,28 +330,33 @@ static int confirmed(int key, uint32_t now, const char *ask)
 static void file_action(int act, uint32_t now)
 {
     struct vs_state *s = vs_state();
-    int slot = ui.file_cur;
+    const int used = ui.slot_used[ui.file_cur], slot = ui.file_cur - VS_STOCKS;   /* below 0: a stock project */
     char b[32];
     possess(0, now);
     if (act == 0) {
-        if (!ui.slot_used[slot]) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
+        if (!used) { vs_ui_notice("EMPTY SLOT", now, 1000); return; }
         int r = -1;
-        if (ui.slot_used[slot] == 2) {
-            vs_engine_load_stock((unsigned)slot - VS_STOCK_AT); s->slot = (uint8_t)slot; vs_engine_apply_all();
+        if (slot < 0) {
+            vs_engine_load_stock((unsigned)ui.file_cur); vs_engine_apply_all();
             if (ui.hooks.save) r = ui.hooks.save();
         } else if (ui.hooks.slot_load) r = ui.hooks.slot_load((unsigned)slot);
-        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[slot], sizeof b); ui.loaded_at = now; }
+        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[ui.file_cur], sizeof b); ui.loaded_at = now; }
         else scopy(b, "LOAD FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
     } else if (act == 1) {
-        if (ui.slot_used[slot] && (ui.slot_used[slot] == 2 || s->slot != slot) && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
+        if (slot < 0) {                                   /* nothing goes over one: on to the first empty slot */
+            for (ui.file_cur = VS_STOCKS; ui.slot_used[ui.file_cur] && ui.file_cur < FILE_ROWS - 1;) ++ui.file_cur;
+            vs_ui_notice("STOCK STAYS: SAVE HERE?", now, 2500);
+            return;
+        }
+        if (used && s->slot != slot && !confirmed(1, now, "SLOT USED: SAVE AGAIN")) return;
         int r = ui.hooks.slot_save ? ui.hooks.slot_save((unsigned)slot) : -1;
         if (r == 0) { slot_label(b, slot, sizeof b); scat(b, " SAVED", sizeof b); ui.saved_at = now; }
         else scopy(b, "SAVE FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
         files_refresh();
     } else if (act == 2) {
-        if (ui.slot_used[slot] != 1) { vs_ui_notice(ui.slot_used[slot] ? "BUILT IN: IT STAYS" : "ALREADY EMPTY", now, 1000); return; }
+        if (used != 1) { vs_ui_notice(used ? "BUILT IN: IT STAYS" : "ALREADY EMPTY", now, 1000); return; }
         if (!confirmed(2, now, "CLEAR SLOT: PRESS AGAIN")) return;
         int r = ui.hooks.slot_erase ? ui.hooks.slot_erase((unsigned)slot) : -1;
         if (r == 0 && s->slot == slot) s->slot = 0xff;
@@ -573,7 +578,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
         if (ui.view == VIEW_FILE) file_action(1, now);            /* SAVE again = save slot */
         else {
             ui.view = VIEW_FILE;
-            ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot : ui.file_cur;
+            ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot + VS_STOCKS : 0;
             files_refresh();
         }
     }
@@ -645,7 +650,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     if (ui.view == VIEW_FILE) {
         /* SELECT or K1 moves through slots; K3/K4 edit the project name */
         int d = in->enc[0] + in->enc[2];
-        if (d) { ui.file_cur = (ui.file_cur + (d > 0 ? 1 : -1) + VS_SLOTS) % VS_SLOTS; ui.confirm_key = -1; }
+        if (d) { ui.file_cur = (ui.file_cur + (d > 0 ? 1 : -1) + FILE_ROWS) % FILE_ROWS; ui.confirm_key = -1; }
         if (in->enc[4]) { ui.name_pos += in->enc[4] > 0 ? 1 : -1; if (ui.name_pos < 0) ui.name_pos = 0; if (ui.name_pos >= VS_NAME_LEN) ui.name_pos = VS_NAME_LEN - 1; }
         if (in->enc[5]) name_char(in->enc[5] > 0 ? 1 : -1);
         ui.prev_buttons = in->buttons;
