@@ -9,6 +9,7 @@ ui/         vs_ui.[ch]           panel logic: buttons, keys, knobs, pages
             vs_draw.h            every screen
             vs_gfx.[ch]          240x240 framebuffer, font, palette
 firmware/   screen.c             FM-1 glue: flash storage, LCD, LEDs, MIDI
+            fm1_ble_link.h       the link: finds a second FM-1 over Bluetooth MIDI
 host/                            tests that run on a PC
 web/                             browser preview (same C code, WebAssembly)
 tools/      assemble_firmware.sh fm1_open (pinned) + these sources + patches
@@ -117,7 +118,20 @@ stays, so M-Flasher and the M-VAVE workbench can always flash the FM-1 back.
 - **Saves:** projects are a versioned copy of `struct vs_state` (`engine/vs_engine.h`) in flash. If you add or move a saved field, bump `VS_VERSION` in `firmware/screen.c` (14 since PIPE and SLAB replaced the synths), append new fields at the end, and keep loading the older sizes (`record_read`, `vs_state_migrate`), so nobody loses their projects in an update. `host/flash_test.c` covers old-version loading, power cuts and corruption.
   A save is four sectors: three in its slot and a fourth further on (`VS_REST`), so slots from older versions stay where they were.
 - **A sound for every pattern:** `param`, `mparam`, `lfo` and `fx_on` in `struct vs_state` are the sound in use, and `kit[]` holds every pattern's. The control loop works out the next pattern's coefficients ahead of time (`vs_lfo_tick`), the audio side takes them on the pattern's first step (`kit_flip`), and the control loop then moves the settings. Tempo, swing, key and scale are the project's.
-- **What the stock firmware loses:** `tools/assemble_firmware.sh` cuts its project editor, DX7 voice import and sample bank, which never play here. That is about 4 KB of flash.
+- **What the stock firmware loses:** `tools/assemble_firmware.sh` cuts its project editor, project storage, DX7 voice import and sample bank, which never play here. The saved radio settings stay: Bluetooth uses them.
+- **The link** (`firmware/fm1_ble_link.h`) runs in the control loop on the SDK's Bluetooth calls. Every FM-1 has the same Bluetooth name, so it asks each one who it is. `host/link_test.c` runs it against a model of those calls (`host/ble_model.h`), which shows the logic, not the radio.
+  What it sends, on MIDI channel 10 where a channel applies. Incoming MIDI is not passed on.
+
+  | Message | When |
+  |---|---|
+  | **Clock**, 24 a beat | All the time, also while stopped. It never swings, and it stays locked to the steps |
+  | **Start** and **Stop** | With PLAY. A link made while CUdGEL is playing starts the other one at the next 4-bar line |
+  | **Program Change 0 to 15** | The pattern: right before Start, and as soon as you pick another one. In a song, halfway through the last bar before the change. The other one should change at the end of its bar |
+  | **Notes 36 to 43** | Every hit of tracks 1 to 8 (KICK is 36), with its velocity: use them to duck. Muted tracks send nothing |
+  | **CC 102 to 105** | SWARM, RELAPSE, RUPTURE and POSSESSED: 127 on, 0 off |
+  | **CC 107** | While connecting: "are you IKLwA?". It answers with CC 108. Other FM-1s are let go |
+  | **CC 106** | Every 4.5 seconds, whose line it is when the characters talk: the line times 2, plus 1 if it is IKLwA's |
+
 - **Update identity:** `FM-1_84XYYZZ`, from `VERSION` (see "Cutting a release"). Don't reuse fm1_open's `FM-1_80000NN`.
 
 ## Maintenance workflow

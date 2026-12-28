@@ -27,6 +27,9 @@ struct vs_ui_hooks {
     int (*slot_load)(unsigned slot);
     int (*slot_erase)(unsigned slot);
     int (*slot_info)(unsigned slot, char name[13]);  /* 1 used, 0 empty */
+    /* the USB port as host of a second FM-1 (never saved, off at boot). toggle: 1 switch it, 0 ask.
+     * Returns 0 off, 1 on and waiting, 2 linked. May be 0: no such port. */
+    int (*link)(int toggle);
 };
 
 void vs_ui_init(const struct vs_ui_hooks *hooks);

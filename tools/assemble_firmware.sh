@@ -24,6 +24,7 @@ git -C "$OUT" checkout --quiet "$FM1_OPEN_COMMIT"
 mkdir -p "$OUT/app/velvet"
 cp "$HERE"/engine/vs_engine.c "$HERE"/engine/vs_engine.h "$HERE"/engine/vs_tables.h "$OUT/app/velvet/"
 cp "$HERE"/ui/vs_gfx.c "$HERE"/ui/vs_gfx.h "$HERE"/ui/vs_ui.h "$HERE"/ui/vs_draw.h "$OUT/app/velvet/"
+cp "$HERE"/firmware/fm1_ble_link.h "$OUT/app/velvet/"
 # The panel UI runs only in the control loop, so it is compiled inside
 # app/screen.c, the unit Build.ps1 builds with -Oz (size) instead of -O2.
 # A non-.c name keeps Build.ps1 from also compiling it on its own.
@@ -81,6 +82,29 @@ patch("app/transfer.c", [
     ("    if (cmd == 1 && n == 2) {\n", "    if (cmd) return r;   /* CUdGEL: no stock projects */\n    if (cmd == 1 && n == 2) {\n"),
     ("    if (message[1] == 0x43) {\n", "    if (message[1] == 0x43) goto discard;   /* CUdGEL: no DX7 voices */\n    if (0) {\n"),
 ])
+# The stock groovebox's own projects would load at every boot into an engine that
+# never plays. Without that, its storage code (about 6 KB of flash) drops out.
+# Kept: the saved radio settings, which Bluetooth MIDI uses.
+p = root / "app/project.c"
+s = p.read_text(encoding="utf-8")
+head, poll = s[:s.index("void groove_project_poll(void)")], s[s.index("void groove_project_poll(void)"):]
+marks = ["    if (session_pending == 2) {\n", "    if (role_pending == 2) {\n", "    if (settings_dirty && "]
+if any(poll.count(m) != 1 for m in marks): sys.exit("patch failed: project.c: groove_project_poll (fm1_open changed?)")
+a, b, c = (poll.index(m) for m in marks)
+s = head + poll[:a] + "    restore_pending = 0;   /* no stock projects */\n" + poll[b:c] + "}\n"
+# Its 4 KB record buffer now only reads those settings at start-up: use the
+# scratch that our own saves use (the same control loop, never at once).
+import re
+if s.count("\n} record;\n") != 1 or s.count("static struct record {") != 1: sys.exit("patch failed: project.c: record")
+s = re.sub(r"(?<=sizeof )record\b|(?<=&)record\b|(?<!struct )\brecord(?=\.|;)", "VS_RECORD", s)
+s = s.replace("static struct record {", "extern uint8_t vs_scratch[];   /* velvet/vs_gfx.h */\nstruct record {").replace("\n} VS_RECORD;\n", "\n};\n#define VS_RECORD (*(struct record *)vs_scratch)\n")
+p.write_text(s, encoding="utf-8", newline="")
+# Build.ps1 insists on that code, and the SDK's manifest on Build.ps1.
+import hashlib
+ps, mf = root / "sdk/Build.ps1", root / "sdk/manifest.json"
+old = hashlib.sha256(ps.read_bytes()).hexdigest()
+patch("sdk/Build.ps1", [("'groove_tuning_capture','groove_tuning_apply','groove_project_apply_edit')", "'groove_tuning_capture')")])
+patch("sdk/manifest.json", [(old, hashlib.sha256(ps.read_bytes()).hexdigest())])
 # Version and update identity, both from the VERSION file (X.Y.Z):
 #   FM1_RELEASE_VERSION  "V" + X Y Z      1.1.0 -> V110   (Build.ps1 accepts V01..V999)
 #   FM1_UPDATE_PRODUCT   FM-1_84XYYZZ     1.1.0 -> FM-1_8410100
@@ -101,7 +125,7 @@ patch("app/version.h", [
     ('#define FM1_UPDATE_PRODUCT "FM-1_8000014"', f'#define FM1_UPDATE_PRODUCT "{product}"\n#define VS_FW_VERSION "{ver}"   /* the boot screen shows it */'),
 ])
 print(f"version {ver}: {release}, update identity {product}")
-print("patched audio.c, midi_router.c, version.h")
+print("patched audio.c, midi_router.c, project.c, version.h")
 PY
 
 # 4. The stock DX7 factory bank (128 voices, ~10 KB of flash and a 16 KB RAM

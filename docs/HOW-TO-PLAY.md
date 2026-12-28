@@ -2,7 +2,7 @@
 
 CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine. New here? Do the first five minutes, then come back for the rest when you need it. Not installed yet? Start with the [install guide](INSTALL.md).
 
-This guide covers **v1.4.0**. The version is on the startup screen.
+This guide covers **v1.5.0**. The version is on the startup screen.
 
 **Start here:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Make a beat](#make-a-beat) · [Save](#save-your-work) · [Tips](#tips)
 
@@ -208,6 +208,24 @@ CUdGEL listens on USB, DIN and Bluetooth MIDI, on every channel.
 - **Clock, Start, Continue and Stop:** CUdGEL follows them.
 - **Program Change 0 to 15** picks pattern 1 to 16.
 
+### Play with a second FM-1
+
+<img src="screens/link.png" width="240" alt="The GLOBAL page with LINKED at the top">
+
+CUdGEL can lead a second FM-1 that runs [IKLwA](https://github.com/voxmnemonic/iklwa-fm1), CUdGEL's synth sibling. It works over Bluetooth, without a cable. Put v1.1.0 or newer on that one.
+
+1. Switch both on. Disconnect IKLwA from any phone or computer.
+2. On CUdGEL, hold **EDIT** and press **GLO**. It says LINK: WAITING, then LINKED. This can take half a minute.
+3. Press **PLAY** on CUdGEL.
+
+IKLwA follows the tempo, start and stop, and changes pattern on the same bar. CUdGEL's drums can duck its sound. The stock projects BLACK MOTOR and GRAVE WEIGHT are on both, made to play together.
+
+EDIT + GLO again turns the link off. It's always off when you switch on. While it's on, phones and computers can't find CUdGEL over Bluetooth.
+
+<img src="screens/talk.png" width="240" alt="HOME while linked: the Magic Maker says SISTER. I KNOW YOUR REVERB.">
+
+Open **HOME** on both and the two characters talk to each other.
+
 ## All the combos
 
 | Hold | And press | What happens |
@@ -227,6 +245,7 @@ CUdGEL listens on USB, DIN and Bluetooth MIDI, on every channel.
 | **EDIT** | OCT− twice | Clears the track |
 | **EDIT** | OCT+ | Copies the pattern to the next slot |
 | **EDIT** | SEQ twice | Clears the whole pattern |
+| **EDIT** | GLO | Turns the link to a second FM-1 on or off |
 
 | Tap | Opens | Tap again |
 |---|---|---|
