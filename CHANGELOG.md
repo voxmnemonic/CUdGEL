@@ -7,9 +7,12 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
-- **Play with a second FM-1:** hold EDIT and press GLO to lead an FM-1 running IKLwA over Bluetooth. It follows CUdGEL's tempo, start, stop and patterns, and the drums can duck its sound.
+## v1.5.0
+
+- **Play with a second FM-1:** hold EDIT and press GLO to lead an FM-1 running IKLwA over Bluetooth. It follows CUdGEL's tempo, start, stop and patterns, and the drums can duck its sound. Use [IKLwA v1.1.0](https://github.com/voxmnemonic/iklwa-fm1/releases) or newer: it finds its place again after Bluetooth drops out for a moment.
 - While linked to an FM-1 with IKLwA, the Magic Maker and IKLwA's She Who Weeps talk to each other, taking turns.
 - A shorter, simpler guide for first-time players, with tips at the end.
+- Projects are saved as in v1.4.0, so you can go back and forth between the two.
 
 ## v1.4.0
 

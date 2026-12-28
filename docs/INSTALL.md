@@ -65,7 +65,7 @@ older versions are loaded and upgraded. Release notes say when that isn't
 the case. Saving a fresh backup first never hurts.
 
 - **Save your project first.** Nothing autosaves, so press SAVE, check the right slot is picked, and press SAVE again before you flash.
-- **Check it worked:** the boot screen shows the version, e.g. `v1.4.0`. (v1.0.0 didn't show one.)
+- **Check it worked:** the boot screen shows the version, e.g. `v1.5.0`. (v1.0.0 didn't show one.)
 - **Older projects still load.** The drums, patterns and mix sound the same. Since v1.4.0 tracks 3 and 7 (BASS and 2OSC before) are struck metal, PIPE and SLAB: they keep their notes, tuning, level, pan and sends, but not their synth sounds, locks and LFOs. What they didn't have yet starts empty (the punch-in lane) or the same everywhere (each pattern starts with the project's one sound).
 - **Going back to an older version:** it can't read projects saved by a newer one and shows those slots as empty. v1.3.0 can't read v1.4.0 projects, v1.2.0 can't read either, and so on. A project stays readable by the old version until you save it again. Make a full backup before you update if you might want to go back.
 
