@@ -72,7 +72,7 @@ A mark above a step is an accent, lines inside it are ratchets, and a notch is a
 
 **Nothing saves by itself.** Save before you switch off.
 
-Tap **SAVE** to open Files, with 16 project slots.
+Tap **SAVE** to open Files: the stock projects, **S1** to **S3**, then your 16 project slots.
 
 - **K1** picks a slot. **K3** moves along the name and **K4** changes the letter.
 - **White key 1** loads, **2** saves, **3** clears the slot and **4** starts a new project.
@@ -80,7 +80,7 @@ Tap **SAVE** to open Files, with 16 project slots.
 
 Loading or starting a project replaces the one you're working on. The project you last saved or loaded opens the next time you switch on.
 
-Slots 12, 13 and 14 hold stock projects to play with. You can save over them; clear the slot and the stock project comes back.
+S1 to S3 are always there to play with, and nothing can save over them. If you change one and press SAVE on it, Files moves to your first empty slot; press SAVE again to keep your version there.
 
 ## Shape the sounds (ENV)
 

@@ -680,7 +680,7 @@ static void draw_lfo(uint32_t now)
         bottom(now, "LFO/OCT: LFO 1-2  BLACK KEYS: TRACK");
 }
 
-/* --- FILES: one slot per row --- */
+/* --- FILES: one slot per row, the stock projects (S1 on) first --- */
 static void draw_files(uint32_t now)
 {
     struct vs_state *s = vs_state();
@@ -704,10 +704,11 @@ static void draw_files(uint32_t now)
         int i = file_top + r, y = ly + r * rh, sel = i == ui.file_cur;
         uint8_t c = sel ? BG : INK;
         if (sel) vs_gfx_rect(0, y, VS_W, rh - 2, INK);
-        char n[4]; sint(n, i + 1, 2);
+        char n[4]; sint(n, i < VS_STOCKS ? i + 1 : i - VS_STOCKS + 1, 2);
+        if (i < VS_STOCKS) n[0] = 'S';
         vs_gfx_text_bold(4, y + 6, n, c, 2);
         vs_gfx_text_bold(40, y + 6, ui.slot_used[i] ? ui.slot_name[i] : "- - -", c, 2);
-        if (i == s->slot) vs_gfx_rect(VS_W - 14, y + 10, 6, 6, c);
+        if (i == s->slot + VS_STOCKS) vs_gfx_rect(VS_W - 14, y + 10, 6, 6, c);
         if (!sel) dotted(0, y + rh - 2, VS_W);
     }
     static const char *const soft[4] = { "1 LOAD", "2 SAVE", "3 CLEAR", "4 NEW" };

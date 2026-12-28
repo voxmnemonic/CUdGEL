@@ -79,7 +79,7 @@ int main(void)
     key(white_keys[2]); tick_ms(1500);               /* undo */
     tap(VS_B_SCL); tap(VS_B_EDIT); key(black_keys[2]); tick_ms(1500); shot("keys");
     tap(VS_B_EDIT); tap(VS_B_EDIT); tick_ms(1500);   /* keyboard off */
-    tap(VS_B_SAVE); knob(0, 1); tick_ms(1500); shot("files");
+    tap(VS_B_SAVE); knob(0, 1); knob(0, 1); knob(0, 1); knob(0, 1); tick_ms(1500); shot("files");
     tap(VS_B_SEQ); key(black_keys[0]);
     in.keys |= 1u << black_keys[10]; hold_for(400); shot("rupture");
     in.keys &= ~(1u << black_keys[10]); step(); tick_ms(800);

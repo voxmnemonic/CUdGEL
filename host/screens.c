@@ -103,12 +103,12 @@ int main(void)
     in.keys = (1u << 20) | (1u << 22) | (1u << 25); step(); tick_ms(300); dump("egg_seam"); in.keys = 0; step();
     in.buttons = 1u << VS_B_HOME; in.keys = 1u << 21; step(); in.keys = 0; step(); in.buttons = 0; step();
     tick_ms(600); dump("egg_13");
-    /* FILES page: save into slot 3, rename, open the page again */
+    /* FILES page: rename and save. No slot is this project's yet, so the first SAVE moves to an empty one */
     press_button(VS_B_SEQ);
     press_button(VS_B_SAVE);                    /* opens FILES */
-    in.enc[2] = 2; step();                      /* slot 3 */
     in.enc[5] = 3; step();                      /* first letter: U -> X */
-    press_button(VS_B_SAVE);                    /* SAVE again: store */
+    press_button(VS_B_SAVE); press_button(VS_B_SAVE);   /* and the second stores */
+    if (!fake_used[1]) { printf("FAIL: SAVE, SAVE, SAVE did not save\n"); return 1; }
     tick_ms(300); dump("files");
     /* The Usher's room: HOME while the beat plays; capture a few moments */
     press_button(VS_B_SEQ); press_button(VS_B_HOME);
@@ -265,12 +265,13 @@ int main(void)
         if (p1 < 0 || p2 != (p1 + 4) % VS_NPARAM) { printf("FAIL: SELECT turns the sound pages (%d -> %d)\n", p1, p2); return 1; }
         in.enc[0] = -1; step(); }
     printf("ok\n");
-    /* the stock projects: whole, in their slots, not cleared, and a save over one asks first */
-    vs_state()->slot = VS_STOCK_AT; press_button(VS_B_SEQ); press_button(VS_B_SAVE);
+    /* the stock projects: whole, first in the list, not cleared, and a save on one goes to the first empty slot, and asks */
+    memset(fake_used, 0, sizeof fake_used); fake_used[0] = fake_used[11] = 1; fake_slot[11] = fake_slot[0];
+    vs_state()->slot = 0xff; press_button(VS_B_SEQ); press_button(VS_B_SAVE);
     for (unsigned i = 0; i < VS_STOCKS; ++i) {
         struct vs_state *st = vs_state();
         in.keys = 1u << 0; step(); in.keys = 0; step();
-        if (st->slot != VS_STOCK_AT + i || memcmp(st->name, vs_stock_name(i), VS_NAME_LEN)) { printf("FAIL: stock %u: %.12s in %u\n", i, st->name, st->slot); return 1; }
+        if (st->slot != 0xff || memcmp(st->name, vs_stock_name(i), VS_NAME_LEN)) { printf("FAIL: stock %u: %.12s in %u\n", i, st->name, st->slot); return 1; }
         for (unsigned q = 0; q < 8; ++q) {
             unsigned hits = 0;
             for (unsigned t = 0; t < VS_TRACKS; ++t) for (unsigned k = 0; k < st->pattern[q].length[t]; ++k) hits += st->pattern[q].steps[t][k] & VS_STEP_ON;
@@ -284,8 +285,14 @@ int main(void)
         if (i == 0) { tick_ms(1500); dump("files_stock"); }
         in.keys = 1u << 4; step(); in.keys = 0; step(); in.keys = 1u << 4; step(); in.keys = 0; step();
         in.keys = 1u << 2; step(); in.keys = 0; step();
-        if (fake_used[VS_STOCK_AT + i]) { printf("FAIL: saved over stock %u without asking\n", i); return 1; }
-        in.enc[2] = 1; step();
+        if (fake_used[1 + i]) { printf("FAIL: saved stock %u without asking\n", i); return 1; }
+        in.keys = 1u << 2; step(); in.keys = 0; step();
+        if (!fake_used[1 + i] || st->slot != 1 + i) { printf("FAIL: stock %u did not save in slot %u\n", i, i + 2); return 1; }
+        for (unsigned k = 0; k < VS_STOCKS; ++k) { in.enc[2] = -1; step(); }   /* from its slot to the next stock project */
     }
+    /* an old save in slot 12, where a stock project was, is still there */
+    vs_state()->slot = 11; press_button(VS_B_SEQ); press_button(VS_B_SAVE);
+    in.keys = 1u << 0; step(); in.keys = 0; step();
+    if (memcmp(vs_state()->name, fake_slot[11].name, VS_NAME_LEN)) { printf("FAIL: slot 12 did not load\n"); return 1; }
     return 0;
 }

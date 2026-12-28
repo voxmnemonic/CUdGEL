@@ -130,10 +130,9 @@ enum { VS_PERF_FILL = 1, VS_PERF_STUTTER = 2, VS_PERF_BLAST = 4, VS_PERF_GLITCH 
 /* --- Lifecycle --- */
 void vs_engine_init(void);                         /* and the first stock project */
 struct vs_state *vs_state(void);
-/* The projects it ships with, from slot VS_STOCK_AT on. IKLwA has its halves of
- * the first two in the same slots. */
+/* The projects it ships with, first in the list of projects. IKLwA has its halves
+ * of the first two, also first. */
 #define VS_STOCKS 3
-#define VS_STOCK_AT 11
 #define VS_IRON 2
 void vs_engine_load_stock(unsigned i);             /* then vs_engine_apply_all */
 const char *vs_stock_name(unsigned i);             /* VS_NAME_LEN characters */
