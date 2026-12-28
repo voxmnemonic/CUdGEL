@@ -7,8 +7,9 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
-- **Link:** hold EDIT and press GLO to play with a second FM-1 running IKLwA, over Bluetooth. CUdGEL finds it by itself and sends MIDI clock, Start and Stop, the pattern number ahead of each change (so IKLwA changes on the same bar), every drum hit as a note for sidechain ducking, and the performance moves. It is off at every start-up.
+- **Play with a second FM-1:** hold EDIT and press GLO to lead an FM-1 running IKLwA over Bluetooth. It follows CUdGEL's tempo, start, stop and patterns, and the drums can duck its sound.
 - While linked to an FM-1 with IKLwA, the Magic Maker and IKLwA's She Who Weeps talk to each other, taking turns.
+- A shorter, simpler guide for first-time players, with tips at the end.
 
 ## v1.4.0
 
