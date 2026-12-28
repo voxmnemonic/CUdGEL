@@ -7,6 +7,8 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- A shorter, simpler guide for first-time players, with tips at the end.
+
 ## v1.4.0
 
 - **PIPE and SLAB: struck metal** in place of the two synths (BASS and 2OSC). A thump, a noise burst or a click hits a bank of tuned resonators: pipe, bar, sheet, girder or bell. They play step notes in the key and scale, and long RING times really ring.
