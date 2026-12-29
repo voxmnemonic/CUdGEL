@@ -44,7 +44,7 @@ Now make your own:
 
 The other buttons each open a page when you **tap** them. Most also do something when you **hold** them and press a key; see [all the combos](#all-the-combos).
 
-**The lights:** every button is lit, so you can find them in the dark, and the one in use goes dark. That is the page you are on, **REC** while it records and **EDIT** while the keys play notes. **PLAY** is the other way round: dark until you press it, lit while it runs. The white keys light for the steps that play, and a black key for the track you picked.
+**The lights:** every button is lit, so you can find them in the dark, and the one in use goes dark. That is the page you are on, and **EDIT** while the keys play notes. **PLAY** and **REC** are the other way round: dark until you press them, lit while they are on. The white keys light for the steps that play, and a black key for the track you picked.
 
 ## Make a beat
 
@@ -221,6 +221,8 @@ CUdGEL can lead a second FM-1 that runs [IKLwA](https://github.com/voxmnemonic/i
 3. Press **PLAY** on CUdGEL.
 
 IKLwA follows the tempo, start and stop, and changes pattern on the same bar. CUdGEL's drums can duck its sound. The stock projects BLACK MOTOR and GRAVE WEIGHT are on both, made to play together.
+
+**Your punch-ins can stay on the drums or play on IKLwA too.** That is **PUNCH-IN** on IKLwA's LINK page (press GLO twice there, then K4), and each IKLwA project keeps its own choice.
 
 EDIT + GLO again turns the link off. It's always off when you switch on. While it's on, phones and computers can't find CUdGEL over Bluetooth.
 

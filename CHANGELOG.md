@@ -7,6 +7,9 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- **REC now lights like PLAY:** dark until you press it, lit while it is on.
+- When linked to IKLwA, your punch-ins can stay on the drums. The switch is on IKLwA: LINK page, K4.
+
 ## v1.7.0
 
 - **Easier to find your way in the dark:** every button is now lit, and the one in use goes dark: the page you are on, REC while it records, EDIT while the keys play notes. PLAY is the other way round: dark until you press it, lit while it runs. The white and black keys light as before.
