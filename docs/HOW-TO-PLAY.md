@@ -2,7 +2,7 @@
 
 CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine. New here? Do the first five minutes, then come back for the rest when you need it. Not installed yet? Start with the [install guide](INSTALL.md).
 
-This guide covers **v1.6.0**. The version is on the startup screen.
+This guide covers **v1.7.0**. The version is on the startup screen.
 
 **Start here:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Make a beat](#make-a-beat) · [Save](#save-your-work) · [Tips](#tips)
 
@@ -43,6 +43,8 @@ Now make your own:
 | **SEQ** | Takes you back to the grid from any page |
 
 The other buttons each open a page when you **tap** them. Most also do something when you **hold** them and press a key; see [all the combos](#all-the-combos).
+
+**The lights:** every button is lit, so you can find them in the dark, and the one in use goes dark. That is the page you are on, **REC** while it records and **EDIT** while the keys play notes. **PLAY** is the other way round: dark until you press it, lit while it runs. The white keys light for the steps that play, and a black key for the track you picked.
 
 ## Make a beat
 
@@ -212,7 +214,7 @@ CUdGEL listens on USB, DIN and Bluetooth MIDI, on every channel.
 
 <img src="screens/link.png" width="240" alt="The GLOBAL page with LINKED at the top">
 
-CUdGEL can lead a second FM-1 that runs [IKLwA](https://github.com/voxmnemonic/iklwa-fm1), CUdGEL's synth sibling. It works over Bluetooth, without a cable. Put v1.1.0 or newer on that one.
+CUdGEL can lead a second FM-1 that runs [IKLwA](https://github.com/voxmnemonic/iklwa), CUdGEL's synth sibling. It works over Bluetooth, without a cable. Put the latest release on both.
 
 1. Switch both on. Disconnect IKLwA from any phone or computer.
 2. On CUdGEL, hold **EDIT** and press **GLO**. It says LINK: WAITING, then LINKED. This can take half a minute.

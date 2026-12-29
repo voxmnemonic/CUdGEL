@@ -7,6 +7,12 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.7.0
+
+- **Easier to find your way in the dark:** every button is now lit, and the one in use goes dark: the page you are on, REC while it records, EDIT while the keys play notes. PLAY is the other way round: dark until you press it, lit while it runs. The white and black keys light as before.
+- IKLwA v1.3.0 lights its buttons the same way.
+- Projects are saved as in v1.4.0 to v1.6.0, so you can go back and forth.
+
 ## v1.6.0
 
 - **The stock projects are at the top of Files,** as S1 to S3, above your 16 slots. They are always there: a save can no longer hide one. Saving on one moves you to your first empty slot, and SAVE again saves there. Your own projects stay in the slots they are in.
