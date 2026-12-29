@@ -55,7 +55,7 @@ Stuck? The **[install guide](docs/INSTALL.md)** has every step in detail, and [f
 - **Wreck it live.** Hold a key to stutter, distort or shatter the beat. Let go and it comes back in time.
 - **Start from something.** Three stock projects are built in.
 - **Sync it** to other gear with MIDI clock.
-- **Lead a second FM-1** over Bluetooth, if it runs [IKLwA](https://github.com/voxmnemonic/iklwa-fm1), CUdGEL's synth sibling. [How](docs/HOW-TO-PLAY.md#play-with-a-second-fm-1).
+- **Lead a second FM-1** over Bluetooth, if it runs [IKLwA](https://github.com/voxmnemonic/iklwa), CUdGEL's synth sibling. [How](docs/HOW-TO-PLAY.md#play-with-a-second-fm-1).
 
 **[How to play CUdGEL](docs/HOW-TO-PLAY.md)** explains it all.
 

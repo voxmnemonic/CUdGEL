@@ -1,13 +1,13 @@
 # CUdGEL: notes for working on this repo
 
 CUdGEL is custom drum machine firmware for the M-VAVE FM-1, built on
-fm1_open. v1.0.0 has shipped; the project is in **maintenance**: bug fixes and
+fm1_open. It has shipped (see CHANGELOG.md); the project is in **maintenance**: bug fixes and
 small features, one per branch and pull request. Read docs/BUILDING.md first.
 
 ## Hard limits
-- **Flash is nearly full** (85 bytes left at v1.0.0; limit 453,921). Check the
-  latest CI build summary for bytes left. Before adding anything, free flash: shorten strings, shrink a table, drop a rarely used
-  screen element. CI's build summary reports bytes left; quote it in the PR.
+- **Flash is tight** (limit 453,921 bytes). CI's build summary shows the bytes left: check it before adding
+  anything, free flash if you need more (shorten strings, shrink a table, drop a rarely used screen element),
+  and quote it in the PR.
 - Integer / fixed-point only. No floats anywhere in the audio path (froze the device).
 - `vs_render` and its helpers stay in RAM (`FM1_AUDIO_CODE`). Boot needs ~117 KB free heap.
 - Saves: `struct vs_state` is stored in flash. Changing it means bumping
