@@ -93,11 +93,11 @@ int main(void)
     key(black_keys[10]); key(white_keys[4]); key(white_keys[12]);          /* RUPTURE */
     key(black_keys[9]); tick_ms(1500); shot("punch");
     tap(VS_B_SEQ);
-    tap(VS_B_HOME); tick_ms(2000); shot("home");
+    tap(VS_B_HOME); tick_ms(2000); while (now % 13000u > 6000u) tick_ms(90); shot("home");
     in.buttons |= 1u << VS_B_EDIT; step(); tap(VS_B_GLO);           /* EDIT + GLO: the link */
     in.buttons &= ~(1u << VS_B_EDIT); step();
     tap(VS_B_GLO); tick_ms(2000); shot("link");
-    tap(VS_B_HOME); link_state = 1; step(); while (now % 11000u > 6000u) tick_ms(90);
+    tap(VS_B_HOME); link_state = 1; step(); while (now % 13000u > 6000u) tick_ms(90);
     link_state = 2; step(); tick_ms(900); shot("talk");             /* a new link: his greeting */
     tap(VS_B_FX); tick_ms(300);                      /* back to DELAY, then the other pictures */
     tap(VS_B_FX); tick_ms(1500); shot("reverb"); tap(VS_B_FX); tick_ms(1500); shot("mdirt"); tap(VS_B_FX);

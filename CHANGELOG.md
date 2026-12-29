@@ -7,6 +7,14 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.9.0
+
+- **The mixer is a row of cudgels:** one a track, as tall as it is loud. They fill with the sound, jump on every hit, and a muted track is only an outline. The knobs are the same.
+- **The sigil cut into the Magic Maker's face** is now Vox's own.
+- **HOME says AWAITING DESCENT** when the box has been stopped for two minutes, where it used to say Z Z Z.
+- **The Magic Maker's other faces stay up longer** on HOME: three seconds each, where it was one.
+- Projects are saved as in v1.4.0 to v1.8.0, so you can go back and forth.
+
 ## v1.8.0
 
 - **The FX pages show what they do:** a big moving picture across each page, as on IKLwA, with the four knobs under it. The delay shows its echoes, the reverb is a hall that darkens as it rings, and M.DIRT draws what it does to a wave.
