@@ -833,7 +833,7 @@ static const char *usher_say(uint32_t now, int *speaking)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (s->current == 12) return "NOT THIS ONE.";
     if (s->mparam[VS_M_TEMPO] == 66) return "THE ROOM\nHAS CHANGED.";
-    if (asleep(now)) { *speaking = 0; return "Z Z Z"; }
+    if (asleep(now)) { *speaking = 0; return "AWAITING DESCENT"; }
     if (his_talk()) return his_talk();
     if (!vs_running()) {
         if (!ui.ever_played) return "WAKE THE MACHINE.\nPRESS PLAY.";

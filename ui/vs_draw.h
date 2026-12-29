@@ -904,7 +904,7 @@ static const char *home_line(uint32_t now)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (vs_state()->current == 12) return "NOT THIS ONE.";
     if (vs_state()->mparam[VS_M_TEMPO] == 66) return "THE ROOM HAS CHANGED.";
-    if (asleep(now)) return "Z Z Z";
+    if (asleep(now)) return "AWAITING DESCENT";
     if (his_talk()) return his_talk();
     return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }

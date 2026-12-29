@@ -50,7 +50,7 @@ int main(void)
     CHECK(heard == (1u << N_TALK) - 1u, "every exchange comes round");
     for (int i = 1; i < n_cues; ++i) CHECK(cue_t[i] - cue_t[i - 1] >= 4500 && cue_t[i] - cue_t[i - 1] < 4520, "4.5 s apart");
     tap(VS_B_PLAY); ms(125000); int n = n_cues; ms(20000);
-    CHECK(n_cues == n && !strcmp(home_line(now), "Z Z Z"), "asleep: no more cues");
+    CHECK(n_cues == n && !strcmp(home_line(now), "AWAITING DESCENT"), "asleep: no more cues");
     tap(VS_B_PLAY); ms(100); CHECK(n_cues == n + 1, "awake: they talk on");
     link_v = 0; vs_link(0); ms(100); CHECK(!his_talk(), "off: his own lines");
     link_v = 2; vs_link(1); ms(100); CHECK(cues[n_cues - 1] == 0, "linked again: the greeting again");
