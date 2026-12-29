@@ -7,6 +7,8 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- **Easier to find your way in the dark:** every button is now lit, and the one in use goes dark: the page you are on, PLAY while it runs, REC while it records, EDIT while the keys play notes. The white and black keys light as before.
+
 ## v1.6.0
 
 - **The stock projects are at the top of Files,** as S1 to S3, above your 16 slots. They are always there: a save can no longer hide one. Saving on one moves you to your first empty slot, and SAVE again saves there. Your own projects stay in the slots they are in.

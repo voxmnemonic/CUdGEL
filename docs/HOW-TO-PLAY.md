@@ -44,6 +44,8 @@ Now make your own:
 
 The other buttons each open a page when you **tap** them. Most also do something when you **hold** them and press a key; see [all the combos](#all-the-combos).
 
+**The lights:** every button is lit, so you can find them in the dark, and the one in use goes dark. That is the page you are on, **PLAY** while it runs, **REC** while it records and **EDIT** while the keys play notes. The white keys light for the steps that play, and a black key for the track you picked.
+
 ## Make a beat
 
 <img src="screens/grid.png" width="240" alt="The grid: track 1 KICK, its 16 steps, and the four knob labels at the bottom">

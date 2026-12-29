@@ -332,7 +332,7 @@ static void leds_update(void)
     uint8_t want[41];
     vs_ui_leds(want);
     for (unsigned i = 0; i < 41; ++i)
-        if (want[i] != led_shown[i]) { fm1_led_set(i, want[i]); led_shown[i] = want[i]; }
+        if (want[i] != led_shown[i]) { fm1_led_set(i, want[i] ^ (i < 14)); /* buttons: lit unless active */ led_shown[i] = want[i]; }
 }
 
 /* ---------------- Health ---------------- */
@@ -369,8 +369,7 @@ void groove_screen_init(void)
 {
     sdk_keep();
     fm1_controls_init();
-    for (unsigned key = 0; key < 41; ++key) fm1_led_set(key, 0);
-    memset(led_shown, 0, sizeof led_shown);
+    memset(led_shown, 255, sizeof led_shown);   /* the first update sets every one */
     fm1_screen_init();
     fm1_screen_fill(0, 0, FM1_SCREEN_WIDTH, FM1_SCREEN_HEIGHT, 0x3800);   /* sign of life: dark red */
     vs_engine_init();
