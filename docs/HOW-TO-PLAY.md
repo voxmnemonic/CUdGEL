@@ -2,7 +2,7 @@
 
 CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine. New here? Do the first five minutes, then come back for the rest when you need it. Not installed yet? Start with the [install guide](INSTALL.md).
 
-This guide covers **v1.9.0**. The version is on the startup screen.
+This guide covers **v1.9.1**. The version is on the startup screen.
 
 **Start here:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Make a beat](#make-a-beat) · [Save](#save-your-work) · [Tips](#tips)
 
@@ -239,7 +239,7 @@ IKLwA follows the tempo, start and stop, and changes pattern on the same bar. CU
 
 EDIT + GLO again turns the link off. It's always off when you switch on. While it's on, phones and computers can't find CUdGEL over Bluetooth.
 
-<img src="screens/talk.png" width="240" alt="HOME while linked: the Magic Maker says SISTER. I KNOW YOUR REVERB.">
+<img src="screens/talk.png" width="240" alt="HOME while linked: the Magic Maker says SISTER. WHAT DID THE WORLD BRING?">
 
 Open **HOME** on both and the two characters talk to each other.
 
