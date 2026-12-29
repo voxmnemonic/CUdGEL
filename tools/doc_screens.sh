@@ -13,7 +13,9 @@ for f in sorted(glob.glob('build/doc_*.rgba')):
     name = os.path.basename(f)[4:-5]
     im = Image.frombytes('RGBA', (240, 240), open(f, 'rb').read()).convert('RGB')
     if name == 'card':                      # the firmware hub's picture: 4x, so it stays sharp there
-        im.resize((960, 960), Image.NEAREST).quantize(4).save('docs/hub-card.png', optimize=True); continue
+        card = im.resize((960, 960), Image.NEAREST)
+        card.paste(im.crop((40, 211, 200, 231)).resize((960, 120), Image.NEAREST), (0, 840))   # the words under the name: 6x
+        card.quantize(4).save('docs/hub-card.png', optimize=True); continue
     im.resize((480, 480), Image.NEAREST).save(f'docs/screens/{name}.png')
     print('docs/screens/%s.png' % name)
 PY

@@ -37,17 +37,17 @@ static void save(const char *name)
 
 static void shot(const char *name) { vs_ui_draw(now); save(name); }
 /* The firmware hub's card, over the HOME page just drawn: the Magic Maker, the
- * name, and who he plays with. IKLwA's tool draws hers with the same layout. */
+ * name, and who he is bound to. IKLwA's tool draws hers with the same layout. */
 static void card(void)
 {
-    const char *with = "PLAYS WITH IKL";
-    static const uint8_t w[5] = { 0x3C, 0x40, 0x30, 0x40, 0x3C };   /* its small w, which this font leaves out */
+    static const uint8_t w[5] = { 0x3C, 0x40, 0x30, 0x40, 0x3C };   /* IKLwA's small w, which this font leaves out */
     vs_gfx_rect(0, 160, VS_W, 80, C_BLACK);
     vs_gfx_rect(0, 162, VS_W, 48, C_RED);
     vs_gfx_text_bold((VS_W - vs_gfx_text_bold_width("CUdGEL", 5)) / 2, 169, "CUdGEL", C_BLACK, 5);
-    int x = vs_gfx_text((VS_W - 16 * 12) / 2, 219, with, C_RED, 2);
-    for (int i = 0; i < 5; ++i) for (int b = 0; b < 7; ++b) if (w[i] >> b & 1) vs_gfx_rect(x + i * 2, 219 + b * 2, 2, 2, C_RED);
-    vs_gfx_text(x + 12, 219, "A", C_RED, 2);
+    vs_gfx_text_center(VS_W / 2, 213, "COSMICALLY INTERTWINED", C_RED, 1);     /* tools/doc_screens.sh enlarges these two lines */
+    int x = vs_gfx_text(VS_W / 2 - 30, 222, "WITH IKL", C_RED, 1);
+    for (int i = 0; i < 5; ++i) for (int b = 0; b < 7; ++b) if (w[i] >> b & 1) vs_gfx_pixel(x + i, 222 + b, C_RED);
+    vs_gfx_text(x + 6, 222, "A", C_RED, 1);
     save("card");
 }
 
