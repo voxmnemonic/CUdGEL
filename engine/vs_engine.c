@@ -1244,6 +1244,19 @@ unsigned vs_track_position(unsigned t) { return t < VS_TRACKS ? pos_view[t] : 0;
 unsigned vs_track_activity(unsigned t) { return t < VS_TRACKS ? activity[t] : 0; }
 unsigned vs_track_hits(unsigned t) { return t < VS_TRACKS ? hit_count[t] : 0; }
 unsigned vs_output_peak(void) { return peak_view; }
+VS_CTRL unsigned vs_delay_view(unsigned ch, unsigned back)
+{
+    const int8_t *b = ch ? dly_r : dly_l; int pk = 0;
+    for (unsigned i = 1; i <= 18; ++i) { int v = b[(dly_w - back - i) & (DLY_SIZE - 1)]; v = v < 0 ? -v : v; if (v > pk) pk = v; }
+    return fx_dly_left > 0 ? (unsigned)pk : 0;
+}
+VS_CTRL unsigned vs_reverb_view(void)
+{
+    int pk = 0;
+    for (unsigned i = 0; i < 2400; i += 5) { int v = comb_buf[i]; v = v < 0 ? -v : v; if (v > pk) pk = v; }
+    pk = MULQ(MULQ(pk >> 2, m.rv_ret, 24), gate_gain, 24);
+    return fx_rv_left <= 0 ? 0 : pk > 255 ? 255 : (unsigned)pk;
+}
 
 
 VS_CTRL void vs_record_hit(unsigned t, unsigned accent) { vs_record_note(t, accent, 0); }

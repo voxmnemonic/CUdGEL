@@ -2,7 +2,7 @@
 
 CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine. New here? Do the first five minutes, then come back for the rest when you need it. Not installed yet? Start with the [install guide](INSTALL.md).
 
-This guide covers **v1.7.0**. The version is on the startup screen.
+This guide covers **v1.8.0**. The version is on the startup screen.
 
 **Start here:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Make a beat](#make-a-beat) · [Save](#save-your-work) · [Tips](#tips)
 
@@ -44,7 +44,7 @@ Now make your own:
 
 The other buttons each open a page when you **tap** them. Most also do something when you **hold** them and press a key; see [all the combos](#all-the-combos).
 
-**The lights:** every button is lit, so you can find them in the dark, and the one in use goes dark. That is the page you are on, **REC** while it records and **EDIT** while the keys play notes. **PLAY** is the other way round: dark until you press it, lit while it runs. The white keys light for the steps that play, and a black key for the track you picked.
+**The lights:** every button is lit, so you can find them in the dark, and the one in use goes dark. That is the page you are on, and **EDIT** while the keys play notes. **PLAY** and **REC** are the other way round: dark until you press them, lit while they are on. The white keys light for the steps that play, and a black key for the track you picked.
 
 ## Make a beat
 
@@ -120,9 +120,21 @@ Turn K2 back down and STMP's own sound returns. Save first if you've changed tha
 
 ## Effects (FX)
 
-<img src="screens/fx.png" width="240" alt="The FX DELAY page: TIME 1/8D, FDBK, TONE, DIRT">
+<img src="screens/fx.png" width="240" alt="The FX DELAY page: the echoes across the top, then TIME, FDBK, TONE, DIRT"> <img src="screens/reverb.png" width="240" alt="The FX REVERB page: a long hall with teeth, then SIZE, DAMP, GATE, RETURN">
+<img src="screens/mdirt.png" width="240" alt="The FX M.DIRT page: the distortion's curve and a wave pushed through it"> <img src="screens/shatter_page.png" width="240" alt="The FX SHATTER page: eight steps of a track, breaking up">
 
 All eight tracks share the effects. Tap **FX** to open them, and again for the next page: **CHORUS**, **DELAY**, **REVERB**, **M.DIRT** (distortion on the whole mix), **OUTPUT** and **SHATTER**.
+
+Each page has a picture that follows its four knobs and the beat:
+
+| Page | What the picture shows |
+|---|---|
+| **CHORUS** | Its voices, as far apart as WIDTH |
+| **DELAY** | The sound in the delay, moving away to the right. The posts are where the echoes fall |
+| **REVERB** | A hall as deep as SIZE. The tail darkens its walls as it runs away. GATE's teeth close in as the gate gets shorter |
+| **M.DIRT** | The distortion's curve, and a wave pushed through it. The dots are the clean wave |
+| **OUTPUT** | How loud the mix has been, newest on the right |
+| **SHATTER** | How a held track breaks up over eight steps |
 
 To hear chorus, delay or reverb on a track, turn it up on that track's **SEND** page under ENV.
 
@@ -221,6 +233,8 @@ CUdGEL can lead a second FM-1 that runs [IKLwA](https://github.com/voxmnemonic/i
 3. Press **PLAY** on CUdGEL.
 
 IKLwA follows the tempo, start and stop, and changes pattern on the same bar. CUdGEL's drums can duck its sound. The stock projects BLACK MOTOR and GRAVE WEIGHT are on both, made to play together.
+
+**Your punch-ins can stay on the drums or play on IKLwA too.** That is **PUNCH-IN** on IKLwA's LINK page (press GLO twice there, then K4), and each IKLwA project keeps its own choice.
 
 EDIT + GLO again turns the link off. It's always off when you switch on. While it's on, phones and computers can't find CUdGEL over Bluetooth.
 

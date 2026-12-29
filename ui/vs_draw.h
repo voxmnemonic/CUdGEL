@@ -5,7 +5,7 @@
  * Two colors, flat: black type on red. Each screen shows one thing: the
  * grid shows only the selected track, a sound page one category of four
  * parameters, the mixer only the track K1 picked. Flourishes: the Magic
- * Maker's lines typing out under the grid and the parameters, his face on
+ * Maker's lines typing out under the grid and the parameters, his figure on
  * HOME, the burning boot title, the transport eye, track names that flare on
  * a hit, Possession's shake and the seam. */
 
@@ -144,14 +144,13 @@ static int hit_flash(int t, uint32_t now) { return hit_at[t] && now - hit_at[t] 
 
 struct row { const char *name; char value[12]; int v, max, locked; };
 
-/* --- the live icon beside a sound or FX page's band: what its four knobs
+/* --- the live icon beside a sound page's band: what its four knobs
  * are doing, redrawn every frame from the values shown (locks included).
- * DIRT and M.DIRT plot the engine's own shaper; every other page runs a tiny
+ * DIRT plots the engine's own shaper; every other page runs a tiny
  * picture voice (an envelope, two oscillators, noise, echoes, a crusher)
  * set up from its four values. --- */
 enum { IK_BODY, IK_SHAPE, IK_FM, IK_NOISE, IK_HIT, IK_DIRT, IK_GRIT, IK_SEND, IK_OUT,
-       IK_SHELL, IK_HAMMER,
-       IK_CHORUS, IK_DELAY, IK_REVERB, IK_MDIRT, IK_OUTPUT, IK_SHATTER };
+       IK_SHELL, IK_HAMMER, NIK };
 static int icon_wave(int p)                     /* a sine, near enough: one turn = 256, out +-100 */
 {
     int x = p & 127, y = x * (128 - x) / 41;
@@ -160,10 +159,10 @@ static int icon_wave(int p)                     /* a sine, near enough: one turn
 /* The picture voice's settings, and what each page's knobs set them to: a
  * table rather than code, which keeps the whole thing in a few hundred bytes. */
 enum { P_AMP, P_F, P_F2, P_M2, P_SW, P_SWD, P_DEC, P_HOLD, P_RELAT, P_REL,
-       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_DRV, P_ECHO,
+       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_ECHO,
        P_EFB, P_CLICK, P_AJIT, NP };
 static const int16_t icon_def[NP] = { 100, 192, 96, 0, 0, 256, 250, 0, 64, 256,
-                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 0, 256, 0, 0 };
+                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 256, 0, 0 };
 /* one setting: knob (K1-K4, or 4: none) times mul, shifted, plus add (bit 3 of
  * sh: add to what an earlier entry set; bit 4: add is doubled) */
 struct icon_op { uint8_t dk, mul, sh, add; };
@@ -182,16 +181,10 @@ static const struct icon_op icon_ops[] = {
     /* OUT    */ IO(P_AMP, 0, 100, 7, 0), IO(P_RELAT, 3, 1, 1, 4), IC(P_REL, 120),
     /* SHELL  */ IC(P_F, 96), IO(P_F2, 0, 4, 0, 130), IO(P_F2, 1, 1, 0 | 8, 0), IC(P_M2, 60), IO(P_SM, 2, -7, 2, 256), IO(P_IDX, 3, 1, 1, 0),
     /* HAMMER */ IO(P_F, 0, 3, 0, 32), IO(P_AMP, 1, 90, 7, 10), IDK(P_DEC, 2), IO(P_CLICK, 3, 100, 7, 0),
-    /* CHORUS */ IC(P_F, 128), IO(P_IDX, 1, 1, 0, 0), IO(P_RAT, 0, 1, 4, 1), IO(P_AMP, 3, 1, 1, 40),
-    /* DELAY  */ IC(P_F, 256), IC(P_DEC, 180), IC(P_CLICK, 100), IO(P_ECHO, 0, 25, 7, 6), IO(P_EFB, 1, 3, 1, 64), IO(P_SM, 2, 7, 2, 32), IO(P_DRV, 3, 2, 0, 0),
-    /* REVERB */ IC(P_NZ, 128), IDK(P_DEC, 0), IO(P_SM, 1, -3, 1, 256), IO(P_RELAT, 2, -1, 1, 64), IC(P_REL, 100), IO(P_AMP, 3, 70, 7, 30), IC(P_CLICK, 100),
-    /* M.DIRT */
-    /* OUTPUT */ IC(P_F, 64), IC(P_DEC, 256), IO(P_AMP, 3, 100, 7, 0), IO(P_BITS, 0, 5, 4, 0), IO(P_SM, 1, 7, 2, 32), IO(P_MIX, 2, 1, 0, 1),
-    /* SHATTER*/ IO(P_ECHO, 0, -14, 7, 22), IC(P_F, 160), IC(P_DEC, 226), IC(P_CLICK, 60), IO(P_BITS, 1, 5, 4, 0), IO(P_SH, 1, 1, 4, 1), IO(P_SWD, 2, -1, 0, 255), IO(P_EFB, 3, -1, 0, 250),
 };
 /* where each page's entries start, in IK_ order, and the end */
-static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 56, 60, 67, 74, 74, 80, 88 };
-_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 88 && sizeof icon_op0 == IK_SHATTER + 2, "icon_op0 out of step with icon_ops");
+static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 56 };
+_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 56 && sizeof icon_op0 == NIK + 1, "icon_op0 out of step with icon_ops");
 
 static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
 {
@@ -217,7 +210,6 @@ static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
         if (P[P_M2]) x = (x * (128 - P[P_M2]) + icon_wave(p2 >> 4) * P[P_M2]) >> 7;
         rng = rng * 1103515245u + 12345u;
         if (P[P_NZ]) { int n = ((int)(rng >> 24) - 128) * 25 / 32; x = P[P_NZT] == 2 ? x * n / 100 : (x * (128 - P[P_NZ]) + n * P[P_NZ]) >> 7; }
-        if (P[P_DRV]) { x = x * (64 + P[P_DRV]) >> 6; x = x > 100 ? 100 : x < -100 ? -100 : x; }
         int cl = x;
         if (i % P[P_SH] == 0) hx = x;
         x = bits > 1 ? hx / bits * bits : hx;
@@ -232,7 +224,7 @@ static void icon_box(int k, const struct row *r, uint32_t now, int x0, int y0, i
 {
     frame2(x0, y0, w, h, INK);
     int8_t pts[64];
-    if (k == IK_DIRT || k == IK_MDIRT) { vs_curve_request(k == IK_DIRT ? ui.track : -1); (void)vs_curve_read(pts); }
+    if (k == IK_DIRT) { vs_curve_request(ui.track); (void)vs_curve_read(pts); }
     else icon_pts(k, r, now, pts);
     int mid = y0 + h / 2, lx = -1, ly = 0;
     for (int i = 0; i < 64; ++i) {
@@ -378,22 +370,20 @@ static void bottom_mm(uint32_t now, int hint_k)
 /* The Magic Maker's crying eyes, at the right end of a black banner from y0
  * to y1: they look about (aside, at her, while IKLwA's character talks),
  * shake when shaken, and their tears stay inside. */
+static void eye(int cx, int cy, int hw, int open, int look, int side);
 static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
 {
-    for (int e = 0; e < 2; ++e) {
-        int ex = x0 + e * 24 + (shake ? (int)(vs_gfx_rand() % 3u) - 1 : 0), ey = y0 + 6;
-        vs_gfx_rect(ex, ey, 18, 9, BG);
-        int px = talk_turn() == 2 ? ex + 12 : ex + 6 + (int)((now / 900u + (unsigned)e) % 5u) - 1;
-        if ((now % 4700u) < 120u) vs_gfx_rect(ex, ey, 18, 9, INK), vs_gfx_rect(ex, ey + 4, 18, 2, BG);   /* a blink */
-        else vs_gfx_rect(px, ey + 2, 5, 5, INK);
-        int room = y1 - (ey + 9), tear = 4 + (int)((now / 60u + (unsigned)e * 7u) % (unsigned)(room > 6 ? room - 3 : 3));
-        vs_gfx_rect(ex + 8, ey + 9, 2, tear < room ? tear : room, BG);
+    for (int e = -1; e <= 1; e += 2) {
+        const int cx = x0 + 22 + e * 12 + (shake ? (int)(vs_gfx_rand() % 3u) - 1 : 0), cy = y0 + 11, room = y1 - cy - 5;
+        eye(cx, cy, 10, (now % 4700u) < 120u ? 0 : 6, talk_turn() == 2 ? 5 : (int)(now / 900u % 5u) - 2, e);
+        const int pos = (int)((now / 60u + (unsigned)(e + 1) * 4u) % (unsigned)(room - 3));
+        vs_gfx_rect(cx, cy + 5, 2, room, BG); vs_gfx_rect(cx - 1, cy + 5 + pos, 4, 3, BG);
     }
 }
 
-/* --- the category pages: sound, FX and GLOBAL ---
+/* --- the category pages: sound, LFO and GLOBAL ---
  * One category at a time, named big; only its four parameters, one row per
- * knob (K1-K4 turn them directly); the row turned last is inverted. ENV (FX)
+ * knob (K1-K4 turn them directly); the row turned last is inverted. ENV
  * and OCT+ step to the next category, OCT- back. */
 
 static void category(const char *head, const char *group, int gi, int gn, const struct row *r, int icon, uint32_t now)
@@ -415,7 +405,7 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     banner_eyes(bw - 48, 18, 48, 0, now);
     banner_rot(18, 48, bw);
     if (icon >= 0) icon_box(icon, r, now, 190, 18, 46, 30);
-    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
+    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
     bold_right(VS_W - 4, 52, "K1-K4 TURN", INK, 1);
     for (int k = 0; k < 4; ++k) {
         int y = 63 + k * 40, on = ui.knob_focus == k;
@@ -456,15 +446,153 @@ static void draw_sound(uint32_t now)
              VS_IS_METAL(ui.track) && (ui.sound_page == 1 || ui.sound_page == 2) ? IK_SHELL - 1 + ui.sound_page : ui.sound_page, now);
 }
 
+/* --- the effects, as in IKLwA: a live picture across the page, and the four
+ * knobs under it --- */
+static int root(int v) { int r = 0; for (int b = 128; b; b >>= 1) if ((r + b) * (r + b) <= v) r += b; return r; }
+static int bay(int x, int y) { static const uint8_t b[16] = { 0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5 }; return b[(y & 3) * 4 + (x & 3)]; }
+static void column(int x, int mid, int up, int down, int shade)   /* a bar about mid, its ends dithered */
+{
+    for (int y = mid - up; y <= mid + down; ++y) if (shade > bay(x, y)) vs_gfx_pixel(x, y, INK);
+}
+static void thick(int x0, int y0, int x1, int y1, uint8_t c)
+{
+    vs_gfx_line(x0, y0, x1, y1, c); vs_gfx_line(x0 + 1, y0, x1 + 1, y1, c); vs_gfx_line(x0, y0 + 1, x1, y1 + 1, c);
+}
+/* CHORUS: its voices, as far apart as WIDTH, as heavy as RETURN */
+static void pic_chorus(const int *v, uint32_t now)
+{
+    for (int k = 0; k < 3; ++k)
+        for (int x = 0, ly = 0; x < 224; ++x) {
+            int y = 85 + (k - 1) * v[2] / 9 + (vs_gfx_isin(x * 2 + k * 85 + (int)(now * (unsigned)(v[0] + 8) / 1400u)) * v[1] / 8 + vs_gfx_isin(x * 5 + k * 40) * 3) / 127;
+            for (int i = 0; x && i <= v[3] / 32; ++i) vs_gfx_line(7 + x, ly + i, 8 + x, y + i, INK);
+            ly = y;
+        }
+}
+/* DELAY: what is in the delay line now, running left to right, one side up and
+ * the other down. The posts are where the echoes fall: TIME apart, as tall as
+ * FDBK leaves them, thinner as TONE darkens them, torn by DIRT. */
+static void pic_delay(const int *v)
+{
+    static const uint8_t x12[12] = { 6, 8, 12, 16, 18, 24, 32, 36, 48, 64, 72, 96 };   /* as div_x12 in the engine */
+    int gap = x12[(v[0] * 12) >> 7] * 383 / (vs_state()->mparam[VS_M_TEMPO] | 1);
+    for (int x = 0; x < 224; ++x) {
+        int l = (int)vs_delay_view(0, (unsigned)x * 18u) / 2, r = (int)vs_delay_view(1, (unsigned)x * 18u) / 2;
+        column(8 + x, 86, l > 28 ? 28 : l, r > 28 ? 28 : r, 16);
+    }
+    if (gap > 224) gap = 224;
+    if (gap < 4) gap = 4;
+    for (int x = 0, h = 28 * 256, sh = 16 * 256; x < 224 && h > 256; x += gap) {
+        for (int i = 0; i < 3; ++i) { int t = h / 256 - (int)(vs_gfx_rand() % (unsigned)(1 + v[3] / 12)); if (t > 0) column(8 + x + i, 86, t, t, sh / 256 + 1); }
+        h = h * v[1] / 130; sh = sh * (v[2] + 128) / 256;
+    }
+}
+/* REVERB: a hall, as deep as SIZE. What rings in it now runs away down the
+ * walls, fading sooner with DAMP. GATE's teeth close on it. */
+static void pic_reverb(const int *v)
+{
+    static uint8_t past[32]; static uint32_t at;
+    uint8_t shade[31];
+    int deep = 24 + v[0], ring = -1, last = -9;
+    past[++at & 31u] = (uint8_t)root((int)vs_reverb_view() * 256);
+    for (int k = 0; k <= 30; ++k) {                        /* k: pixels in from the edge */
+        int z = k < 30 ? 480 / (30 - k) - 16 : deep, w = z >= deep ? 99 : z / 16;
+        if (z > deep) z = deep;                            /* the end wall is flat */
+        int line = w != ring && k > last + 2;
+        if (line) last = k;
+        shade[k] = (uint8_t)(line ? 16 : past[(at - (unsigned)z / 5u) & 31u] * (150 - v[1] * z / deep) / 3600);
+        ring = w;
+    }
+    int bite = v[2] ? 18 - v[2] / 9 : 0;
+    for (int y = 56; y <= 116; ++y)
+        for (int x = 8; x < 232; ++x) {
+            int dx = x < 120 ? 119 - x : x - 120, ky = y < 86 ? y - 56 : 116 - y, kx = 30 - (dx * 69 >> 8), t = (x & 15) - 8;
+            int tooth = bite * (8 - (t < 0 ? -t : t)) / 8 - ky;
+            if (tooth > 0 || ((!bite || tooth < -2) && shade[kx < ky ? kx : ky] > bay(x, y))) vs_gfx_pixel(x, y, INK);
+        }
+    for (int i = 0; i < 4; ++i) {                          /* the corners */
+        int sx = i & 1 ? -1 : 1, sy = i & 2 ? -1 : 1, e = 480 / (deep + 16);
+        thick(119 - sx * 111, 86 - sy * 30, 119 - sx * e * 111 / 30, 86 - sy * e, INK);
+    }
+}
+/* M.DIRT: the curve everything goes through, and a wave pushed through it,
+ * as loud as the mix is now; the clean one is dotted */
+static void pic_dirt(uint32_t now)
+{
+    int8_t c[64]; vs_curve_request(-1); (void)vs_curve_read(c);
+    int a = 40 + (int)vs_output_peak() / 3, ly = 0, sum = c[31] + c[32];
+    frame2(8, 56, 60, 61, INK);
+    for (int x = 0; x < 214; ++x) {
+        int in = x < 56 ? (x - 28) * 127 / 28 : vs_gfx_isin((x - 56) * 4 + (int)(now / 12u)) * a / 127, i = 32 + in / 4;
+        int y = 86 - (c[i < 0 ? 0 : i > 63 ? 63 : i] - sum / 2) * 26 / 120, px = x < 56 ? 10 + x : 18 + x;
+        y = y < 58 ? 58 : y > 112 ? 112 : y;
+        if (x && x != 56) thick(px - 1, ly, px, y, INK);
+        if (x >= 56 && !(x & 3)) vs_gfx_pixel(px, 86 - in * 26 / 120, INK);
+        ly = y;
+    }
+}
+/* OUTPUT: how loud it has just been, newest at the right, in BITS' steps, its
+ * edge thinned by TONE. The dotted line is OUT. */
+static void pic_output(const int *v)
+{
+    static uint8_t past[56]; static uint32_t at;
+    past[++at % 56u] = (uint8_t)vs_output_peak();
+    int st = 1 + v[0] / 16;
+    for (int k = 0; k < 56; ++k) {
+        int h = past[(at + 1u + (unsigned)k) % 56u] * 27 / 255 / st * st;
+        for (int x = 0; x < 4 - (v[0] > 0); ++x) { column(8 + k * 4 + x, 86, h, h, 2 + v[1] / 9); column(8 + k * 4 + x, 86, h * 5 / 8, h * 5 / 8, 16); }
+    }
+    dotted(8, 85 - v[3] * 27 / 127, 224); dotted(8, 87 + v[3] * 27 / 127, 224);
+}
+/* SHATTER: eight steps of a held track, by the engine's sums: cut to SIZE,
+ * coarser with CRUSH, slower with DROP, quieter with FADE */
+static void pic_shatter(const int *v, uint32_t now)
+{
+    int g = 28 * 256, rate = 256, sz = v[0] * 4 >> 7;
+    for (int n = 0; n < 8; ++n) {
+        int w = 28 >> (sz ? sz - 1 : n < 2 ? 0 : n < 4 ? 1 : 2), a = v[1] * n >> 3, hold = 1 + (a * a >> 11), h = 0;
+        for (int x = 0; x < 28; ++x) {
+            int i = x % w;
+            if (i % hold == 0) h = g / 256 * (32 - i) / 32 * (40 + (vs_gfx_isin(i * rate * 26 / 256) + 127) / 3) / 124;
+            if (i) column(8 + n * 28 + x, 86, h, h, 16);
+        }
+        rate -= rate * v[2] >> 10; g -= g * v[3] >> 9;
+    }
+    vs_gfx_hline(8, 86, 224, INK);
+    if (ui.shatter) glitch_rows(56, 118, 6, 12);
+    else if (vs_running()) for (int y = 56; y < 118; ++y)   /* a scan over them, a step at a time */
+        for (int x = 0; x < 2; ++x) { uint8_t *p = &vs_fb[y * VS_W + 8 + x + (int)(now / 8u % 222u)]; *p = *p == INK ? BG : INK; }
+}
+
 static void draw_fx(uint32_t now)
 {
-    struct row r[4];
+    top("FX", now);
+    vs_gfx_rect(0, 18, VS_W, 30, INK);
+    vs_gfx_text_bold(6, 22, fx_pages[ui.fx_page], BG, 3);
+    char n[8] = { (char)('1' + ui.fx_page), '/', '0' + N_FX, 0 };
+    bold_right(VS_W - 54, 27, n, BG, 1);
+    banner_eyes(VS_W - 48, 18, 48, 0, now);
+    banner_rot(18, 48, VS_W);
+    int v[4];
     for (int k = 0; k < 4; ++k) {
-        int p = FX_P(k);
-        r[k].name = vs_mparam_name((unsigned)p); vs_mparam_format((unsigned)p, r[k].value);
-        r[k].v = vs_mparam_get((unsigned)p); r[k].max = 127; r[k].locked = 0;
+        int p = FX_P(k), y = 122 + k * 25, on = ui.knob_focus == k;
+        uint8_t c = on ? BG : INK;
+        char kn[3] = { 'K', (char)('1' + k), 0 }, val[8];
+        v[k] = vs_mparam_get((unsigned)p);
+        if (on) vs_gfx_rect(0, y - 1, VS_W, 24, INK); else if (k) dotted(0, y - 2, VS_W);
+        vs_gfx_text(4, y + 6, kn, c, 1);
+        vs_gfx_text_bold(20, y + 3, vs_mparam_name((unsigned)p), c, 2);
+        vs_mparam_format((unsigned)p, val); bold_right(VS_W - 4, y + 3, val, c, 2);
+        vs_gfx_hline(20, y + 21, 216, c); vs_gfx_rect(20, y + 20, v[k] * 216 / 127, 3, c);
     }
-    category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, IK_CHORUS + ui.fx_page, now);
+    switch (ui.fx_page) {
+    case 0: pic_chorus(v, now); break;
+    case 1: pic_delay(v); break;
+    case 2: pic_reverb(v); break;
+    case 3: pic_dirt(now); break;
+    case 4: pic_output(v); break;
+    default: pic_shatter(v, now); break;
+    }
+    if (ui.fx_page == 0) bottom(now, "FX/OCT: NEXT GROUP"); else if (ui.fx_page == 5) bottom(now, "HOLD FX + A TRACK'S BLACK KEY"); else bottom_mm(now, 0);
 }
 
 static void draw_glo(uint32_t now)
@@ -812,87 +940,152 @@ static int words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
     return open;
 }
 
-/* HOME: the Magic Maker, the whole screen. The hood swells on the kick and
- * its folds sway; the static in his face thickens with the volume; his eyes
- * flare on hard hits and the drops run faster down the tears. His lines
- * flip in underneath like a departures board. */
-/* His other faces: every 11 s one glitches in over the static for a
- * moment, then out again. The hood and the oval stay where they are. */
-static void thick(int x0, int y0, int x1, int y1, uint8_t c)
+/* HOME: the Magic Maker, the whole screen: an engraving. Level lines, one
+ * every four rows, are pushed up by the relief of his hood and his face, and
+ * run thick in the light and thin out in the dark. The kick ripples through
+ * them and throws the light up from below; the louder the mix, the more of
+ * them shiver. His lines of text flip in underneath like a departures board. */
+
+/* The relief of his face: the right half (he is even), a sample every 3
+ * pixels; 0 is outside it. Made by hand from soft bumps: brow, nose, cheeks. */
+static const uint8_t relief[38][15] = {
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}, {42,40,31,0,0,0,0,0,0,0,0,0,0,0,0},
+    {74,73,68,60,46,0,0,0,0,0,0,0,0,0,0}, {95,94,90,84,75,61,39,0,0,0,0,0,0,0,0},
+    {111,110,107,102,94,84,69,45,0,0,0,0,0,0,0}, {124,123,120,116,109,100,88,71,45,0,0,0,0,0,0},
+    {135,134,131,127,121,113,102,88,69,36,0,0,0,0,0}, {138,138,137,134,130,124,115,103,86,63,0,0,0,0,0},
+    {153,152,150,146,141,134,125,114,99,80,49,0,0,0,0}, {158,156,152,148,144,139,133,123,110,92,68,0,0,0,0},
+    {169,167,164,161,156,149,141,131,119,103,81,47,0,0,0}, {187,183,177,172,165,158,149,138,126,111,91,63,0,0,0},
+    {210,203,195,190,184,175,163,150,135,119,100,74,27,0,0}, {213,204,196,195,194,189,180,166,149,130,109,84,46,0,0},
+    {205,192,179,175,173,171,168,163,152,137,117,93,58,0,0}, {206,186,165,154,144,139,138,138,137,130,117,96,65,0,0},
+    {212,187,159,144,133,126,122,122,124,122,114,97,69,0,0}, {222,192,161,145,134,126,121,120,122,121,114,98,72,0,0},
+    {232,200,169,154,142,133,129,128,129,126,117,100,74,0,0}, {239,208,179,169,160,152,147,146,144,138,125,105,76,0,0},
+    {244,213,186,178,173,168,165,166,164,154,134,108,75,0,0}, {255,223,192,182,177,174,176,177,171,154,129,101,67,0,0},
+    {254,229,201,182,173,171,171,164,151,134,114,89,51,0,0}, {227,212,196,177,161,164,154,139,126,115,100,75,21,0,0},
+    {200,190,179,163,158,156,138,119,108,101,87,57,0,0,0}, {187,181,171,155,159,146,124,104,95,89,72,23,0,0,0},
+    {187,182,169,163,157,138,113,93,85,77,51,0,0,0,0}, {184,180,170,164,151,130,105,86,76,61,0,0,0,0,0},
+    {153,150,147,144,135,118,97,80,65,33,0,0,0,0,0}, {174,170,161,149,135,116,94,74,47,0,0,0,0,0,0},
+    {147,146,142,135,123,106,85,58,0,0,0,0,0,0,0}, {138,136,131,124,112,94,69,20,0,0,0,0,0,0,0},
+    {146,142,131,117,100,76,37,0,0,0,0,0,0,0,0}, {142,137,122,104,80,45,0,0,0,0,0,0,0,0,0},
+    {121,115,101,81,48,0,0,0,0,0,0,0,0,0,0}, {89,85,71,43,0,0,0,0,0,0,0,0,0,0,0},
+    {57,50,25,0,0,0,0,0,0,0,0,0,0,0,0}, {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+};
+enum { FACE_W = 84, FACE_H = 112, FACE_Y = 92 };              /* on the screen, FACE_Y is its middle */
+/* One row of the relief, smoothed between the samples, 16 times finer; two
+ * extra at each end. The maw is a pit where the jaw hangs open. */
+static void face_row(int y, int maw, int16_t *h)
 {
-    vs_gfx_line(x0, y0, x1, y1, c); vs_gfx_line(x0 + 1, y0, x1 + 1, y1, c); vs_gfx_line(x0, y0 + 1, x1, y1 + 1, c);
+    if (y < 0) y = 0;
+    int j = y / 3, v = y % 3;
+    if (j > 36) { j = 36; v = 3; }
+    for (int ax = 0, i = 0, u = 0; ax < FACE_W / 2 + 2; ++ax, ++u) {
+        if (u == 3 && i < 13) { u = 0; ++i; }
+        if (u > 3) u = 3;
+        const uint8_t *p = &relief[j][i], *q = &relief[j + 1][i];
+        int z = p[0] && p[1] && q[0] ? ((p[0] * (3 - u) + p[1] * u) * (3 - v) + (q[0] * (3 - u) + q[1] * u) * v) * 16 / 9 : 0;
+        if (maw) { int pit = 484 - ax * ax * 4 - (y - 86) * (y - 86); if (pit > 0) { z -= pit * 3; if (z < 1) z = 1; } }
+        h[FACE_W / 2 + 2 + ax] = h[FACE_W / 2 + 2 - ax] = (int16_t)z;
+    }
+}
+static void oval(int cx, int cy, int rx, int ry, uint8_t c)
+{
+    for (int y = -ry; y <= ry; ++y) { int w = root((ry * ry - y * y) * rx * rx / (ry * ry + 1)); vs_gfx_rect(cx - w, cy + y, 2 * w + 1, 1, c); }
+}
+/* An eye in its black socket: a heavy lid sloping to the nose (side -1, 1; 0
+ * is level), a pupil with a glint. open: 0 shut, 5 as always, 8 wide. */
+static void eye(int cx, int cy, int hw, int open, int look, int side)
+{
+    const int s2 = (hw + 3) * (hw + 3), h2 = hw * hw;
+    for (int x = -hw - 2; x <= hw + 2; ++x) { int k = (s2 - x * x) * (open + 3) / s2; vs_gfx_rect(cx + x, cy - k - 1, 1, 2 * k + 2, INK); }
+    for (int x = -hw; x <= hw; ++x) {
+        const int k = h2 - x * x, t = side * x / 6;
+        int up = k * open / h2, lid = 2 + open / 2 + side * x * 3 / (hw + 1);
+        if (!open) { vs_gfx_rect(cx + x, cy + k * 3 / h2 - t, 1, 2, BG); continue; }
+        if (side && open < 8 && up > lid) up = lid < 0 ? 0 : lid;
+        vs_gfx_rect(cx + x, cy - up - t, 1, up + k * (open / 2 + 1) / h2 + 1, BG);
+    }
+    if (!open) return;
+    const int r = open > 4 && open < 8 ? 4 : 3;
+    oval(cx + look, cy - 1, r, r, INK);
+    if (open > 3) vs_gfx_rect(cx + look - 1, cy - 3, 2, 2, BG);
 }
 static void fangs(int x0, int x1, int y, int len, int dir)     /* a row of long teeth, down (1) or up (-1) */
 {
     for (int x = x0; x < x1; x += 7)
         for (int k = 0; k < len; ++k) { int w = 3 - k * 4 / len; if (w >= 0) vs_gfx_rect(x + 3 - w, y + dir * k, 2 * w + 1, 1, BG); }
 }
-static void other_face(int form, int cx, int fy, int top_y, uint32_t now)
+/* His other faces: every 11 s one glitches in for a moment, then out again. */
+enum { F_NONE = -1, F_MAW, F_WHITE, F_SIGIL, F_EYES };
+static void other_face(int form, int cx, int fy, uint32_t now)
 {
-    if (form == 0) {                       /* the maw: head thrown back, the jaw hanging open */
-        thick(cx - 26, fy - 30, cx - 12, fy - 34, BG); thick(cx + 12, fy - 34, cx + 26, fy - 30, BG);   /* eyes rolled up */
-        for (int y = -8; y <= 40; ++y) {
-            int w = 22 - (y - 16) * (y - 16) / 30; if (w < 4) w = 4;
-            vs_gfx_rect(cx - w, fy + y, 2 * w, 1, INK);
-        }
-        fangs(cx - 18, cx + 18, fy - 6, 18, 1);
-        fangs(cx - 15, cx + 15, fy + 40, 14, -1);
-    } else if (form == 1) {                /* white light, the one time the red breaks, and two slits in it */
-        for (int i = 0; i < 16; ++i) {     /* light spilling into the hood */
-            int ang = i * 16 + (int)(now / 40u % 16u), r = 60 + (int)((vs_gfx_rand() & 15u));
-            int dx = vs_gfx_isin(ang + 64), dy = vs_gfx_isin(ang);
-            vs_gfx_line(cx + dx * 46 / 127, fy + dy * 52 / 127, cx + dx * r / 127, fy + dy * (r + 6) / 127, C_B4);
-        }
-        for (int y = -52; y <= 52; ++y) {  /* a halo, then the face burning white */
-            int w = 0, r2 = 2116 - 2116 * y * y / 2704;
-            while ((w + 1) * (w + 1) <= r2) ++w;
-            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, C_B3);
-        }
-        for (int y = -46; y <= 46; ++y) {
-            int w = 0, r2 = 1600 - 1600 * y * y / 2116;
-            while ((w + 1) * (w + 1) <= r2) ++w;
-            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, C_B4);
-            if (w > 3 && y > -42 && y < 42) vs_gfx_rect(cx - w + 3, fy + y, 2 * w - 5, 1, C_FLASH);
-        }
-        for (int e = -1; e <= 1; e += 2) { /* hollow black eyes, barely tilted, weeping black */
-            int ex = cx + e * 17;
-            for (int y = -7; y <= 7; ++y) {
-                int w = 0, r2 = 196 - 196 * y * y / 49;           /* 28 x 14 */
-                while ((w + 1) * (w + 1) <= r2) ++w;
-                vs_gfx_rect(ex - w, fy - 14 + y, 2 * w + 1, 1, INK);
-                if (w > 8) vs_gfx_pixel(ex + e * w, fy - 13 + y, INK);   /* the outer corners droop */
+    if (form == F_MAW) {                   /* the jaw hanging open */
+        oval(cx, fy + 33, 19, 21, INK);
+        fangs(cx - 17, cx + 18, fy + 17, 15, 1);
+        fangs(cx - 10, cx + 11, fy + 52, 12, -1);
+        for (int e = -1; e <= 1; e += 2) eye(cx + e * 15, fy - 6, 10, 3, 0, e);
+    } else if (form == F_WHITE)            /* the one time the red breaks: white light, and two holes in it */
+        for (int e = -1; e <= 1; e += 2) oval(cx + e * 15, fy - 6, 12, 7, INK);
+    else if (form == F_SIGIL) {            /* cut into him: the chalice, the staff, the cross */
+        static const int8_t cut[13][4] = {
+            { -28, 0, 28, 0 }, { -28, 0, 0, 32 }, { 28, 0, 0, 32 }, { -28, 0, -32, -6 }, { 28, 0, 32, -6 }, { 0, 32, 0, 92 },
+            { -18, 42, 18, 70 }, { 18, 42, -18, 70 }, { -25, 80, 25, 80 }, { -25, 80, -25, 72 }, { 25, 80, 25, 72 }, { -10, 92, 0, 82 }, { 10, 92, 0, 82 } };
+        for (int k = 0; k < 2; ++k)        /* a wide black groove, then the line in it */
+            for (int i = 0; i < 13 * 36; ++i) {
+                const int8_t *s = cut[i / 36]; const int dx = i % 6 - 2, dy = i / 6 % 6 - 2;
+                if (k && (dx < 0 || dx > 2 || dy < 0 || dy > 1)) continue;
+                vs_gfx_line(cx + s[0] + dx, fy - 32 + s[1] + dy, cx + s[2] + dx, fy - 32 + s[3] + dy, k ? BG : INK);
             }
-            int gx = ex + (int)((now / 500u) % 3u) * 2 - 2;    /* a glint of red, drifting */
-            vs_gfx_rect(gx, fy - 16, 2, 2, BG);
-            for (int k = 0; k < 2; ++k) {                       /* two tracks each, the drops sliding down */
-                int tx = ex + (k ? 6 : -5), len = k ? 34 : 44;
-                vs_gfx_rect(tx, fy - 7, 2, len, INK);
-                int pos = (int)((now / 28u + (unsigned)(k * 13 + e * 7 + 20)) % (unsigned)len);
-                vs_gfx_rect(tx - 1, fy - 7 + pos, 4, 4, INK);
-                vs_gfx_rect(tx - 1, fy - 7 + len, 4, 3, INK);   /* pooling at the end */
-            }
-        }
-    } else if (form == 2) {                /* the sigil, where his face was */
-        for (int y = -46; y <= 46; ++y) {
-            int w = 0, r2 = 1600 - 1600 * y * y / 2116;
-            while ((w + 1) * (w + 1) <= r2) ++w;
-            vs_gfx_rect(cx - w, fy + y, 2 * w + 1, 1, INK);
-        }
-        int t = fy - 36;
-        thick(cx - 22, t, cx + 22, t, BG); thick(cx - 22, t, cx, t + 26, BG); thick(cx + 22, t, cx, t + 26, BG);   /* the chalice */
-        thick(cx - 22, t, cx - 26, t - 5, BG); thick(cx + 22, t, cx + 26, t - 5, BG);
-        thick(cx, t + 26, cx, t + 74, BG);                                          /* the staff */
-        thick(cx - 14, t + 34, cx + 14, t + 56, BG); thick(cx + 14, t + 34, cx - 14, t + 56, BG);   /* the cross */
-        thick(cx - 20, t + 64, cx + 20, t + 64, BG);
-        thick(cx - 20, t + 64, cx - 20, t + 58, BG); thick(cx + 20, t + 64, cx + 20, t + 58, BG);
-        thick(cx - 8, t + 74, cx, t + 66, BG); thick(cx + 8, t + 74, cx, t + 66, BG);
     } else {                               /* every part of him looking */
-        static const int8_t at[8][2] = { { -24, -24 }, { 10, -26 }, { -8, -8 }, { 18, -4 }, { -28, 4 }, { 2, 12 }, { -16, 24 }, { 14, 26 } };
-        for (int i = 0; i < 8; ++i) {
-            int ex = cx + at[i][0], ey = fy + at[i][1];
-            if ((now / 140u + (unsigned)i * 5u) % 23u == 0) { vs_gfx_rect(ex, ey + 3, 14, 2, BG); continue; }
-            vs_gfx_rect(ex, ey, 14, 7, BG);
-            vs_gfx_rect(ex + 4 + (int)((now / 300u + (unsigned)i) % 5u), ey + 2, 3, 3, INK);
+        static const int8_t at[8][2] = { { -15, -8 }, { 15, -8 }, { 0, -30 }, { -23, 12 }, { 23, 12 }, { 0, 12 }, { -12, 31 }, { 12, 31 } };
+        for (int i = 0; i < 8; ++i)
+            eye(cx + at[i][0], fy + at[i][1], 8, (now / 140u + (unsigned)i * 5u) % 23u ? 5 : 0, (int)((now / 300u + (unsigned)i) % 7u) - 3, (at[i][0] > 0) - (at[i][0] < 0));
+    }
+}
+/* The engraving itself, down to where his words begin. */
+static void engrave(int cx, int kick, int shiver, int sway, int form, int away)
+{
+    const uint8_t ink = form == F_WHITE ? C_FLASH : BG;
+    const int g = kick / 64;                                    /* 0..3: the hood swells */
+    int lx = -80, ly = -60, lz = 75;                            /* where the light is: over his shoulder, */
+    if (kick > 150) { lx = 0; ly = 105; lz = 70; }              /* below him on the kick, */
+    else if (talk_turn() == 2) { lx = 110; ly = -20; lz = 60; } /* or on her side while she talks */
+    for (int y = 22; y < 190; y += 4) {
+        const int d = y - 22, hw = (d < 70 ? root(d * 140 - d * d) * 78 / 70 : 78 + (d - 70) * 4 / 9) + g;
+        const int fy = y - FACE_Y + FACE_H / 2, face = !away && fy >= 0 && fy < FACE_H, amp = (int)(vs_gfx_rand() & 63u) < shiver ? 5 : 0;
+        int16_t up[FACE_W + 4], at[FACE_W + 4], dn[FACE_W + 4];
+        if (face) { face_row(fy - 2, form == F_MAW, up); face_row(fy, form == F_MAW, at); face_row(fy + 2, form == F_MAW, dn); }
+        for (int x = -hw + 1, last = -99, r = 0, l = 0, was = 0; x < hw; ++x) {
+            const int ax = x < 0 ? -x : x, fx = x + FACE_W / 2 + 2;
+            const int rr = hw * hw - ax * ax;                   /* r: its root, followed along the row */
+            while (r * r > rr) --r;
+            while ((r + 1) * (r + 1) <= rr) ++r;
+            int h = r * 20 / (hw + 1);
+            if (ax > 44) h += vs_gfx_isin(ax * 7 + sway) / 64;
+            const int skin = face && ax < FACE_W / 2 ? at[fx] : 0;
+            if ((x & 1) || (skin > 0) != was) {                 /* the light, every other column: 0 is dark */
+                was = skin > 0;
+                if (skin > 0) {                                 /* his face, by how it faces the light */
+                    const int gx = (at[fx + 2] - at[fx - 2]) * 2 / 9, gy = (dn[fx] - up[fx]) * 2 / 9;
+                    int n2 = gx * gx + gy * gy + 4096, sh = 0;
+                    while (n2 > 65535) { n2 >>= 2; ++sh; }
+                    l = (64 * lz - gx * lx - gy * ly) / (root(n2) << sh);
+                    l = l <= 0 ? 14 : (l * l / 128 + l) * 9 / 16 + 14;
+                } else {                                        /* the hood, round the opening and its hem */
+                    const int oy = y - h - FACE_Y + 16, q = away ? 99999 : ax * ax * 17 + oy * oy * 9;
+                    l = q < 39200 ? 0 : q < 43900 ? 100 : (vs_gfx_isin(ax * 6 + sway + y) * 19 >> 6) + 46 - x / 4;
+                    if (l && l < 17) l = 17;
+                }
+            }
+            if (skin > 0) h = 4 + skin / 204;
+            if (l && kick > 35) h += vs_gfx_isin(ax * 6 - y * 3) * kick / 9000;   /* the kick, running through */
+            if (amp) h += (int)(vs_gfx_rand() % (unsigned)amp) - 2;
+            const int py = y - h, w = l < 16 ? 0 : l < 44 ? 1 : l < 86 ? 2 : 3;
+            if (w) {
+                int a = py, z = py;                             /* joined to the column before, unless it is a jump */
+                if (last > py && last - py < 6) z = last;
+                if (last < py && py - last < 6) a = last;
+                for (z += w; a < z; ++a) if (a >= 0 && a < 166) vs_fb[a * VS_W + cx + x] = ink;
+            }
+            last = py;
         }
     }
 }
@@ -903,54 +1096,35 @@ static void draw_home(uint32_t now)
     int kick = (int)vs_track_activity(0), peak = (int)vs_output_peak();
     const uint8_t *mp = vs_state()->mparam;
     int rage = mp[VS_M_DRIVE] + mp[VS_M_BITS] + mp[VS_M_SHAPE];   /* BLuDGEON: 0..381, he takes it badly */
+    const int hears = talk_turn() == 2, talks = talk_turn() == 1 && now - ui.cue_at < 2200u, away = vs_state()->current == 12;   /* pattern 13: turned away */
+    const int gape = talks ? (int)(now / 110u * 5u % 7u) : 0;
     peak += rage / 2;
-    if (talk_turn() == 1 && now - ui.cue_at < 2200u) peak += 90 + (int)(now / 110u * 5u % 7u) * 22;   /* he talks: the static surges */
-    const int cx = VS_W / 2, top_y = 8;
-    int g = kick / 64;                                             /* 0..3: the hood swells */
-    int sway = (int)(now / 8u) + (hit_flash(1, now) ? 40 : 0);    /* snares jolt the folds */
-    for (int y = 0; y < 152; ++y) {
-        int hw = y < 60 ? (70 + g) * vs_gfx_isin(y * 64 / 60) / 127 + 6 : 76 + g + (y - 60) / 3;
-        if (hw > VS_W / 2 - 2) hw = VS_W / 2 - 2;
-        int off = vs_gfx_isin(y * 7 + sway) / 32;
-        uint8_t *row = &vs_fb[(top_y + y) * VS_W + cx];
-        for (int x = -hw; x < hw; ++x) row[x] = ((x + off + 140) % 14) < 2 ? INK : BG;
-    }
-    /* his face: a hole full of static */
-    int fy = top_y + 72, dens = 2 + peak / 12;                    /* out of 64 */
-    for (int y = -46; y <= 46; ++y) {
-        int w = 0, r2 = 1600 - 1600 * y * y / 2116;                 /* an oval, 40 x 46 */
-        while ((w + 1) * (w + 1) <= r2) ++w;
-        uint8_t *row = &vs_fb[(fy + y) * VS_W + cx];
-        for (int x = -w; x <= w; ++x) row[x] = (int)(vs_gfx_rand() & 63u) < dens ? BG : INK;
-    }
+    if (talks) peak += 90 + gape * 22;                             /* he talks: more lines shiver */
+    const int cx = VS_W / 2, fy = FACE_Y - 17;
     /* now and then, another face: glitching in, held a moment, glitching out */
     uint32_t ph = now % 11000u;
-    int form = -1, edge = 0;
-    if (ph >= 9300u && vs_state()->current != 12) {
+    int form = F_NONE, edge = 0;
+    if (ph >= 9300u && !away) {
         uint32_t t = ph - 9300u;
         form = (int)((now / 11000u * 7u + 1u) % 4u);
         edge = t < 280u ? 280 - (int)t : (t > 1420u ? (int)t - 1420 : 0);
-        if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = -1;   /* flickering between */
+        if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = F_NONE;   /* flickering between */
     }
     if (form < 0 && rage > 40 && (int)(vs_gfx_rand() % 900u) < rage - 40) {   /* BLuDGEON: the other faces break through */
         form = (int)(vs_gfx_rand() & 3u); edge = rage / 2;
     }
-    if (ui.possessed) { form = 1; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
-    if (form >= 0) other_face(form, cx, fy, top_y, now);
-    /* his eyes */
-    if (form < 0 && vs_state()->current != 12) {                   /* pattern 13: turned away */
-        int ey = top_y + 64;
-        for (int e = 0; e < 2; ++e) {
-            int ex = e ? cx + 10 : cx - 26;
-            if (asleep(now) || (now % 5200u) < 130u) { vs_gfx_rect(ex, ey + 3, 16, 2, BG); continue; }
-            if (kick > 150) { vs_gfx_rect(ex - 3, ey - 3, 22, 14, BG); vs_gfx_rect(ex - 1, ey - 1, 18, 10, INK); }
-            vs_gfx_rect(ex, ey, 16, 8, BG);
-            if (!ui.possessed) vs_gfx_rect(ex + (talk_turn() == 2 ? 12 : 6), ey + 2, 4, 4, INK);   /* aside: he listens to her */
-            const int len = 48;
-            int pos = (int)((now / 30u * (unsigned)(2 + peak / 64) / 2u + (unsigned)e * 17u) % (unsigned)len);
-            vs_gfx_rect(ex + 7, ey + 8, 2, len, BG);
-            vs_gfx_rect(ex + 7, ey + 8 + pos, 2, 4, INK);
-            vs_gfx_rect(ex + 5, ey + 12 + pos, 6, 3, BG);          /* the drop */
+    if (ui.possessed) { form = F_WHITE; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
+    engrave(cx, kick, 1 + peak / 30, (int)(now / 14u) + (hit_flash(1, now) ? 40 : 0), form, away && form < 0);   /* snares jolt the folds */
+    if (form >= 0) other_face(form, cx, fy, now);
+    else if (!away) {
+        const int shut = asleep(now) || (now % 5200u) < 130u;
+        if (talks) oval(cx, fy + 30, 9, 2 + gape, INK);
+        for (int e = -1; e <= 1; e += 2) {
+            eye(cx + e * 15, fy - 6, 10, shut ? 0 : kick > 150 ? 8 : 5, hears ? 5 : kick > 150 ? 0 : (int)(now / 900u % 5u) - 2, e);
+            if (asleep(now)) continue;
+            const int tx = cx + e * 16, pos = (int)((now / 30u * (unsigned)(2 + peak / 64) / 2u + (unsigned)(e + 1) * 11u) % 42u);
+            vs_gfx_rect(tx - 1, fy, 4, 46, INK); vs_gfx_rect(tx, fy, 2, 46, BG);              /* a tear, and the drop on it */
+            vs_gfx_rect(tx - 2, fy + pos, 6, 7, INK); vs_gfx_rect(tx - 1, fy + pos + 1, 4, 5, BG);
         }
     }
     if (rage > 24) glitch_rows(0, 166, rage / 24, rage / 12);      /* BLuDGEON: he tears more the harder it is pushed */

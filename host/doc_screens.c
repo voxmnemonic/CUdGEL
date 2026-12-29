@@ -99,6 +99,9 @@ int main(void)
     tap(VS_B_GLO); tick_ms(2000); shot("link");
     tap(VS_B_HOME); link_state = 1; step(); while (now % 11000u > 6000u) tick_ms(90);
     link_state = 2; step(); tick_ms(900); shot("talk");             /* a new link: his greeting */
+    tap(VS_B_FX); tick_ms(300);                      /* back to DELAY, then the other pictures */
+    tap(VS_B_FX); tick_ms(1500); shot("reverb"); tap(VS_B_FX); tick_ms(1500); shot("mdirt"); tap(VS_B_FX);
+    tap(VS_B_FX); tick_ms(700); shot("shatter_page");
     puts("doc screens written");
     return 0;
 }
