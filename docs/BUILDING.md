@@ -15,7 +15,7 @@ web/                             browser preview (same C code, WebAssembly)
 tools/      assemble_firmware.sh fm1_open (pinned) + these sources + patches
             run_tests.sh         all host checks
             build_web.sh         browser preview
-            doc_screens.sh       the player's guide's pictures
+            doc_screens.sh       the pictures in the player's guide, README and hub card
             gen_tables.py        lookup tables
 docs/       HOW-TO-PLAY.md       the player's guide
             INSTALL.md           flashing with M-Flasher

@@ -2,37 +2,46 @@
 
 *by VoXTECH*
 
-**CUdGEL turns the M-VAVE FM-1 into an industrial drum machine, and
-[IKLwA](https://github.com/voxmnemonic/iklwa) turns a second one into the synth
-that plays with it.** Both are free firmware you install over USB.
+**An industrial drum machine for the M-VAVE FM-1. Eight tracks of distortion and struck metal, black on red, and
+something in a hood that keeps the time.**
 
 <a href="https://github.com/voxmnemonic/iklwa"><img src="docs/companions.png" width="720" alt="The Magic Maker of CUdGEL, the drums, and She Who Weeps of IKLwA, the synth, linked over Bluetooth"></a>
+
+He is the Magic Maker. He does not sleep, and he does not say sorry. Somewhere under the water is his sister, She Who Weeps:
+[IKLwA](https://github.com/voxmnemonic/iklwa), the synth, for a second FM-1. Put them in the same room and they find each other.
 
 [![Latest release](https://img.shields.io/github/v/release/voxmnemonic/CUdGEL?include_prereleases&label=latest%20firmware&color=eb1e28)](https://github.com/voxmnemonic/CUdGEL/releases/latest)
 [![Build firmware](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml/badge.svg)](https://github.com/voxmnemonic/CUdGEL/actions/workflows/build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE.md)
 
-## Two FM-1s, one band
+<img src="docs/art/door.png" width="100%" alt="EVERY LOOP IS A DOOR. SOME OPEN INWARD.">
 
-Put CUdGEL on one FM-1 and [IKLwA](https://github.com/voxmnemonic/iklwa) on
-another. They link over Bluetooth, with no cable between them, and CUdGEL leads:
+## Cosmically intertwined
 
-- **In time.** Press PLAY on CUdGEL and both start. IKLwA follows the tempo and changes pattern on the same bar.
-- **The drums push the synth.** CUdGEL's kick can duck IKLwA's sound.
-- **Punch-ins on one box or both.** Each IKLwA project chooses.
-- **Two songs made for the pair.** BLACK MOTOR and GRAVE WEIGHT are built into both.
-- **The characters talk.** Open HOME on both, and the Magic Maker and She Who Weeps answer each other.
-- **One set of habits.** The same buttons open the same kind of page on both.
+Two FM-1s. CUdGEL on one, [IKLwA](https://github.com/voxmnemonic/iklwa) on the other. They link over Bluetooth, with no
+cable between them. He leads. She follows him down.
+
+- **One pulse.** Press PLAY on CUdGEL and she wakes with it: same tempo, new patterns on the same bar.
+- **He hits. She sinks.** CUdGEL's kick can duck IKLwA, so the synth goes under with every blow.
+- **The damage can spread.** Your punch-ins stay on the drums, or land on both boxes. Each IKLwA project chooses.
+- **Two songs were written for them both.** BLACK MOTOR and GRAVE WEIGHT are already inside.
+- **They talk.** Leave HOME open on both and watch. You are not part of the conversation.
 
 <img src="docs/screens/talk.png" width="240" alt="CUdGEL's HOME while linked: the Magic Maker says SISTER. I KNOW YOUR REVERB."> <img src="https://raw.githubusercontent.com/voxmnemonic/iklwa/main/docs/screens/talk.png" width="240" alt="IKLwA's HOME while linked: She Who Weeps says I CAN HEAR YOU THROUGH THE WATER.">
 
-**To link them:** put the latest release on both and switch them on, with no phone or
-computer connected to IKLwA over Bluetooth. Hold **EDIT** and press **GLO** on CUdGEL, and
-wait for LINKED. [More about the link](docs/HOW-TO-PLAY.md#play-with-a-second-fm-1).
+> **HIM:** SISTER. I KNOW YOUR REVERB.<br>
+> **HER:** BROTHER. YOU ARE STILL LOUD.<br>
+> **HER:** I CAN HEAR YOU THROUGH THE WATER.<br>
+> **HIM:** GOOD. I WAS HITTING IT FOR YOU.
 
-**Only one FM-1?** CUdGEL is a complete drum machine by itself.
+**To join them:** put the latest release on both and switch them on, with no phone or computer connected to IKLwA over
+Bluetooth. Hold **EDIT** and press **GLO** on CUdGEL, and wait for LINKED. [More about the link](docs/HOW-TO-PLAY.md#play-with-a-second-fm-1).
 
-## Start here
+**Only one FM-1?** He was loud before she came. CUdGEL is a complete drum machine by itself.
+
+<img src="docs/art/wake.png" width="100%" alt="WAKE THE MACHINE.">
+
+## Wake the machine
 
 1. **[Try it in your browser](https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/CUdGEL/firmware/CUdGEL-FM1-v1.fwsc&name=CUdGEL&mhz=200).** You don't need an FM-1.
 2. **[Download the firmware](https://github.com/voxmnemonic/CUdGEL/releases/latest).** Get the `.fwsc` file under *Assets*.
@@ -44,7 +53,27 @@ wait for LINKED. [More about the link](docs/HOW-TO-PLAY.md#play-with-a-second-fm
 > install it at your own risk. Make the full backup in step 4 below first. It's
 > your way back.
 
+<img src="docs/art/answers.png" width="100%" alt="TURN IT UP UNTIL THE ROOM ANSWERS.">
+
+## What's under the hood
+
+<img src="docs/screens/grid.png" width="200" alt="The grid: one track and its 16 steps"> <img src="docs/screens/sound.png" width="200" alt="PIPE's METAL page with its live picture"> <img src="docs/screens/mixer.png" width="200" alt="The mixer: a row of cudgels, one a track"> <img src="docs/screens/possessed.png" width="200" alt="POSSESSED: the screen torn apart while the beat is">
+
+- **Eight things to hit:** kick, snare, two hats, tom, stomp, and two tracks of struck metal, a pipe and a slab, that play notes.
+- **A different kit for every pattern.** 16 patterns of up to 64 steps in a project, and a song mode to chain them until morning.
+- **Six kinds of distortion.** Then chorus, delay, a gated reverb, and two LFOs crawling under every track.
+- **Hold a key and it comes apart.** Stutter it, shatter it, let something else play it. Let go and it comes back in time.
+- **Leave it to rot.** CORRUPT eats a track one key at a time. Touch the key again and it forgets.
+- **Three stock projects,** already loud.
+- **MIDI clock,** for the rest of the congregation.
+
+**[How to play CUdGEL](docs/HOW-TO-PLAY.md)** tells you everything. Almost everything.
+
+<img src="docs/art/keep.png" width="100%" alt="KEEP TIME. TIME WILL NOT KEEP YOU.">
+
 ## Install it
+
+This part is plain, because it matters.
 
 You need an FM-1, a USB **data** cable (some cables only charge) and a Windows,
 macOS or Linux computer.
@@ -60,31 +89,22 @@ Stuck? The **[install guide](docs/INSTALL.md)** has every step in detail, and [f
 
 **Want the original firmware back?** Restore your backup in M-Flasher, or install M-VAVE's own firmware. [Here's how](docs/INSTALL.md#going-back-to-stock).
 
-## Before you install
+<img src="docs/art/remember.png" width="100%" alt="IT WILL REMEMBER.">
 
-- **Installing replaces M-VAVE's firmware.** CUdGEL also saves its projects where your stock samples are kept, so it overwrites some of them. Your full backup brings everything back.
-- **Nothing saves by itself.** Save your project before you switch off.
+## Before you let him in
+
+- **He takes the place of M-VAVE's firmware.** CUdGEL also saves its projects where your stock samples are kept, so it overwrites some of them. Your full backup brings everything back.
+- **Nothing saves by itself.** Save your project before you switch off, or it is gone.
 - **Newer FM-1s**, with the M-VAVE logo on the front, use a different memory chip. If you have one, please [tell us how it goes](https://github.com/voxmnemonic/CUdGEL/issues).
 
-## What you can do with it
+<img src="docs/art/listening.png" width="100%" alt="SOMETHING IN THE REVERB IS LISTENING.">
 
-<img src="docs/screens/grid.png" width="200" alt="The grid: one track and its 16 steps"> <img src="docs/screens/sound.png" width="200" alt="PIPE's METAL page with its live picture"> <img src="docs/screens/mixer.png" width="200" alt="The mixer: a row of cudgels, one a track"> <img src="docs/screens/punch.png" width="200" alt="The punch-in lane">
+## If something goes wrong
 
-- **Build beats** on eight tracks: kick, snare, two hats, tom, stomp, and two tracks of struck metal that play notes.
-- **Give every pattern its own sound.** Each project has 16 patterns of up to 64 steps, and a song mode to chain them.
-- **Shape everything:** six kinds of distortion, chorus, delay, gated reverb, and two LFOs on every track.
-- **Wreck it live.** Hold a key to stutter, distort or shatter the beat. Let go and it comes back in time.
-- **Start from something.** Three stock projects are built in.
-- **Sync it** to other gear with MIDI clock.
+Say it out loud in an [issue](https://github.com/voxmnemonic/CUdGEL/issues): which FM-1 you have, the name of the firmware
+file, and what you saw on the screen.
 
-**[How to play CUdGEL](docs/HOW-TO-PLAY.md)** explains it all.
-
-## Need help?
-
-Open an [issue](https://github.com/voxmnemonic/CUdGEL/issues) and say which FM-1
-you have, the name of the firmware file, and what you saw on the screen.
-
-Already using CUdGEL? See [how to update](docs/INSTALL.md#updating-to-a-newer-cudgel) and the [changelog](CHANGELOG.md). To build it yourself, see [docs/BUILDING.md](docs/BUILDING.md).
+Already his? See [how to update](docs/INSTALL.md#updating-to-a-newer-cudgel) and the [changelog](CHANGELOG.md). To build him yourself, see [docs/BUILDING.md](docs/BUILDING.md).
 
 ## License
 
