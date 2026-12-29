@@ -7,6 +7,7 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- **The Magic Maker is redrawn:** a hood and a face engraved in fine lines, lit from the side. The kick lights him from below and ripples through him, he turns to the light when She Who Weeps talks, and his other faces are redrawn too. His new eyes watch from the sound, effect and CORRUPT pages.
 - **REC now lights like PLAY:** dark until you press it, lit while it is on.
 - When linked to IKLwA, your punch-ins can stay on the drums. The switch is on IKLwA: LINK page, K4.
 
