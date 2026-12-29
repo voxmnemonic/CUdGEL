@@ -1047,7 +1047,7 @@ static void sigil(int cx, int y0, int h, int w, uint8_t c)
         vs_gfx_rect(cx + (x * h + 4896 + 612 * 160) / 9792 - 10 - w / 2, y0 + (y * h + 4896) / 9792 - w / 2, w, w, c);
     }
 }
-/* His other faces: every 11 s one glitches in for a moment, then out again. */
+/* His other faces: every 13 s one glitches in, stays three seconds, and glitches out. */
 enum { F_NONE = -1, F_MAW, F_WHITE, F_SIGIL, F_EYES };
 static void other_face(int form, int cx, int fy, uint32_t now)
 {
@@ -1128,16 +1128,18 @@ static void draw_home(uint32_t now)
     if (talks) peak += 90 + gape * 22;                             /* he talks: more lines shiver */
     const int cx = VS_W / 2, fy = FACE_Y - 17;
     /* now and then, another face: glitching in, held a moment, glitching out */
-    uint32_t ph = now % 11000u;
+    uint32_t ph = now % 13000u;
     int form = F_NONE, edge = 0;
-    if (ph >= 9300u && !away) {
-        uint32_t t = ph - 9300u;
-        form = (int)((now / 11000u * 7u + 1u) % 4u);
-        edge = t < 280u ? 280 - (int)t : (t > 1420u ? (int)t - 1420 : 0);
+    if (ph >= 9440u && !away) {
+        uint32_t t = ph - 9440u;
+        form = (int)((now / 13000u * 7u + 1u) % 4u);
+        edge = t < 280u ? 280 - (int)t : (t > 3280u ? (int)t - 3280 : 0);
         if (edge && (vs_gfx_rand() % 280u) < (unsigned)edge) form = F_NONE;   /* flickering between */
     }
-    if (form < 0 && rage > 40 && (int)(vs_gfx_rand() % 900u) < rage - 40) {   /* BLuDGEON: the other faces break through */
-        form = (int)(vs_gfx_rand() & 3u); edge = rage / 2;
+    if (ph < 9440u && rage > 40) {         /* BLuDGEON: the other faces break through, each for most of a second */
+        static uint32_t burst; static uint8_t which;
+        if (ph < 8500u && now - burst >= 900u && (int)(vs_gfx_rand() % 2700u) < rage - 40) { burst = now; which = vs_gfx_rand() & 3u; }
+        if (now - burst < 900u) { form = which; edge = rage / 2; }
     }
     if (ui.possessed) { form = F_WHITE; edge = (vs_gfx_rand() & 3u) ? 0 : 200; }   /* possessed: the white face holds */
     engrave(cx, kick, 1 + peak / 30, (int)(now / 14u) + (hit_flash(1, now) ? 40 : 0), form, away && form < 0);   /* snares jolt the folds */
