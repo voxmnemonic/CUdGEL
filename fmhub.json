@@ -1,6 +1,6 @@
 {
   "displayname": "CUdGEL",
-  "what": "Industrial drums that lead a second FM-1: link IKLwA, the companion synth, over Bluetooth and both play in time. Or play it alone: eight overdriven tracks of FM drums and struck metal, SHATTER to break up any hit, a kit for every pattern, 64 steps, LFOs, song mode and heavy stock beats.",
+  "what": "An industrial drum machine, black on red and loud. Eight tracks: kick, snare, hats, tom, stomp and two of struck metal you can play in tune. Write beats up to 64 steps, distort them, chain them into songs, then hold a key to shatter them live. Companion to IKLwA, the synth: they link over Bluetooth.",
   "author": "VoXTECH",
   "kinds": ["groove"],
   "play": "https://joakimeriksson.github.io/fm1-emu/?package=https://raw.githubusercontent.com/voxmnemonic/CUdGEL/firmware/CUdGEL-FM1-v1.fwsc&name=CUdGEL&mhz=200",
