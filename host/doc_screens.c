@@ -70,6 +70,8 @@ int main(void)
     tap(VS_B_ENV); tick_ms(1500); shot("sound");     /* METAL */
     tap(VS_B_ENV); tick_ms(1500); shot("shell");
     tap(VS_B_FX); tap(VS_B_FX); tick_ms(1500); shot("fx");                       /* DELAY */
+    tap(VS_B_FX); tick_ms(1500); shot("reverb"); tap(VS_B_FX); tick_ms(1500); shot("mdirt"); tap(VS_B_FX);
+    tap(VS_B_FX); tick_ms(700); shot("shatter_page");
     tap(VS_B_GLO); tick_ms(1500); shot("global");
     tap(VS_B_GLO); tick_ms(1500); shot("song");
     tap(VS_B_LFO); tick_ms(1500); shot("lfo");

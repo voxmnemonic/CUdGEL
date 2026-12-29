@@ -294,5 +294,21 @@ int main(void)
     vs_state()->slot = 11; press_button(VS_B_SEQ); press_button(VS_B_SAVE);
     in.keys = 1u << 0; step(); in.keys = 0; step();
     if (memcmp(vs_state()->name, fake_slot[11].name, VS_NAME_LEN)) { printf("FAIL: slot 12 did not load\n"); return 1; }
+    press_button(VS_B_SEQ);
+    if (!vs_running()) press_button(VS_B_PLAY);
+    {   /* the pictures on all six pages, every knob at each end and between, drawn under ASan */
+        struct vs_state keep = *vs_state();
+        press_button(VS_B_FX);                    /* the page it was last on: SHATTER */
+        for (int pg = 0; pg < 6; ++pg) {
+            press_button(VS_B_FX);
+            static const char *const nm[6] = { "fx_chorus", "fx_delay", "fx_reverb", "fx_mdirt_live", "fx_output", "fx_shatter_live" };
+            for (int c = 0; c < 81; ++c) {
+                for (int k = 0, w = c; k < 4; ++k, w /= 3)
+                    vs_mparam_set((unsigned)(pg < 5 ? pg * 4 + k : VS_M_SHSIZE + k), w % 3 * 127 / 2);
+                tick_ms(66);
+            }
+            *vs_state() = keep; vs_engine_apply_all(); tick_ms(900); dump(nm[pg]);
+        }
+    }
     return 0;
 }

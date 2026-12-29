@@ -120,9 +120,21 @@ Turn K2 back down and STMP's own sound returns. Save first if you've changed tha
 
 ## Effects (FX)
 
-<img src="screens/fx.png" width="240" alt="The FX DELAY page: TIME 1/8D, FDBK, TONE, DIRT">
+<img src="screens/fx.png" width="240" alt="The FX DELAY page: the echoes across the top, then TIME, FDBK, TONE, DIRT"> <img src="screens/reverb.png" width="240" alt="The FX REVERB page: a long hall with teeth, then SIZE, DAMP, GATE, RETURN">
+<img src="screens/mdirt.png" width="240" alt="The FX M.DIRT page: the distortion's curve and a wave pushed through it"> <img src="screens/shatter_page.png" width="240" alt="The FX SHATTER page: eight steps of a track, breaking up">
 
 All eight tracks share the effects. Tap **FX** to open them, and again for the next page: **CHORUS**, **DELAY**, **REVERB**, **M.DIRT** (distortion on the whole mix), **OUTPUT** and **SHATTER**.
+
+Each page has a picture that follows its four knobs and the beat:
+
+| Page | What the picture shows |
+|---|---|
+| **CHORUS** | Its voices, as far apart as WIDTH |
+| **DELAY** | The sound in the delay, moving away to the right. The posts are where the echoes fall |
+| **REVERB** | A hall as deep as SIZE. The tail darkens its walls as it runs away. GATE's teeth close in as the gate gets shorter |
+| **M.DIRT** | The distortion's curve, and a wave pushed through it. The dots are the clean wave |
+| **OUTPUT** | How loud the mix has been, newest on the right |
+| **SHATTER** | How a held track breaks up over eight steps |
 
 To hear chorus, delay or reverb on a track, turn it up on that track's **SEND** page under ENV.
 

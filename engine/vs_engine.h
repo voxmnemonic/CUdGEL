@@ -178,6 +178,8 @@ unsigned vs_track_position(unsigned track);        /* current step index */
 unsigned vs_track_activity(unsigned track);        /* 0..255 envelope for meters */
 unsigned vs_track_hits(unsigned track);            /* counts triggers (wraps at 256): a change = a new hit */
 unsigned vs_output_peak(void);                     /* 0..255 */
+unsigned vs_delay_view(unsigned ch, unsigned back);   /* the loudest of the 18 delay-line samples that end `back` samples ago: 0..127, square law */
+unsigned vs_reverb_view(void);                     /* what rings in the reverb, after GATE and RETURN: 0..255 */
 
 /* --- The link: what a second FM-1 on the USB port needs to play along ---
  * While it is on, vs_render queues USB-MIDI event packets: MIDI clock, Start

@@ -144,14 +144,13 @@ static int hit_flash(int t, uint32_t now) { return hit_at[t] && now - hit_at[t] 
 
 struct row { const char *name; char value[12]; int v, max, locked; };
 
-/* --- the live icon beside a sound or FX page's band: what its four knobs
+/* --- the live icon beside a sound page's band: what its four knobs
  * are doing, redrawn every frame from the values shown (locks included).
- * DIRT and M.DIRT plot the engine's own shaper; every other page runs a tiny
+ * DIRT plots the engine's own shaper; every other page runs a tiny
  * picture voice (an envelope, two oscillators, noise, echoes, a crusher)
  * set up from its four values. --- */
 enum { IK_BODY, IK_SHAPE, IK_FM, IK_NOISE, IK_HIT, IK_DIRT, IK_GRIT, IK_SEND, IK_OUT,
-       IK_SHELL, IK_HAMMER,
-       IK_CHORUS, IK_DELAY, IK_REVERB, IK_MDIRT, IK_OUTPUT, IK_SHATTER };
+       IK_SHELL, IK_HAMMER, NIK };
 static int icon_wave(int p)                     /* a sine, near enough: one turn = 256, out +-100 */
 {
     int x = p & 127, y = x * (128 - x) / 41;
@@ -160,10 +159,10 @@ static int icon_wave(int p)                     /* a sine, near enough: one turn
 /* The picture voice's settings, and what each page's knobs set them to: a
  * table rather than code, which keeps the whole thing in a few hundred bytes. */
 enum { P_AMP, P_F, P_F2, P_M2, P_SW, P_SWD, P_DEC, P_HOLD, P_RELAT, P_REL,
-       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_DRV, P_ECHO,
+       P_IDX, P_RAT, P_FDEC, P_FB, P_NZ, P_NZT, P_SM, P_BITS, P_SH, P_MIX, P_ECHO,
        P_EFB, P_CLICK, P_AJIT, NP };
 static const int16_t icon_def[NP] = { 100, 192, 96, 0, 0, 256, 250, 0, 64, 256,
-                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 0, 256, 0, 0 };
+                                      0, 16, 256, 0, 0, 0, 256, 0, 1, 128, 0, 256, 0, 0 };
 /* one setting: knob (K1-K4, or 4: none) times mul, shifted, plus add (bit 3 of
  * sh: add to what an earlier entry set; bit 4: add is doubled) */
 struct icon_op { uint8_t dk, mul, sh, add; };
@@ -182,16 +181,10 @@ static const struct icon_op icon_ops[] = {
     /* OUT    */ IO(P_AMP, 0, 100, 7, 0), IO(P_RELAT, 3, 1, 1, 4), IC(P_REL, 120),
     /* SHELL  */ IC(P_F, 96), IO(P_F2, 0, 4, 0, 130), IO(P_F2, 1, 1, 0 | 8, 0), IC(P_M2, 60), IO(P_SM, 2, -7, 2, 256), IO(P_IDX, 3, 1, 1, 0),
     /* HAMMER */ IO(P_F, 0, 3, 0, 32), IO(P_AMP, 1, 90, 7, 10), IDK(P_DEC, 2), IO(P_CLICK, 3, 100, 7, 0),
-    /* CHORUS */ IC(P_F, 128), IO(P_IDX, 1, 1, 0, 0), IO(P_RAT, 0, 1, 4, 1), IO(P_AMP, 3, 1, 1, 40),
-    /* DELAY  */ IC(P_F, 256), IC(P_DEC, 180), IC(P_CLICK, 100), IO(P_ECHO, 0, 25, 7, 6), IO(P_EFB, 1, 3, 1, 64), IO(P_SM, 2, 7, 2, 32), IO(P_DRV, 3, 2, 0, 0),
-    /* REVERB */ IC(P_NZ, 128), IDK(P_DEC, 0), IO(P_SM, 1, -3, 1, 256), IO(P_RELAT, 2, -1, 1, 64), IC(P_REL, 100), IO(P_AMP, 3, 70, 7, 30), IC(P_CLICK, 100),
-    /* M.DIRT */
-    /* OUTPUT */ IC(P_F, 64), IC(P_DEC, 256), IO(P_AMP, 3, 100, 7, 0), IO(P_BITS, 0, 5, 4, 0), IO(P_SM, 1, 7, 2, 32), IO(P_MIX, 2, 1, 0, 1),
-    /* SHATTER*/ IO(P_ECHO, 0, -14, 7, 22), IC(P_F, 160), IC(P_DEC, 226), IC(P_CLICK, 60), IO(P_BITS, 1, 5, 4, 0), IO(P_SH, 1, 1, 4, 1), IO(P_SWD, 2, -1, 0, 255), IO(P_EFB, 3, -1, 0, 250),
 };
 /* where each page's entries start, in IK_ order, and the end */
-static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 56, 60, 67, 74, 74, 80, 88 };
-_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 88 && sizeof icon_op0 == IK_SHATTER + 2, "icon_op0 out of step with icon_ops");
+static const uint8_t icon_op0[] = { 0, 4, 10, 16, 21, 29, 29, 35, 43, 46, 52, 56 };
+_Static_assert(sizeof icon_ops / sizeof icon_ops[0] == 56 && sizeof icon_op0 == NIK + 1, "icon_op0 out of step with icon_ops");
 
 static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
 {
@@ -217,7 +210,6 @@ static void icon_pts(int k, const struct row *r, uint32_t now, int8_t *o)
         if (P[P_M2]) x = (x * (128 - P[P_M2]) + icon_wave(p2 >> 4) * P[P_M2]) >> 7;
         rng = rng * 1103515245u + 12345u;
         if (P[P_NZ]) { int n = ((int)(rng >> 24) - 128) * 25 / 32; x = P[P_NZT] == 2 ? x * n / 100 : (x * (128 - P[P_NZ]) + n * P[P_NZ]) >> 7; }
-        if (P[P_DRV]) { x = x * (64 + P[P_DRV]) >> 6; x = x > 100 ? 100 : x < -100 ? -100 : x; }
         int cl = x;
         if (i % P[P_SH] == 0) hx = x;
         x = bits > 1 ? hx / bits * bits : hx;
@@ -232,7 +224,7 @@ static void icon_box(int k, const struct row *r, uint32_t now, int x0, int y0, i
 {
     frame2(x0, y0, w, h, INK);
     int8_t pts[64];
-    if (k == IK_DIRT || k == IK_MDIRT) { vs_curve_request(k == IK_DIRT ? ui.track : -1); (void)vs_curve_read(pts); }
+    if (k == IK_DIRT) { vs_curve_request(ui.track); (void)vs_curve_read(pts); }
     else icon_pts(k, r, now, pts);
     int mid = y0 + h / 2, lx = -1, ly = 0;
     for (int i = 0; i < 64; ++i) {
@@ -391,9 +383,9 @@ static void banner_eyes(int x0, int y0, int y1, int shake, uint32_t now)
     }
 }
 
-/* --- the category pages: sound, FX and GLOBAL ---
+/* --- the category pages: sound, LFO and GLOBAL ---
  * One category at a time, named big; only its four parameters, one row per
- * knob (K1-K4 turn them directly); the row turned last is inverted. ENV (FX)
+ * knob (K1-K4 turn them directly); the row turned last is inverted. ENV
  * and OCT+ step to the next category, OCT- back. */
 
 static void category(const char *head, const char *group, int gi, int gn, const struct row *r, int icon, uint32_t now)
@@ -415,7 +407,7 @@ static void category(const char *head, const char *group, int gi, int gn, const 
     banner_eyes(bw - 48, 18, 48, 0, now);
     banner_rot(18, 48, bw);
     if (icon >= 0) icon_box(icon, r, now, 190, 18, 46, 30);
-    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_FX ? "FX/OCT: NEXT GROUP" : ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
+    vs_gfx_text(4, 52, gn > 1 ? (ui.view == VIEW_LFO ? "LFO/OCT: OTHER LFO" : "ENV/OCT: NEXT GROUP") : "", INK, 1);
     bold_right(VS_W - 4, 52, "K1-K4 TURN", INK, 1);
     for (int k = 0; k < 4; ++k) {
         int y = 63 + k * 40, on = ui.knob_focus == k;
@@ -456,15 +448,153 @@ static void draw_sound(uint32_t now)
              VS_IS_METAL(ui.track) && (ui.sound_page == 1 || ui.sound_page == 2) ? IK_SHELL - 1 + ui.sound_page : ui.sound_page, now);
 }
 
+/* --- the effects, as in IKLwA: a live picture across the page, and the four
+ * knobs under it --- */
+static int bay(int x, int y) { static const uint8_t b[16] = { 0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5 }; return b[(y & 3) * 4 + (x & 3)]; }
+static void column(int x, int mid, int up, int down, int shade)   /* a bar about mid, its ends dithered */
+{
+    for (int y = mid - up; y <= mid + down; ++y) if (shade > bay(x, y)) vs_gfx_pixel(x, y, INK);
+}
+static void thick(int x0, int y0, int x1, int y1, uint8_t c)
+{
+    vs_gfx_line(x0, y0, x1, y1, c); vs_gfx_line(x0 + 1, y0, x1 + 1, y1, c); vs_gfx_line(x0, y0 + 1, x1, y1 + 1, c);
+}
+/* CHORUS: its voices, as far apart as WIDTH, as heavy as RETURN */
+static void pic_chorus(const int *v, uint32_t now)
+{
+    for (int k = 0; k < 3; ++k)
+        for (int x = 0, ly = 0; x < 224; ++x) {
+            int y = 85 + (k - 1) * v[2] / 9 + (vs_gfx_isin(x * 2 + k * 85 + (int)(now * (unsigned)(v[0] + 8) / 1400u)) * v[1] / 8 + vs_gfx_isin(x * 5 + k * 40) * 3) / 127;
+            for (int i = 0; x && i <= v[3] / 32; ++i) vs_gfx_line(7 + x, ly + i, 8 + x, y + i, INK);
+            ly = y;
+        }
+}
+/* DELAY: what is in the delay line now, running left to right, one side up and
+ * the other down. The posts are where the echoes fall: TIME apart, as tall as
+ * FDBK leaves them, thinner as TONE darkens them, torn by DIRT. */
+static void pic_delay(const int *v)
+{
+    static const uint8_t x12[12] = { 6, 8, 12, 16, 18, 24, 32, 36, 48, 64, 72, 96 };   /* as div_x12 in the engine */
+    int gap = x12[(v[0] * 12) >> 7] * 383 / (vs_state()->mparam[VS_M_TEMPO] | 1);
+    for (int x = 0; x < 224; ++x) {
+        int l = (int)vs_delay_view(0, (unsigned)x * 18u) / 2, r = (int)vs_delay_view(1, (unsigned)x * 18u) / 2;
+        column(8 + x, 86, l > 28 ? 28 : l, r > 28 ? 28 : r, 16);
+    }
+    if (gap > 224) gap = 224;
+    if (gap < 4) gap = 4;
+    for (int x = 0, h = 28 * 256, sh = 16 * 256; x < 224 && h > 256; x += gap) {
+        for (int i = 0; i < 3; ++i) { int t = h / 256 - (int)(vs_gfx_rand() % (unsigned)(1 + v[3] / 12)); if (t > 0) column(8 + x + i, 86, t, t, sh / 256 + 1); }
+        h = h * v[1] / 130; sh = sh * (v[2] + 128) / 256;
+    }
+}
+/* REVERB: a hall, as deep as SIZE. What rings in it now runs away down the
+ * walls, fading sooner with DAMP. GATE's teeth close on it. */
+static void pic_reverb(const int *v)
+{
+    static uint8_t past[32]; static uint32_t at;
+    uint8_t shade[31];
+    int lv = (int)vs_reverb_view() * 256, q = 0, deep = 24 + v[0], ring = -1, last = -9;
+    while ((q + 1) * (q + 1) <= lv) ++q;
+    past[++at & 31u] = (uint8_t)q;
+    for (int k = 0; k <= 30; ++k) {                        /* k: pixels in from the edge */
+        int z = k < 30 ? 480 / (30 - k) - 16 : deep, w = z >= deep ? 99 : z / 16;
+        if (z > deep) z = deep;                            /* the end wall is flat */
+        int line = w != ring && k > last + 2;
+        if (line) last = k;
+        shade[k] = (uint8_t)(line ? 16 : past[(at - (unsigned)z / 5u) & 31u] * (150 - v[1] * z / deep) / 3600);
+        ring = w;
+    }
+    int bite = v[2] ? 18 - v[2] / 9 : 0;
+    for (int y = 56; y <= 116; ++y)
+        for (int x = 8; x < 232; ++x) {
+            int dx = x < 120 ? 119 - x : x - 120, ky = y < 86 ? y - 56 : 116 - y, kx = 30 - (dx * 69 >> 8), t = (x & 15) - 8;
+            int tooth = bite * (8 - (t < 0 ? -t : t)) / 8 - ky;
+            if (tooth > 0 || ((!bite || tooth < -2) && shade[kx < ky ? kx : ky] > bay(x, y))) vs_gfx_pixel(x, y, INK);
+        }
+    for (int i = 0; i < 4; ++i) {                          /* the corners */
+        int sx = i & 1 ? -1 : 1, sy = i & 2 ? -1 : 1, e = 480 / (deep + 16);
+        thick(119 - sx * 111, 86 - sy * 30, 119 - sx * e * 111 / 30, 86 - sy * e, INK);
+    }
+}
+/* M.DIRT: the curve everything goes through, and a wave pushed through it,
+ * as loud as the mix is now; the clean one is dotted */
+static void pic_dirt(uint32_t now)
+{
+    int8_t c[64]; vs_curve_request(-1); (void)vs_curve_read(c);
+    int a = 40 + (int)vs_output_peak() / 3, ly = 0, sum = c[31] + c[32];
+    frame2(8, 56, 60, 61, INK);
+    for (int x = 0; x < 214; ++x) {
+        int in = x < 56 ? (x - 28) * 127 / 28 : vs_gfx_isin((x - 56) * 4 + (int)(now / 12u)) * a / 127, i = 32 + in / 4;
+        int y = 86 - (c[i < 0 ? 0 : i > 63 ? 63 : i] - sum / 2) * 26 / 120, px = x < 56 ? 10 + x : 18 + x;
+        y = y < 58 ? 58 : y > 112 ? 112 : y;
+        if (x && x != 56) thick(px - 1, ly, px, y, INK);
+        if (x >= 56 && !(x & 3)) vs_gfx_pixel(px, 86 - in * 26 / 120, INK);
+        ly = y;
+    }
+}
+/* OUTPUT: how loud it has just been, newest at the right, in BITS' steps, its
+ * edge thinned by TONE. The dotted line is OUT. */
+static void pic_output(const int *v)
+{
+    static uint8_t past[56]; static uint32_t at;
+    past[++at % 56u] = (uint8_t)vs_output_peak();
+    int st = 1 + v[0] / 16;
+    for (int k = 0; k < 56; ++k) {
+        int h = past[(at + 1u + (unsigned)k) % 56u] * 27 / 255 / st * st;
+        for (int x = 0; x < 4 - (v[0] > 0); ++x) { column(8 + k * 4 + x, 86, h, h, 2 + v[1] / 9); column(8 + k * 4 + x, 86, h * 5 / 8, h * 5 / 8, 16); }
+    }
+    dotted(8, 85 - v[3] * 27 / 127, 224); dotted(8, 87 + v[3] * 27 / 127, 224);
+}
+/* SHATTER: eight steps of a held track, by the engine's sums: cut to SIZE,
+ * coarser with CRUSH, slower with DROP, quieter with FADE */
+static void pic_shatter(const int *v, uint32_t now)
+{
+    int g = 28 * 256, rate = 256, sz = v[0] * 4 >> 7;
+    for (int n = 0; n < 8; ++n) {
+        int w = 28 >> (sz ? sz - 1 : n < 2 ? 0 : n < 4 ? 1 : 2), a = v[1] * n >> 3, hold = 1 + (a * a >> 11), h = 0;
+        for (int x = 0; x < 28; ++x) {
+            int i = x % w;
+            if (i % hold == 0) h = g / 256 * (32 - i) / 32 * (40 + (vs_gfx_isin(i * rate * 26 / 256) + 127) / 3) / 124;
+            if (i) column(8 + n * 28 + x, 86, h, h, 16);
+        }
+        rate -= rate * v[2] >> 10; g -= g * v[3] >> 9;
+    }
+    vs_gfx_hline(8, 86, 224, INK);
+    if (ui.shatter) glitch_rows(56, 118, 6, 12);
+    else if (vs_running()) for (int y = 56; y < 118; ++y)   /* a scan over them, a step at a time */
+        for (int x = 0; x < 2; ++x) { uint8_t *p = &vs_fb[y * VS_W + 8 + x + (int)(now / 8u % 222u)]; *p = *p == INK ? BG : INK; }
+}
+
 static void draw_fx(uint32_t now)
 {
-    struct row r[4];
+    top("FX", now);
+    vs_gfx_rect(0, 18, VS_W, 30, INK);
+    vs_gfx_text_bold(6, 22, fx_pages[ui.fx_page], BG, 3);
+    char n[8] = { (char)('1' + ui.fx_page), '/', '0' + N_FX, 0 };
+    bold_right(VS_W - 54, 27, n, BG, 1);
+    banner_eyes(VS_W - 48, 18, 48, 0, now);
+    banner_rot(18, 48, VS_W);
+    int v[4];
     for (int k = 0; k < 4; ++k) {
-        int p = FX_P(k);
-        r[k].name = vs_mparam_name((unsigned)p); vs_mparam_format((unsigned)p, r[k].value);
-        r[k].v = vs_mparam_get((unsigned)p); r[k].max = 127; r[k].locked = 0;
+        int p = FX_P(k), y = 122 + k * 25, on = ui.knob_focus == k;
+        uint8_t c = on ? BG : INK;
+        char kn[3] = { 'K', (char)('1' + k), 0 }, val[8];
+        v[k] = vs_mparam_get((unsigned)p);
+        if (on) vs_gfx_rect(0, y - 1, VS_W, 24, INK); else if (k) dotted(0, y - 2, VS_W);
+        vs_gfx_text(4, y + 6, kn, c, 1);
+        vs_gfx_text_bold(20, y + 3, vs_mparam_name((unsigned)p), c, 2);
+        vs_mparam_format((unsigned)p, val); bold_right(VS_W - 4, y + 3, val, c, 2);
+        vs_gfx_hline(20, y + 21, 216, c); vs_gfx_rect(20, y + 20, v[k] * 216 / 127, 3, c);
     }
-    category("FX", fx_pages[ui.fx_page], ui.fx_page, N_FX, r, IK_CHORUS + ui.fx_page, now);
+    switch (ui.fx_page) {
+    case 0: pic_chorus(v, now); break;
+    case 1: pic_delay(v); break;
+    case 2: pic_reverb(v); break;
+    case 3: pic_dirt(now); break;
+    case 4: pic_output(v); break;
+    default: pic_shatter(v, now); break;
+    }
+    if (ui.fx_page == 0) bottom(now, "FX/OCT: NEXT GROUP"); else if (ui.fx_page == 5) bottom(now, "HOLD FX + A TRACK'S BLACK KEY"); else bottom_mm(now, 0);
 }
 
 static void draw_glo(uint32_t now)
@@ -818,10 +948,6 @@ static int words(const char *say, int y0, int y1, int n, int flip, uint8_t c)
  * flip in underneath like a departures board. */
 /* His other faces: every 11 s one glitches in over the static for a
  * moment, then out again. The hood and the oval stay where they are. */
-static void thick(int x0, int y0, int x1, int y1, uint8_t c)
-{
-    vs_gfx_line(x0, y0, x1, y1, c); vs_gfx_line(x0 + 1, y0, x1 + 1, y1, c); vs_gfx_line(x0, y0 + 1, x1, y1 + 1, c);
-}
 static void fangs(int x0, int x1, int y, int len, int dir)     /* a row of long teeth, down (1) or up (-1) */
 {
     for (int x = x0; x < x1; x += 7)
