@@ -767,13 +767,12 @@ static void cudgel(int t, int x, int off, uint8_t c, uint8_t b, uint32_t now)
     for (int j = 0; j < L; ++j) {
         const int q = j * 32 / L, y = y0 + j, hw = j < 2 ? 5 + j * 2 : half[q];
         if (off) { if (j & 1) { vs_gfx_pixel(cx - hw, y, c); vs_gfx_pixel(cx + hw, y, c); } continue; }
-        vs_gfx_hline(cx - hw, y, 2 * hw + 1, c);
-        if (q > 21 && q < 31) { if ((j & 3) == 3) for (int i = -hw; i <= hw; ++i) vs_gfx_pixel(cx + i, y - (i + hw) / 4, b); continue; }   /* the wrapped grip */
-        if (q >= 31 || !j) continue;
-        const int wave = 200 + vs_gfx_isin((j * 5 + t * 40) & 255) / 14;
-        for (int i = 1 - hw; i < hw; ++i) {      /* the wood: grain, darker to the right */
+        uint8_t *const p = &vs_fb[y * VS_W + cx];          /* written straight in: eight of these are a lot of pixels */
+        const int grip = q > 21, wave = 200 + vs_gfx_isin((j * 5 + t * 40) & 255) / 14;
+        for (int i = -hw; i <= hw; ++i) {        /* the wood: grain, darker to the right; then the wrapped grip */
             const int g = (i * 8 + wave) & 31;
-            if (j < fill ? g < 10 || (i > hw / 3 && ((i + j) & 1)) : g < 5 && i > 0) vs_gfx_pixel(cx + i, y, b);
+            const int dark = grip ? q < 31 && ((j + (i + 4) / 4) & 3) == 3 : j && i > -hw && i < hw && (j < fill ? g < 10 || (i > hw / 3 && ((i + j) & 1)) : g < 5 && i > 0);
+            p[i] = dark ? b : c;
         }
     }
     if (off) { vs_gfx_hline(cx - 5, y0, 11, c); return; }
@@ -788,11 +787,10 @@ static void draw_mixer(uint32_t now)
 {
     const struct vs_state *s = vs_state(); const int sel = ui.track; char b[8];
     top("MIXER  K1 PICK K2 SET", now);
-    vs_gfx_rect(0, 18, VS_W, 30, INK);
+    vs_gfx_rect(0, 18, VS_W, 30, INK);           /* no specks in this one: a still band is a faster screen */
     vs_gfx_text_bold(6, 22, mix_name(sel), BG, 3);
     if (s->mute >> sel & 1) vs_gfx_text_bold(112, 25, "MUTED", BG, 2);
     sint(b, s->param[sel][VS_LEVEL], 1); bold_right(VS_W - 6, 22, b, BG, 3);
-    banner_rot(18, 48, VS_W);
     vs_gfx_rect(0, 49, VS_W, MIX_Y - 48, INK);   /* the dark they stand in, as on HOME */
     vs_gfx_hline(0, 48, VS_W, BG);
     for (int t = 0; t < VS_TRACKS; ++t) {
