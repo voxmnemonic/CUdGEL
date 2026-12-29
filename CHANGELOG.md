@@ -7,10 +7,13 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.8.0
+
 - **The FX pages show what they do:** a big moving picture across each page, as on IKLwA, with the four knobs under it. The delay shows its echoes, the reverb is a hall that darkens as it rings, and M.DIRT draws what it does to a wave.
 - **The Magic Maker is redrawn:** a hood and a face engraved in fine lines, lit from the side. The kick lights him from below and ripples through him, he turns to the light when She Who Weeps talks, and his other faces are redrawn too. His new eyes watch from the sound, effect and CORRUPT pages.
 - **REC now lights like PLAY:** dark until you press it, lit while it is on.
-- When linked to IKLwA, your punch-ins can stay on the drums. The switch is on IKLwA: LINK page, K4.
+- When linked to IKLwA, your punch-ins can stay on the drums. The switch is on IKLwA v1.4.0: LINK page, K4.
+- Projects are saved as in v1.4.0 to v1.7.0, so you can go back and forth.
 
 ## v1.7.0
 
