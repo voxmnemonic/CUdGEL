@@ -239,7 +239,7 @@ IKLwA follows the tempo, start and stop, and changes pattern on the same bar. CU
 
 EDIT + GLO again turns the link off. It's always off when you switch on. While it's on, phones and computers can't find CUdGEL over Bluetooth.
 
-<img src="screens/talk.png" width="240" alt="HOME while linked: the Magic Maker says SISTER. I KNOW YOUR REVERB.">
+<img src="screens/talk.png" width="240" alt="HOME while linked: the Magic Maker says SISTER. WHAT DID THE WORLD BRING?">
 
 Open **HOME** on both and the two characters talk to each other.
 

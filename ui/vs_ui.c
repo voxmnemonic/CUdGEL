@@ -16,7 +16,7 @@ static const char *const sound_pages[N_SOUND] = { "BODY", "SHAPE", "FM", "NOISE"
 static const char *const fx_pages[N_FX] = { "CHORUS", "DELAY", "REVERB", "M.DIRT", "OUTPUT", "SHATTER" };
 #define FX_P(k) (ui.fx_page < 5 ? ui.fx_page * 4 + (k) : VS_M_SHSIZE + (k))   /* the setting K1-K4 turn there */
 
-/* The Magic Maker's lines: all original. Up to three lines of 23 characters. */
+/* The Magic Maker's lines, a keeper of time with dark secrets: all original. Up to three lines of 23 characters. */
 static const char *const usher_lines[] = {
     "THE KICK REMEMBERS\nWHAT THE SNARE FORGOT.",
     "EVERY LOOP IS A DOOR.\nSOME OPEN INWARD.",
@@ -25,15 +25,15 @@ static const char *const usher_lines[] = {
     "I HEARD YOUR HATS\nFROM THE OTHER SIDE\nOF THE CURTAIN.",
     "DISTORTION IS HONESTY,\nTURNED UP.",
     "COUNT TO THIRTY-FOUR.\nTHEN COUNT AGAIN.",
-    "THE MACHINE DREAMS\nIN SQUARE WAVES.",
+    "I BURIED AN HOUR.\nIT STILL TICKS.",
     "SOMETHING IN THE\nREVERB IS LISTENING.",
     "THE FEEDBACK IS HUNGRY.\nDO NOT FEED IT.",
     "THE BASS ALREADY\nKNOWS HOW THIS ENDS.",
     "TURN IT UP UNTIL\nTHE ROOM ANSWERS.",
     "SWING IS A RUMOR THE\nGRID TELLS ABOUT\nITSELF.",
     "EVERY REST IS A HIT\nWAITING ITS TURN.",
-    "THE SIXTEENTH STEP\nIS WHERE THEY KEEP\nTHE SECRETS.",
-    "FOLD IT AGAIN.\nIT LIKES THAT.",
+    "THE SIXTEENTH STEP\nIS WHERE I KEEP\nTHE SECRETS.",
+    "I KNOW WHAT HOUR\nIT REALLY IS.",
     "BITS FALL OFF THE\nSOUND LIKE OLD PAINT.",
     "THE SNARE HAS A\nSECOND SHADOW.",
     "KEEP TIME.\nTIME WILL NOT\nKEEP YOU.",
@@ -41,26 +41,28 @@ static const char *const usher_lines[] = {
     "THE TOM IS LATE\nON PURPOSE.",
 };
 #define N_LINES ((int)(sizeof usher_lines / sizeof usher_lines[0]))
-/* His half of the talk with IKLwA's She Who Weeps, over the link. Line k
+/* The two are equals and fond of each other: he keeps time and secrets, she
+ * makes art of the world's pain. He never hurts her.
+ * His half of the talk with IKLwA's She Who Weeps, over the link. Line k
  * belongs with line k of her talk_lines, in IKLwA's ui/vs_ui.c: change them
  * together. He opens the even ones, she opens the odd ones. At most 38
  * characters, and two lines of 19 on HOME. */
 static const char *const talk_lines[] = {
-    "SISTER. I KNOW YOUR REVERB.",
-    "GOOD. I WAS HITTING IT FOR YOU.",
-    "WHO TAUGHT YOU TO HOLD A NOTE?",
-    "THE DOOR IS THICK. I AM POLITE.",
+    "SISTER. WHAT DID THE WORLD BRING?",
+    "GOOD. I LEFT THEM ON FOR YOU.",
+    "WHAT DO YOU DO WITH THEIR GRIEF?",
+    "AN HOUR I TOOK FROM THE CALENDAR.",
     "I COUNTED TO THIRTY-FOUR.",
-    "YES. IT ASKED FOR A KICK DRUM.",
+    "DOES IT KEEP TIME?",
     "YOUR SILENCE HAS A TAIL ON IT.",
     "THE METRONOME WILL NOT ALLOW IT.",
-    "DUCK.",
-    "THAT ONE IS YOURS. TAKE IT BACK.",
+    "MIDNIGHT IS EARLY TONIGHT.",
+    "IT IS OLDER THAN THE SNARE.",
     "LEND ME YOUR VOICE FOR ONE BAR.",
-    "THEN TURN ME UP.",
+    "THEN SHOW THEM WHAT YOU MADE.",
     "WHOSE HANDS ARE THOSE?",
-    "YOU ARE. YOU WERE AT THE START.",
-    "SING, AND I WILL BREAK IT UP.",
+    "THE START. IT NEVER TOLD ANYONE.",
+    "SING. I WILL HOLD THE CLOCK STILL.",
     "TIME WILL NOT KEEP US.",
 };
 #define N_TALK (sizeof talk_lines / sizeof talk_lines[0])
