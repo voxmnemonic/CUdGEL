@@ -194,9 +194,10 @@ An LFO moves a setting up and down in time with the beat. Every track has two. T
 
 ## Mixer (ARP)
 
-<img src="screens/mixer.png" width="240" alt="The MIXER: a level bar for each of the 8 tracks">
+<img src="screens/mixer.png" width="240" alt="The MIXER: a studded cudgel for each of the 8 tracks, PIPE picked">
 
-Tap **ARP**. **K1** picks a track and **K2** sets its volume.
+Tap **ARP**. **K1** picks a track and **K2** sets its volume, shown at the top. The taller the cudgel, the louder the track. It
+fills up with the track's sound, jumps on every hit, and is only a dotted outline while the track is muted.
 
 ## Corrupt (SCL)
 

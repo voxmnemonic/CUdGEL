@@ -7,6 +7,8 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- **The mixer is a row of cudgels:** one a track, as tall as it is loud. They fill with the sound, jump on every hit, and a muted track is only an outline. The knobs are the same.
+- **The sigil cut into the Magic Maker's face** is now Vox's own.
 - **HOME says AWAITING DESCENT** when the box has been stopped for two minutes, where it used to say Z Z Z.
 
 ## v1.8.0
