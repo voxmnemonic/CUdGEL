@@ -7,7 +7,7 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
-- **Easier to find your way in the dark:** every button is now lit, and the one in use goes dark: the page you are on, PLAY while it runs, REC while it records, EDIT while the keys play notes. The white and black keys light as before.
+- **Easier to find your way in the dark:** every button is now lit, and the one in use goes dark: the page you are on, REC while it records, EDIT while the keys play notes. PLAY is the other way round: dark until you press it, lit while it runs. The white and black keys light as before.
 
 ## v1.6.0
 

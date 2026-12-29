@@ -207,7 +207,7 @@ function frame(){const e=enc.slice();enc=[0,0,0,0,0,0,0];
  if(ex.vsw_slots_dirty())persistSlots();
  const p=ex.vsw_draw(now());img.data.set(new Uint8Array(ex.memory.buffer,p,240*240*4));ctx.putImageData(img,0,0);
  if(++ledTick%3===0){const l=new Uint8Array(ex.memory.buffer,ex.vsw_leds(),41);
-  for(let i=0;i<14;i++)btnEls[i]&&btnEls[i].classList.toggle("lit",!l[i]);
+  for(let i=0;i<14;i++)btnEls[i]&&btnEls[i].classList.toggle("lit",i===12?!!l[i]:!l[i]);
   for(let k=0;k<27;k++)keyEls[k]&&keyEls[k].classList.toggle("lit",!!l[14+k]);}
  requestAnimationFrame(frame);}
 }

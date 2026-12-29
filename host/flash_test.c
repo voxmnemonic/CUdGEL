@@ -260,9 +260,13 @@ int main(void)
     vs_device_midi((const uint8_t[]){0xc0, 0}, 2);
     memset(lamp, 7, sizeof lamp);
     groove_screen_control(); groove_screen_control();
-    {   /* for dark rooms: a button is lit unless it is the active one; the note keys show the steps as they are */
-        uint8_t on[41]; vs_ui_leds(on);
-        for (int i = 0; i < 41; ++i) CHECK(lamp[i] == (i < 14 ? !on[i] : on[i]), "the button lights are not the inverse of what is active"); }
+    {   /* for dark rooms: a button is lit unless it is the active one; PLAY and the note keys light as they are */
+        for (int run = 0; run < 2; ++run) {
+            if (run) { vs_transport(1); vs_render(buf, 128); groove_screen_control(); }
+            uint8_t on[41]; vs_ui_leds(on);
+            CHECK(lamp[VS_B_PLAY] == run, "PLAY is not lit just while it runs");
+            for (int i = 0; i < 41; ++i) CHECK(lamp[i] == (i < 14 && i != VS_B_PLAY ? !on[i] : on[i]), "the button lights are wrong"); }
+        vs_transport(0); }
     printf("flash, project slots + MIDI glue: all checks passed (state %zu bytes, slot %u bytes)\n",
            sizeof(struct vs_state), (unsigned)VS_SLOT_BYTES);
     return 0;

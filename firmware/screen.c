@@ -332,7 +332,7 @@ static void leds_update(void)
     uint8_t want[41];
     vs_ui_leds(want);
     for (unsigned i = 0; i < 41; ++i)
-        if (want[i] != led_shown[i]) { fm1_led_set(i, want[i] ^ (i < 14)); /* buttons: lit unless active */ led_shown[i] = want[i]; }
+        if (want[i] != led_shown[i]) { fm1_led_set(i, want[i] ^ (i < 14 && i != VS_B_PLAY)); /* buttons: lit unless active, but PLAY lit while it runs */ led_shown[i] = want[i]; }
 }
 
 /* ---------------- Health ---------------- */
