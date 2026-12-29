@@ -4,7 +4,7 @@
  *
  * Two colors, flat: black type on red. Each screen shows one thing: the
  * grid shows only the selected track, a sound page one category of four
- * parameters, the mixer only the track K1 picked. Flourishes: the Magic
+ * parameters, the mixer a cudgel a track. Flourishes: the Magic
  * Maker's lines typing out under the grid and the parameters, his figure on
  * HOME, the burning boot title, the transport eye, track names that flare on
  * a hit, Possession's shake and the seam. */
@@ -753,31 +753,52 @@ static void knob_card(uint32_t now)
     int f = v * 188 / max; if (f > 0) vs_gfx_rect(26, y0 + h - 26, f > 188 ? 188 : f, 10, BG);
 }
 
-/* --- BASS (SCL tap) and MIXER (ARP tap): K1 picks the track, K2 sets it --- */
-static void draw_faders(uint32_t now, int mix)
+/* --- MIXER (ARP tap): K1 picks the track, K2 sets it. A cudgel a track, as
+ * tall as the level: the sound fills it from the grip up, a hit jars it, a
+ * mute leaves only its outline. c on b: the colors, swapped where K1 is. --- */
+#define MIX_W (VS_W / VS_TRACKS)
+#define MIX_Y 205                                /* the ground they stand on */
+static const char *mix_name(int t) { return vs_track_name((unsigned)t); }
+static void cudgel(int t, int x, int off, uint8_t c, uint8_t b, uint32_t now)
 {
-    struct vs_state *s = vs_state();
-    top(mix ? "MIXER  LEVELS" : "BASS  LOW END", now);
-    vs_gfx_text(4, 21, "K1 PICK TRACK", INK, 1);
-    vs_gfx_text(VS_W - 4 - vs_gfx_text_width(mix ? "K2 LEVEL" : "K2 BASS", 1), 21, mix ? "K2 LEVEL" : "K2 BASS", INK, 1);
-    for (int t = 0; t < VS_TRACKS; ++t) {
-        int y = 33 + t * 23, sel = t == ui.track;
-        int v = mix ? s->param[t][VS_LEVEL] : s->bass[t];
-        uint8_t c = sel ? BG : INK;
-        if (sel) vs_gfx_rect(0, y, VS_W, 22, INK);
-        vs_gfx_text_bold(4, y + 4, vs_track_name((unsigned)t), c, 2);
-        char b[8];
-        if (mix) vs_param_format((unsigned)t, VS_LEVEL, b);
-        else {   /* low-shelf gain 1 + v^2/5376, shown in whole dB */
-            static const uint16_t db[13] = { 100, 112, 126, 141, 158, 178, 200, 224, 251, 282, 316, 355, 398 };
-            int g = 100 + v * v * 100 / 5376, d = 0;
-            while (d < 12 && g >= (db[d] + db[d + 1]) / 2) ++d;
-            b[0] = '+'; sint(b + 1, d, 1);
+    static const uint8_t half[33] = { 5, 8, 10, 11, 11, 11, 11, 11, 11, 10, 10, 10, 9, 9, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 6, 6 };
+    const int L = 46 + vs_state()->param[t][VS_LEVEL] * 88 / 127, y0 = MIX_Y - 3 - L, hit = !off && hit_flash(t, now);
+    const int fill = L - (int)vs_track_activity((unsigned)t) * L / 255, cx = x + MIX_W / 2 + (hit ? ((now / 33u) & 1u ? 1 : -1) : 0);
+    for (int j = 0; j < L; ++j) {
+        const int q = j * 32 / L, y = y0 + j, hw = j < 2 ? 5 + j * 2 : half[q];
+        if (off) { if (j & 1) { vs_gfx_pixel(cx - hw, y, c); vs_gfx_pixel(cx + hw, y, c); } continue; }
+        uint8_t *const p = &vs_fb[y * VS_W + cx];          /* written straight in: eight of these are a lot of pixels */
+        const int grip = q > 21, wave = 200 + vs_gfx_isin((j * 5 + t * 40) & 255) / 14;
+        for (int i = -hw; i <= hw; ++i) {        /* the wood: grain, darker to the right; then the wrapped grip */
+            const int g = (i * 8 + wave) & 31;
+            const int dark = grip ? q < 31 && ((j + (i + 4) / 4) & 3) == 3 : j && i > -hw && i < hw && (j < fill ? g < 10 || (i > hw / 3 && ((i + j) & 1)) : g < 5 && i > 0);
+            p[i] = dark ? b : c;
         }
-        bold_right(VS_W - 4, y + 4, b, c, 2);
-        vs_gfx_frame(62, y + 5, 124, 10, c);
-        int f = v * 124 / 127; if (f > 0) vs_gfx_rect(62, y + 5, f, 10, c);
-        if (mix && hit_flash(t, now)) vs_gfx_rect(57, y + 5, 2, 10, c);          /* a tick on each hit */
+    }
+    if (off) { vs_gfx_hline(cx - 5, y0, 11, c); return; }
+    for (int r = 3; r < 16; r += 4) {            /* iron: studs across, spikes at the sides */
+        const int hw = half[r], y = y0 + L * r / 32;
+        for (int i = r & 4 ? -5 : 0; i <= 5; i += 10) { vs_gfx_rect(cx + i - 2, y - 2, 5, 5, b); vs_gfx_rect(cx + i - 1, y - 1, 3, 3, c); }
+        for (int k = 0; k < 2; ++k) { vs_gfx_vline(cx - hw - 1 - k, y - 1 + k, 3 - 2 * k, c); vs_gfx_vline(cx + hw + 1 + k, y - 1 + k, 3 - 2 * k, c); }
+    }
+    if (hit) for (int i = -2; i <= 2; ++i) { const int k = i < 0 ? -i : i; vs_gfx_line(cx + i * 4, y0 - 4 + k, cx + i * 6, y0 - 11 + 2 * k, c); }   /* the blow */
+}
+static void draw_mixer(uint32_t now)
+{
+    const struct vs_state *s = vs_state(); const int sel = ui.track; char b[8];
+    top("MIXER  K1 PICK K2 SET", now);
+    vs_gfx_rect(0, 18, VS_W, 30, INK);           /* no specks in this one: a still band is a faster screen */
+    vs_gfx_text_bold(6, 22, mix_name(sel), BG, 3);
+    if (s->mute >> sel & 1) vs_gfx_text_bold(112, 25, "MUTED", BG, 2);
+    sint(b, s->param[sel][VS_LEVEL], 1); bold_right(VS_W - 6, 22, b, BG, 3);
+    vs_gfx_rect(0, 49, VS_W, MIX_Y - 48, INK);   /* the dark they stand in, as on HOME */
+    vs_gfx_hline(0, 48, VS_W, BG);
+    for (int t = 0; t < VS_TRACKS; ++t) {
+        const int x = t * MIX_W, on = t == sel, off = s->mute >> t & 1;
+        if (on) vs_gfx_rect(x, 49, MIX_W, MIX_Y - 48, BG);
+        cudgel(t, x, off, on ? INK : BG, on ? BG : INK, now);
+        if (on) vs_gfx_rect(x, MIX_Y + 1, MIX_W, 18, INK);
+        vs_gfx_text(x + (MIX_W + 1 - vs_gfx_text_width(mix_name(t), 1)) / 2, MIX_Y + 7, mix_name(t), on ? BG : INK, 1);
     }
     bottom_mm(now, 0);
 }
@@ -904,7 +925,7 @@ static const char *home_line(uint32_t now)
     if (ui.loaded_at && now - ui.loaded_at < 4000u) return "IT REMEMBERS YOU.";
     if (vs_state()->current == 12) return "NOT THIS ONE.";
     if (vs_state()->mparam[VS_M_TEMPO] == 66) return "THE ROOM HAS CHANGED.";
-    if (asleep(now)) return "Z Z Z";
+    if (asleep(now)) return "AWAITING DESCENT";
     if (his_talk()) return his_talk();
     return usher_lines[(now / 4500u * 7u) % (unsigned)N_LINES];
 }
@@ -1013,6 +1034,19 @@ static void fangs(int x0, int x1, int y, int len, int dir)     /* a row of long 
     for (int x = x0; x < x1; x += 7)
         for (int k = 0; k < len; ++k) { int w = 3 - k * 4 / len; if (w >= 0) vs_gfx_rect(x + 3 - w, y + dir * k, 2 * w + 1, 1, BG); }
 }
+/* Vox's sigil, h tall, in a pen w wide: six strokes, each a bend through three points, and the ring.
+ * The same drawing as IKLwA's: from the 612 by 312 original, measured from the staff and its top. */
+static void sigil(int cx, int y0, int h, int w, uint8_t c)
+{
+    static const int16_t S[6][6] = {
+        { 0, 0, 0, 306, 0, 612 }, { -49, 42, 0, 71, 49, 43 }, { -166, 142, -8, 210, 145, 158 }, { -166, 142, -41, 272, 115, 346 }, { -118, 304, 0, 246, 114, 304 }, { 115, 346, 24, 476, 0, 612 } };
+    for (int i = 0; i < 6 * 129 + 128; ++i) {
+        const int k = i / 129, t = i % 129, u = 128 - t; int x, y;
+        if (k < 6) { const int16_t *s = S[k]; x = (s[0] * u * u + 2 * s[2] * u * t + s[4] * t * t) / 1024; y = (s[1] * u * u + 2 * s[3] * u * t + s[5] * t * t) / 1024; }
+        else { x = -49 * 16 + vs_gfx_isin(t * 2 + 64) * 33 / 8; y = 380 * 16 + vs_gfx_isin(t * 2) * 29 / 8; }
+        vs_gfx_rect(cx + (x * h + 4896 + 612 * 160) / 9792 - 10 - w / 2, y0 + (y * h + 4896) / 9792 - w / 2, w, w, c);
+    }
+}
 /* His other faces: every 11 s one glitches in for a moment, then out again. */
 enum { F_NONE = -1, F_MAW, F_WHITE, F_SIGIL, F_EYES };
 static void other_face(int form, int cx, int fy, uint32_t now)
@@ -1024,16 +1058,8 @@ static void other_face(int form, int cx, int fy, uint32_t now)
         for (int e = -1; e <= 1; e += 2) eye(cx + e * 15, fy - 6, 10, 3, 0, e);
     } else if (form == F_WHITE)            /* the one time the red breaks: white light, and two holes in it */
         for (int e = -1; e <= 1; e += 2) oval(cx + e * 15, fy - 6, 12, 7, INK);
-    else if (form == F_SIGIL) {            /* cut into him: the chalice, the staff, the cross */
-        static const int8_t cut[13][4] = {
-            { -28, 0, 28, 0 }, { -28, 0, 0, 32 }, { 28, 0, 0, 32 }, { -28, 0, -32, -6 }, { 28, 0, 32, -6 }, { 0, 32, 0, 92 },
-            { -18, 42, 18, 70 }, { 18, 42, -18, 70 }, { -25, 80, 25, 80 }, { -25, 80, -25, 72 }, { 25, 80, 25, 72 }, { -10, 92, 0, 82 }, { 10, 92, 0, 82 } };
-        for (int k = 0; k < 2; ++k)        /* a wide black groove, then the line in it */
-            for (int i = 0; i < 13 * 36; ++i) {
-                const int8_t *s = cut[i / 36]; const int dx = i % 6 - 2, dy = i / 6 % 6 - 2;
-                if (k && (dx < 0 || dx > 2 || dy < 0 || dy > 1)) continue;
-                vs_gfx_line(cx + s[0] + dx, fy - 32 + s[1] + dy, cx + s[2] + dx, fy - 32 + s[3] + dy, k ? BG : INK);
-            }
+    else if (form == F_SIGIL) {            /* Vox's sigil, cut into him: a wide black groove, then the line in it */
+        sigil(cx, fy - 42, 112, 11, INK); sigil(cx, fy - 42, 112, 3, BG);
     } else {                               /* every part of him looking */
         static const int8_t at[8][2] = { { -15, -8 }, { 15, -8 }, { 0, -30 }, { -23, 12 }, { 23, 12 }, { 0, 12 }, { -12, 31 }, { 12, 31 } };
         for (int i = 0; i < 8; ++i)
@@ -1314,7 +1340,7 @@ void vs_ui_draw(uint32_t now)
     case VIEW_FX: draw_fx(now); break;
     case VIEW_FILE: draw_files(now); break;
     case VIEW_BASS: draw_corrupt(now); break;
-    case VIEW_MIX: draw_faders(now, 1); break;
+    case VIEW_MIX: draw_mixer(now); break;
     case VIEW_LFO: draw_lfo(now); break;
     case VIEW_SONG: draw_song(now); break;
     case VIEW_USHER: draw_home(now); break;
