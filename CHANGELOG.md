@@ -7,8 +7,11 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.9.1
+
 - **The Magic Maker has a new story:** he is a keeper of time with dark secrets. His talk with IKLwA's She Who Weeps is rewritten, and so are
   a few of his own lines. Update both boxes together, or their answers won't match.
+- Nothing sounds different. Projects are saved as in v1.4.0 to v1.9.0, so you can go back and forth.
 
 ## v1.9.0
 
