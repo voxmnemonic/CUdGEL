@@ -25,15 +25,30 @@ static void tap(int b) { in.buttons |= 1u << b; step(); in.buttons &= ~(1u << b)
 static void key(uint8_t k) { in.keys |= 1u << k; step(); in.keys &= ~(1u << k); step(); }
 static void hold_for(unsigned ms) { for (unsigned t = 0; t < ms; t += 30) step(); }   /* keep reading the panel */
 static void knob(int k, int d) { in.enc[2 + k] = (int16_t)d; step(); }
-static void shot(const char *name)
+static void save(const char *name)
 {
-    vs_ui_draw(now);
     char path[128]; snprintf(path, sizeof path, "build/doc_%s.rgba", name);
     FILE *f = fopen(path, "wb");
     if (!f) { perror(path); return; }
     uint8_t row[VS_W * 4];
     for (int y = 0; y < VS_H; ++y) { vs_gfx_row_rgba(y, row); fwrite(row, 1, sizeof row, f); }
     fclose(f);
+}
+
+static void shot(const char *name) { vs_ui_draw(now); save(name); }
+/* The firmware hub's card, over the HOME page just drawn: the Magic Maker, the
+ * name, and who he plays with. IKLwA's tool draws hers with the same layout. */
+static void card(void)
+{
+    const char *with = "PLAYS WITH IKL";
+    static const uint8_t w[5] = { 0x3C, 0x40, 0x30, 0x40, 0x3C };   /* its small w, which this font leaves out */
+    vs_gfx_rect(0, 160, VS_W, 80, C_BLACK);
+    vs_gfx_rect(0, 162, VS_W, 48, C_RED);
+    vs_gfx_text_bold((VS_W - vs_gfx_text_bold_width("CUdGEL", 5)) / 2, 169, "CUdGEL", C_BLACK, 5);
+    int x = vs_gfx_text((VS_W - 16 * 12) / 2, 219, with, C_RED, 2);
+    for (int i = 0; i < 5; ++i) for (int b = 0; b < 7; ++b) if (w[i] >> b & 1) vs_gfx_rect(x + i * 2, 219 + b * 2, 2, 2, C_RED);
+    vs_gfx_text(x + 12, 219, "A", C_RED, 2);
+    save("card");
 }
 
 static struct vs_state slot[VS_SLOTS]; static int used[VS_SLOTS];
@@ -93,7 +108,7 @@ int main(void)
     key(black_keys[10]); key(white_keys[4]); key(white_keys[12]);          /* RUPTURE */
     key(black_keys[9]); tick_ms(1500); shot("punch");
     tap(VS_B_SEQ);
-    tap(VS_B_HOME); tick_ms(2000); while (now % 13000u > 6000u) tick_ms(90); shot("home");
+    tap(VS_B_HOME); tick_ms(2000); while (now % 13000u > 6000u) tick_ms(90); shot("home"); card();
     in.buttons |= 1u << VS_B_EDIT; step(); tap(VS_B_GLO);           /* EDIT + GLO: the link */
     in.buttons &= ~(1u << VS_B_EDIT); step();
     tap(VS_B_GLO); tick_ms(2000); shot("link");

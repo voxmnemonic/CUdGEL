@@ -21,7 +21,7 @@ docs/       HOW-TO-PLAY.md       the player's guide
             INSTALL.md           flashing with M-Flasher
 VERSION                          the version number, set only here
 CHANGELOG.md                     player-facing changes, used as release notes
-fmhub.json                       the listing for the FM-1 firmware hub
+fmhub.json                       the listing for the FM-1 firmware hub; its picture is docs/hub-card.png, from tools/doc_screens.sh
 ```
 
 ## CI (`.github/workflows/build.yml`)
