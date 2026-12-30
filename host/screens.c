@@ -41,6 +41,18 @@ static int fake_slot_info(unsigned i, char name[13])
     name[12] = 0; return 1;
 }
 
+/* a name of two words, not one the list has */
+static int named(void)
+{
+    const char *n = vs_state()->name; int gap = 0, i = 0;
+    while (i < 12 && n[i] >= 'A') ++i;
+    if (i < 3 || i > 5 || n[i] != ' ') return 0;
+    for (gap = i++; i < 12 && n[i] >= 'A'; ++i) { }
+    if (i - gap < 5) return 0;
+    for (; i < 12; ++i) if (n[i] != ' ') return 0;
+    for (i = 0; i < VS_SLOTS; ++i) if (fake_used[i] && !memcmp(fake_slot[i].name, n, 12)) return 0;
+    return 1;
+}
 static int link_on; static int fake_link(int go) { link_on ^= go; return link_on * 2; }
 
 int main(void)
@@ -242,7 +254,7 @@ int main(void)
     {   int hits = 0;
         for (int q = 0; q < VS_PATTERNS; ++q) for (int t = 0; t < VS_TRACKS; ++t) for (int i = 0; i < VS_MAX_STEPS; ++i)
             hits += vs_state()->pattern[q].steps[t][i] & VS_STEP_ON;
-        if (hits || vs_state()->name[0] != 'N' || vs_state()->song_len) { printf("FAIL: NEW PROJECT (%d hits)\n", hits); return 1; } }
+        if (hits || !named() || vs_state()->song_len) { printf("FAIL: NEW PROJECT (%d hits)\n", hits); return 1; } }
     {   /* ...with the tame kit: no FX sends, no ducking, no crush, no master dirt */
         struct vs_state *st = vs_state();
         for (int t = 0; t < VS_TRACKS; ++t)
@@ -268,6 +280,9 @@ int main(void)
     /* the stock projects: whole, first in the list, not cleared, and a save on one goes to the first empty slot, and asks */
     memset(fake_used, 0, sizeof fake_used); fake_used[0] = fake_used[11] = 1; fake_slot[11] = fake_slot[0];
     vs_state()->slot = 0xff; press_button(VS_B_SEQ); press_button(VS_B_SAVE);
+    /* FILES opens where it was left: back to the first one */
+    for (int i = 0; i < VS_SLOTS + VS_STOCKS && memcmp(vs_state()->name, vs_stock_name(0), VS_NAME_LEN); ++i) { in.enc[2] = -1; step(); in.keys = 1u << 0; step(); in.keys = 0; step(); }
+    vs_state()->slot = 0xff;
     for (unsigned i = 0; i < VS_STOCKS; ++i) {
         struct vs_state *st = vs_state();
         in.keys = 1u << 0; step(); in.keys = 0; step();
@@ -310,5 +325,22 @@ int main(void)
             *vs_state() = keep; vs_engine_apply_all(); tick_ms(900); dump(nm[pg]);
         }
     }
+    /* EDIT + SAVE twice, anywhere: a new project with a name; SAVE twice puts it in the first empty slot */
+    {   struct vs_state *st = vs_state(); int vox = 0, other = 0; char was[12];
+        memset(fake_used, 0, sizeof fake_used);
+        for (int n = 0; n < 200; ++n) {
+            tick_ms(37 + n % 91); press_button(n & 1 ? VS_B_HOME : VS_B_ENV); st->pattern[0].steps[0][0] = VS_STEP_ON; memcpy(was, st->name, 12);
+            in.buttons = 1u << VS_B_EDIT; step(); in.buttons |= 1u << VS_B_SAVE; step(); in.buttons = 1u << VS_B_EDIT; step();
+            if (!st->pattern[0].steps[0][0] || memcmp(was, st->name, 12)) { printf("FAIL: EDIT + SAVE did not ask\n"); return 1; }
+            in.buttons |= 1u << VS_B_SAVE; step(); in.buttons = 0; step();
+            if (st->pattern[0].steps[0][0] || !named() || st->slot != 0xff) { printf("FAIL: EDIT + SAVE twice: %.12s\n", st->name); return 1; }
+            if (memcmp(st->name, "VOX ", 4)) ++other; else ++vox;
+            if (n == 0) dump("new_project");
+            if (n < VS_SLOTS) { press_button(VS_B_SAVE); press_button(VS_B_SAVE); if (!fake_used[n] || st->slot != n) { printf("FAIL: SAVE twice did not save new project %d\n", n + 1); return 1; } }
+        }
+        press_button(VS_B_SAVE); memcpy(was, fake_slot[VS_SLOTS - 1].name, 12); press_button(VS_B_SAVE);
+        if (memcmp(was, fake_slot[VS_SLOTS - 1].name, 12)) { printf("FAIL: every slot full: saved over one without asking\n"); return 1; }
+        printf("new project names: %d with VOX, %d without; the last %.12s\n", vox, other, st->name);
+        if (vox < 20 || other < 100) { printf("FAIL: the names do not vary\n"); return 1; } }
     return 0;
 }

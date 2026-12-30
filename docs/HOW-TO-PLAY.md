@@ -2,7 +2,7 @@
 
 CUdGEL turns the M-VAVE FM-1 into an 8-track industrial drum machine. New here? Do the first five minutes, then come back for the rest when you need it. Not installed yet? Start with the [install guide](INSTALL.md).
 
-This guide covers **v1.9.1**. The version is on the startup screen.
+This guide covers **v1.9.2**. The version is on the startup screen.
 
 **Start here:** [First five minutes](#first-five-minutes) · [Controls](#the-controls) · [Make a beat](#make-a-beat) · [Save](#save-your-work) · [Tips](#tips)
 
@@ -20,11 +20,11 @@ This guide covers **v1.9.1**. The version is on the startup screen.
 
 Now make your own:
 
-1. Tap **SAVE**, then press **white key 4** twice. You get an empty project with a clean kit.
-2. Tap **SEQ** to go to the grid, and press **PLAY**.
+1. Hold **EDIT** and press **SAVE** twice. You get an empty project with a clean kit and a name of its own, open on the grid.
+2. Press **PLAY**.
 3. Tap white keys to place kicks. Try 1, 5, 9 and 13.
 4. Tap **black key 2** for the snare and place it on 5 and 13.
-5. To keep it, tap **SAVE**, turn **K1** to an empty slot and press **white key 2**.
+5. To keep it, tap **SAVE** twice. It goes to your first empty slot.
 
 ## The controls
 
@@ -79,6 +79,10 @@ Tap **SAVE** to open Files: the stock projects, **S1** to **S3**, then your 16 p
 - **K1** picks a slot. **K3** moves along the name and **K4** changes the letter.
 - **White key 1** loads, **2** saves, **3** clears the slot and **4** starts a new project.
 - If the screen asks, press the same key again to confirm.
+
+**A fresh project, fast:** on any page, hold **EDIT** and press **SAVE** twice. The music stops, the grid is empty, and the project gets
+a random name, like VOX LITANY or ASHEN PSALM. When you want to keep it, tap **SAVE** twice: it goes to your first empty slot. For
+another name before you've played anything, make another new project. You can still change the letters with K3 and K4.
 
 Loading or starting a project replaces the one you're working on. The project you last saved or loaded opens the next time you switch on.
 
@@ -175,7 +179,7 @@ The punch-in lane plays SWARM, RELAPSE and RUPTURE for you. It's one bar long an
 A project has 16 patterns. Each has its own steps, sounds, effects and mix. Tempo, swing, key, scale and mutes are the same in all of them.
 
 - **Change pattern:** hold **HOME** and tap a white key.
-- **Copy the pattern to the next one:** hold **EDIT** and press **OCT+**. This replaces the next pattern without asking.
+- **Copy the pattern to the next one:** hold **EDIT** and press **OCT+**. This replaces the next pattern without asking. Pattern 16 has no next one.
 
 <img src="screens/global.png" width="240" alt="The GLOBAL page: TEMPO, SWING, LENGTH, PATTERN"> <img src="screens/song.png" width="240" alt="The SONG page: a list of patterns and how many bars each plays">
 
@@ -262,6 +266,7 @@ Open **HOME** on both and the two characters talk to each other.
 | **EDIT** | OCT− twice | Clears the track |
 | **EDIT** | OCT+ | Copies the pattern to the next slot |
 | **EDIT** | SEQ twice | Clears the whole pattern |
+| **EDIT** | SAVE twice | Starts a new project with a random name |
 | **EDIT** | GLO | Turns the link to a second FM-1 on or off |
 
 | Tap | Opens | Tap again |

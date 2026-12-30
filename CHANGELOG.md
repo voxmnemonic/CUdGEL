@@ -7,6 +7,21 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+## v1.9.2
+
+- **A fresh project in two presses:** hold EDIT and press SAVE twice, on any page. It opens on an empty grid with a random brooding name,
+  like VOX LITANY. Tap SAVE twice to keep it in your first empty slot. NEW on the FILES page names it too.
+- **Heavy moments click less:** with POSSESSED or several punch-ins held, short pieces of sound could be thrown away although they were
+  ready in time.
+- **A power cut while you save can't lose a project any more.** Before, one at the wrong moment could take the slot's old project and the
+  new one with it.
+- **Fixed: a project that would not load again.** With a long song open, loading another project and adding a song entry could spoil
+  the new project's save.
+- **Loading a project ends SOLO.** The last project's mutes no longer come back with it.
+- **A pattern change under your fingers is safe:** a step you hold, or CORRUPT's undo, no longer changes the pattern that comes in.
+- **EDIT + OCT+ on pattern 16** says LAST PATTERN. It used to copy over pattern 1.
+- Projects are saved as in v1.4.0 to v1.9.1, so you can go back and forth.
+
 ## v1.9.1
 
 - **The Magic Maker has a new story:** he is a keeper of time with dark secrets. His talk with IKLwA's She Who Weeps is rewritten, and so are

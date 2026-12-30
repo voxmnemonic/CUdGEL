@@ -21,9 +21,10 @@ static void ms(int n)                                    /* a control loop every
 static void tap(int x) { in.buttons = 1u << x; ms(27); in.buttons = 0; ms(27); }
 static void pick(unsigned q) { vs_pattern_select(q); ms(30); }
 static int32_t level(int v) { return v * v * 1040; }
+static int saved(void) { return 0; }
 int main(void)
 {
-    vs_engine_init(); vs_engine_new_project(); vs_engine_apply_all(); vs_ui_init(0); ms(30); tap(VS_B_SEQ);
+    vs_engine_init(); vs_engine_new_project(); vs_engine_apply_all(); static const struct vs_ui_hooks hooks = { .save = saved }; vs_ui_init(&hooks); ms(30); tap(VS_B_SEQ);
     /* stopped: three patterns, three sounds */
     static const uint8_t lev[3] = { 20, 60, 110 }, size[3] = { 10, 60, 100 };
     for (unsigned q = 0; q < 3; ++q) {
@@ -92,6 +93,29 @@ int main(void)
     vs_param_set(0, VS_LEVEL, 33); vs_mparam_set(VS_M_SHCRUSH, 99); in.buttons = 1u << VS_B_EDIT; ms(27); in.buttons |= 1u << VS_B_OCT_UP; ms(27); in.buttons = 0; ms(27);
     CHECK(st.shatter[2][1] == 99 && st.shatter[1][1] == 99 && st.shatter[3][1] != 99, "SHATTER is not the pattern's own, or was not copied");
     CHECK(st.kit[2].param[0][VS_LEVEL] == 33 && st.kit[3].param[0][VS_LEVEL] != 33, "the copy left the sound behind");
+    /* the hands of the last pattern: a step held, CORRUPT's undo, and a copy from the last one */
+    vs_engine_new_project(); vs_engine_apply_all(); ms(30); pick(0); if (vs_running()) { vs_transport(0); ms(30); }
+    tap(VS_B_GLO); tap(VS_B_SEQ);
+    st.pattern[0].steps[0][0] = st.pattern[1].steps[0][0] = VS_STEP_ON;
+    in.keys = 1u; ms(27); pick(1); in.keys = 0; ms(27);
+    CHECK(st.pattern[1].steps[0][0] & VS_STEP_ON, "a step held over the change is gone from the next pattern");
+    memset(st.pattern[1].steps[0], 0x11, 16);
+    pick(0); tap(VS_B_SCL); in.keys = 1u << 2; ms(27); in.keys = 0; ms(27); pick(1); in.keys = 1u << 2; ms(27); in.keys = 0; ms(27);
+    int kept = 0; for (int i = 0; i < 16; ++i) kept += st.pattern[1].steps[0][i] == 0x11;
+    CHECK(kept >= 8, "CORRUPT put one pattern's steps into another");
+    pick(15); st.pattern[0].steps[0][5] = 0x51; in.buttons = 1u << VS_B_EDIT; ms(27); in.buttons |= 1u << VS_B_OCT_UP; ms(27); in.buttons = 0; ms(27);
+    CHECK(st.pattern[0].steps[0][5] == 0x51, "a copy from pattern 16 went over pattern 1");
+    /* another project: SOLO and the song's cursor are not carried into it */
+    pick(0); st.mute = 2; in.buttons = 1u << VS_B_ARP; ms(27); in.keys = 1u << 1; ms(27); in.keys = in.buttons = 0; ms(27);
+    st.song_len = 20; for (int i = 0; i < 20; ++i) st.song[i] = (struct vs_song_step){ 0, 1 };
+    tap(VS_B_GLO); tap(VS_B_GLO); in.enc[2] = 1; for (int i = 0; i < 12; ++i) { in.enc[2] = 1; ms(9); }
+    tap(VS_B_SAVE); in.keys = 1; ms(27); in.keys = 0; ms(27);        /* a stock project */
+    const uint8_t mute = st.mute; st.song_len = 2; memset(st.song + 2, 0, sizeof st.song - 2 * sizeof st.song[0]);
+    CHECK(!mute, "the stock project came in muted");
+    tap(VS_B_GLO); tap(VS_B_GLO); in.keys = 1; ms(27); in.keys = 0; ms(27);
+    CHECK(st.song_len == 3 && vs_state_valid(&st), "a song entry added after a load spoils the project: it could be saved but never loaded");
+    in.buttons = 1u << VS_B_ARP; ms(27); in.keys = 1u << 1; ms(27); in.keys = 0; ms(27); in.keys = 1u << 1; ms(27); in.keys = in.buttons = 0; ms(27);
+    CHECK(!st.mute, "SOLO off brought back the last project's mutes");
     if (fails) { printf("%d failed\n", fails); return 1; }
     puts("pattern sounds: all checks passed"); return 0;
 }
