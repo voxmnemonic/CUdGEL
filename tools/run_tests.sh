@@ -44,6 +44,10 @@ gcc $SAN -DFM1_HOST_TEST -Wno-unused-function -I$T/sdk/include -I$T/app/synth -I
 ./build/flash_test
 gcc $SAN -DFM1_HOST_TEST -I$T/sdk/include -Ihost -o build/link_test host/link_test.c engine/vs_engine.c -lm
 ./build/link_test
+# Hours of careless hands, MIDI, saves and power cuts (each seed another night)
+gcc $SAN -O2 -DFM1_HOST_TEST -Wno-unused-function -I$T/sdk/include -I$T/app/synth -I$T/sdk/config \
+    -I$T/app -I$T/app/board -Ihost -o build/stress_test host/stress_test.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx.c -lm
+./build/stress_test 1 6 & one=$!; ./build/stress_test 2 6 & two=$!; ./build/stress_test 3 6; wait $one; wait $two
 # Device sources against the SDK headers (syntax/type only; the real compiler is JieLi's)
 RD=$(clang -print-resource-dir)/include
 for f in app/screen.c app/velvet/vs_engine.c app/velvet/vs_gfx.c app/board/audio.c app/midi_router.c app/project.c; do

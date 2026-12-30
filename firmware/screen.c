@@ -151,11 +151,11 @@ static int project_save(unsigned slot)
 {
     if (slot >= VS_SLOTS) return -1;
     vs_state()->slot = (uint8_t)slot;
-    save_copy();
+    int r = storage_save();                    /* the working copy first: a power cut while the slot is written loses nothing */
+    if (r) return r;
     vs_flash_busy(1);
-    int r = storage_write(VS_PROJ_BASE + slot * VS_SLOT_BYTES, VS_PMAGIC, 0);
+    r = storage_write(VS_PROJ_BASE + slot * VS_SLOT_BYTES, VS_PMAGIC, 0);
     vs_flash_busy(0);
-    if (r == 0) r = storage_save();            /* working copy: boot comes back here */
     return r;
 }
 

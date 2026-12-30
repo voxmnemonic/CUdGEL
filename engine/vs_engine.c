@@ -997,7 +997,7 @@ VS_CTRL void vs_engine_load_stock(unsigned n)
     kit_get(0);
 }
 
-/* NEW PROJECT: a tame kit to start from (the demo's sounds with the dirt,
+/* NEW PROJECT (the panel names it): a tame kit to start from (the demo's sounds with the dirt,
  * crush and sends taken out), nothing in any pattern, no song.
  * Each entry: the tracks it sets (a bit each), the parameter, the value. */
 static const uint8_t tame_kit[][3] = {
@@ -1013,7 +1013,6 @@ VS_CTRL void vs_engine_new_project(void)
     for (unsigned i = 0; i < sizeof tame_kit / sizeof tame_kit[0]; ++i)
         for (unsigned t = 0; t < VS_TRACKS; ++t)
             if (tame_kit[i][0] >> t & 1u) st.param[t][tame_kit[i][1]] = tame_kit[i][2];
-    set_title("NEW FLESH   ");
     kit_all(&st);
 }
 

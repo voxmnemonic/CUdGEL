@@ -89,7 +89,7 @@ static struct {
     uint32_t edit_at; uint8_t edit_used, keys;          /* a tap of EDIT = KEYS mode */
     /* CORRUPT (the SCL page). One undo: the track as it was before
      * the last key's mutation; that key again restores it. */
-    uint8_t cr_amount, cr_mode, cr_track, cr_len; int8_t cr_key;
+    uint8_t cr_amount, cr_mode, cr_track, pat_seen; int8_t cr_key;
     uint8_t cr_undo[VS_MAX_STEPS]; uint32_t cr_at, cr_rng;
     /* a held step key: K1-K4 set its note; released untouched, an on step turns off */
     int hold_key, hold_step, hold_track; uint8_t hold_was_on, hold_edit;
@@ -293,6 +293,9 @@ static void song_action(int key, uint32_t now)
 /* ---------------- FILES page ---------------- */
 static const char name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-#";
 
+/* Another project is in: what the panel knew about the last one is gone */
+static void fresh_project(void) { ui.solo = 0; ui.cr_key = -1; ui.song_cur = 0; }
+
 static void files_refresh(void)
 {
     for (unsigned i = 0; i < FILE_ROWS; ++i) {
@@ -328,6 +331,57 @@ static int confirmed(int key, uint32_t now, const char *ask)
     return 0;
 }
 
+static unsigned cr_rand(void) { uint32_t x = ui.cr_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; ui.cr_rng = x; return x >> 8; }
+
+/* A new project's name: two words of his: hours, secrets and rites. One in four or so
+ * is a VOX. Not one that is in the list already, if a few tries find another. */
+static void name_brood(uint32_t now)
+{
+    static const char first[16][5] = {
+        "VOX  ", "ASHEN", "BLACK", "BLEAK", "DREAD", "DUSK ", "FERAL", "GAUNT",
+        "GRAVE", "GRIM ", "HEX  ", "MUTE ", "OMEN ", "PALE ", "RUST ", "TOMB " }, second[16][6] = {
+        "CANTOR", "CHOIR ", "DIRGE ", "HOUR  ", "KNELL ", "LITANY", "MASS  ", "OATH  ",
+        "PSALM ", "RITUAL", "SECRET", "SERMON", "THROAT", "TOLL  ", "VESPER", "VIGIL " };
+    char *nm = vs_state()->name;
+    ui.cr_rng = now * 0x9e3779b9u | 1u;                   /* the moment of the press is the dice */
+    for (int tries = 8, i; tries--;) {
+        const unsigned r = cr_rand();
+        const char *w = first[r & 3u ? r >> 2 & 15u : 0];
+        for (i = 0; i < 5 && w[i] != ' '; ++i) nm[i] = w[i];
+        nm[i++] = ' ';
+        w = second[r >> 6 & 15u];
+        for (int k = 0; i < VS_NAME_LEN; ++i, ++k) nm[i] = k < 6 ? w[k] : ' ';
+        for (i = 0; i < FILE_ROWS; ++i) {                 /* on the list already? */
+            const char *a = ui.slot_name[i], *n = nm;
+            while (*a && *a == *n) ++a, ++n;
+            if (!*a && n != nm) break;
+        }
+        if (i == FILE_ROWS) break;
+    }
+}
+
+static void first_empty(void)                             /* the cursor to the first empty slot, or the last one */
+{
+    for (ui.file_cur = VS_STOCKS; ui.slot_used[ui.file_cur] && ui.file_cur < FILE_ROWS - 1;) ++ui.file_cur;
+}
+
+/* NEW, from FILES or (EDIT + SAVE) anywhere: press twice */
+static void new_project(uint32_t now)
+{
+    if (!confirmed(3, now, "NEW PROJECT: AGAIN")) return;
+    vs_transport(0);
+    vs_engine_new_project();
+    vs_engine_apply_all();
+    fresh_project();
+    files_refresh();
+    name_brood(now);
+    first_empty();                                        /* SAVE puts it there */
+    char b[24]; scopy(b, "NEW: ", sizeof b);
+    for (int i = 0; i < VS_NAME_LEN; ++i) b[5 + i] = vs_state()->name[i];
+    b[5 + VS_NAME_LEN] = 0;
+    vs_ui_notice(b, now, 2000);
+}
+
 /* 0 LOAD, 1 SAVE, 2 CLEAR, 3 NEW */
 static void file_action(int act, uint32_t now)
 {
@@ -342,12 +396,12 @@ static void file_action(int act, uint32_t now)
             vs_engine_load_stock((unsigned)ui.file_cur); vs_engine_apply_all();
             if (ui.hooks.save) r = ui.hooks.save();
         } else if (ui.hooks.slot_load) r = ui.hooks.slot_load((unsigned)slot);
-        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[ui.file_cur], sizeof b); ui.loaded_at = now; }
+        if (r == 0) { scopy(b, "LOADED ", sizeof b); scat(b, ui.slot_name[ui.file_cur], sizeof b); ui.loaded_at = now; fresh_project(); }
         else scopy(b, "LOAD FAILED", sizeof b);
         vs_ui_notice(b, now, 1400);
     } else if (act == 1) {
         if (slot < 0) {                                   /* nothing goes over one: on to the first empty slot */
-            for (ui.file_cur = VS_STOCKS; ui.slot_used[ui.file_cur] && ui.file_cur < FILE_ROWS - 1;) ++ui.file_cur;
+            first_empty();
             vs_ui_notice("STOCK STAYS: SAVE HERE?", now, 2500);
             return;
         }
@@ -366,18 +420,12 @@ static void file_action(int act, uint32_t now)
         vs_ui_notice(b, now, 1400);
         files_refresh();
     } else if (act == 3) {
-        if (!confirmed(3, now, "NEW PROJECT: PRESS AGAIN")) return;
-        vs_transport(0);
-        vs_engine_new_project();
-        vs_engine_apply_all();
-        files_refresh();
-        vs_ui_notice("NEW PROJECT: EMPTY", now, 1400);
+        new_project(now);
     }
 }
 
 /* CORRUPT: key i mutates the track a little; the same key again undoes it */
 static const char *const cr_modes[7] = { "ALL", "DRIFT", "SLIP", "STUTTER", "ERASE", "SPAWN", "ACCENT" };
-static unsigned cr_rand(void) { uint32_t x = ui.cr_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; ui.cr_rng = x; return x >> 8; }
 static void corrupt(int key, uint32_t now)
 {
     uint8_t *s = pat()->steps[ui.track];
@@ -440,6 +488,7 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     /* first, on every page: when the pattern changes its sound comes in here, before any knob is read */
     vs_lfo_tick(now);
     vs_locks_prepare();
+    if (st->current != ui.pat_seen) { ui.pat_seen = st->current; ui.hold_key = ui.cr_key = -1; }   /* a held step and CORRUPT's undo were the last pattern's */
     if (ui.boot_start == 0xffffffffu) ui.boot_start = now;
     uint32_t held = in->buttons, press = in->buttons & ~ui.prev_buttons;
     if (in->battery) {                                  /* the battery: smoothed hard, it is a noisy divider */
@@ -554,9 +603,12 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     }
     if (press & (1u << VS_B_OCT_UP)) {
         if (held & (1u << VS_B_EDIT)) {
-            int next = (st->current + 1) % VS_PATTERNS;
-            vs_pattern_copy((unsigned)next);
-            char b[24]; scopy(b, "COPIED TO ", sizeof b); char n[4]; sint(n, next + 1, 2); scat(b, n, sizeof b);
+            const int next = st->current + 1;             /* not round to pattern 1: that is where the work is */
+            char b[24]; scopy(b, "LAST PATTERN", sizeof b);
+            if (next < VS_PATTERNS) {
+                vs_pattern_copy((unsigned)next);
+                scopy(b, "COPIED TO ", sizeof b); char n[4]; sint(n, next + 1, 2); scat(b, n, sizeof b);
+            }
             vs_ui_notice(b, now, 1100);
         } else if (ui.step_page < 3) ++ui.step_page;
     }
@@ -577,10 +629,11 @@ void vs_ui_update(const struct vs_input *in, uint32_t now)
     }
     if (press & (1u << VS_B_SAVE)) {
         possess(0, now);
-        if (ui.view == VIEW_FILE) file_action(1, now);            /* SAVE again = save slot */
+        if (held & (1u << VS_B_EDIT)) { ui.view = VIEW_SEQ; new_project(now); }   /* EDIT + SAVE: a new project, asked on the grid (HOME shows no notices) */
+        else if (ui.view == VIEW_FILE) file_action(1, now);            /* SAVE again = save slot */
         else {
             ui.view = VIEW_FILE;
-            ui.file_cur = vs_state()->slot < VS_SLOTS ? vs_state()->slot + VS_STOCKS : 0;
+            if (vs_state()->slot < VS_SLOTS) ui.file_cur = vs_state()->slot + VS_STOCKS;   /* else where it was: the stock project, or NEW's empty slot */
             files_refresh();
         }
     }

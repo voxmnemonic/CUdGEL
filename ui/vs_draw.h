@@ -314,7 +314,7 @@ static void draw_seq(uint32_t now)
     knob_card(now);
     {   /* EDIT, ARP or a step held: what it does with the others */
         const char *l1 = 0, *l2 = 0;
-        if (ui.prev_buttons >> VS_B_EDIT & 1u) { l1 = "EDIT +  OCT-: CLEAR TRACK  GLO: LINK"; l2 = "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE"; }
+        if (ui.prev_buttons >> VS_B_EDIT & 1u) { l1 = "EDIT+ SAVE: NEW  OCT-: CLEAR  GLO: LINK"; l2 = "SEQ: CLEAR ALL  OCT+: COPY  BLACK: MUTE"; }
         else if (ui.prev_buttons >> VS_B_ARP & 1u) { l1 = "ARP +  STEP: RATCHET"; l2 = "BLACK KEY: SOLO (AGAIN: UNSOLO)"; }
         else if (ui.hold_key >= 0) { l1 = "TAP OTHER STEPS: PASTE THIS ONE"; l2 = "KNOBS: LOCK  K4: NOTE"; }
         if (l1) {

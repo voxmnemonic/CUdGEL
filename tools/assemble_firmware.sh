@@ -62,6 +62,10 @@ patch("app/board/audio.c", [
      "     * never runs: vs_stock_engine is always 0. */\n"
      "    if (vs_stock_engine) { if (fm1_engine_render(rendered, FM1_BLOCK_FRAMES) != 0) return; }\n"
      "    else vs_render(rendered, FM1_BLOCK_FRAMES);\n"),
+    # A block 7/8 of its time in the making was thrown away, a click, with 0.36 ms still to go. Copying it takes
+    # a few hundredths of that, and whether it came in time is checked after the copy as well.
+    ("elapsed(start, FM1_AUDIO_TIMER_COUNT) < block_ticks - (block_ticks >> 3)) {",
+     "elapsed(start, FM1_AUDIO_TIMER_COUNT) < block_ticks - (block_ticks >> 5)) {"),
 ])
 patch("app/midi_router.c", [
     ("void fm1_app_midi_received(unsigned source, const uint8_t *m, size_t n)\n{",
