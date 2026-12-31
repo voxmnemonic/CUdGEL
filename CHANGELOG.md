@@ -13,6 +13,9 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - BOOM (SUB before) adds a tone an octave up for small speakers, and RUMBLE (CHORUS before) a dark tail that fills the gaps between hits.
 - The stock projects and new projects have the new kick. **Your own projects sound the same** until you turn up the kick's DUCK; if you had
   turned it up before, when it did nothing, that kick changes now. Turn it back to 0 for the old sound.
+- **Four new stock projects, slower, in the mould of BLACK MOTOR:** SLOW HAMMER (112 BPM), TAR ENGINE (100), COLD FURNACE (92) and
+  DEAD WEIGHT (80), ten patterns in all. They take the place of GRAVE WEIGHT and IRON LITURGY. BLACK MOTOR's patterns stay as they were.
+  IKLwA has the other half of each, under the same name. If you want to keep one of the old ones, save it to a slot before you update.
 - Projects are saved as in v1.4.0 to v1.9.2. Projects from test builds older than v1.0.0 no longer load.
 
 ## v1.9.2

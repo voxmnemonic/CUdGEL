@@ -66,7 +66,7 @@ static int link_state; static int f_link(int go) { if (go) link_state = 2; retur
 
 int main(void)
 {
-    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
+    vs_engine_init(); vs_engine_load_stock(2); vs_engine_apply_all();
     used[0] = 1; slot[0] = *vs_state();
     used[1] = 1; slot[1] = *vs_state(); memcpy(slot[1].name, "MY FIRST JAM", 12);
     struct vs_ui_hooks h = { f_save, f_slot_save, f_slot_load, f_slot_erase, f_slot_info, f_link };

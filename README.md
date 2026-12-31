@@ -25,7 +25,7 @@ cable between them. He keeps the time. She fills it.
 - **One clock.** Press PLAY on CUdGEL and they wake together: same tempo, new patterns on the same bar.
 - **His pulse, her tide.** CUdGEL's kick can duck IKLwA, so the synth ebbs and swells around the beat.
 - **One gesture, or two.** Your punch-ins stay on the drums, or play on both boxes. Each IKLwA project chooses.
-- **Two songs were written for them both.** BLACK MOTOR and GRAVE WEIGHT are already inside.
+- **Five songs were written for them both.** BLACK MOTOR and four slower ones are already inside.
 - **They talk.** Leave HOME open on both and watch. You are not part of the conversation.
 
 <img src="docs/screens/talk.png" width="240" alt="CUdGEL's HOME while linked: the Magic Maker says SISTER. WHAT DID THE WORLD BRING?"> <img src="https://raw.githubusercontent.com/voxmnemonic/iklwa/main/docs/screens/talk.png" width="240" alt="IKLwA's HOME while linked: She Who Weeps says I CAN HEAR YOUR CLOCKS UNDER WATER.">
@@ -65,7 +65,7 @@ Bluetooth. Hold **EDIT** and press **GLO** on CUdGEL, and wait for LINKED. [More
 - **Six kinds of distortion.** Then chorus, delay, a gated reverb, and two LFOs crawling under every track.
 - **Hold a key and it comes apart.** Stutter it, shatter it, let something else play it. Let go and it comes back in time.
 - **Leave it to rot.** CORRUPT eats a track one key at a time. Touch the key again and it forgets.
-- **Three stock projects,** already loud.
+- **Five stock projects,** already loud: BLACK MOTOR at 147 BPM, then slower and slower, down to DEAD WEIGHT at 80.
 - **MIDI clock,** for the rest of the congregation.
 
 **[How to play CUdGEL](docs/HOW-TO-PLAY.md)** tells you everything. Almost everything.
