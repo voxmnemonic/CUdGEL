@@ -317,7 +317,7 @@ static int shat_odd, shat_hold, shat_shift, shat_hn, shat_count;
 static int32_t shat_held, shat_v, shat_gain;
 static int32_t shat_in[32];
 
-static int32_t bus_kick[32], b_boom[32], b_low[32], lane_env, lane_low;
+static int32_t bus_kick[32], b_low[32], lane_env, lane_low;
 /* RUMBLE: three combs at 1/16 rate (2.8 kHz), dark and driven, under the kick */
 static const uint16_t rum_n[3] VS_AUDIO_DATA = { 124, 167, 229 };
 static int16_t rum_buf[124 + 167 + 229];
@@ -527,7 +527,7 @@ VS_CTRL static uint32_t powseg_q30(uint32_t x)
     return x;
 }
 
-#define VS_LOW_K 524288                          /* LOW 64 = 2: as full as a clipped kick */
+#define VS_LOW_K 262144                          /* LOW 64 = 1: as they were */
 /* What is struck: the pitches of its four combs against TUNE, Q12. A comb
  * brings its own odd harmonics; PIPE's are in tune, the others' are not. */
 #define VS_NMETAL 5
@@ -747,7 +747,7 @@ VS_CTRL static __attribute__((noinline)) void recompute_master(struct vs_master 
 /* ------------------------------------------------------------------ */
 static const uint8_t default_kit[VS_TRACKS][VS_NPARAM] = {
     /* TUN DEC PAM PDE  HLD SUB SNP RES  RAT IDX FMD FDB  NZ  NZT NZD NZC  CLK PUN ACC VAR  DRV TYP SHP BIA  BIT RTE TON MIX  CHO DLY VRB DUK  LVL PAN CHK GAT */
-    {  18,  84,  76,  64,   24,  95,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   95,  85,  64,   0,   72,  10,  40,  64,    0,   0,  95, 127,    0,   0,   0,  70,  112,  64,   0,   0 }, /* KICK: E1, long and driven, in its own lane */
+    {  18, 108,  36,  72,   14,  20,   0,   0,   20,   0,  50,   0,    0,   0,  20,  64,   40,  20,  64,   0,    0,   0,   0,  64,    0,   0, 127, 127,    0,   0,   0,  70,  112,  64,   0,   0 }, /* KICK: a clean 808, long, in its own lane */
     {  60,  62,  30,  40,    0,   0,  40,  10,   28,  60,  45,  30,  105,   0,  78,  85,   55,  50,  64,   6,   78,  90,  40,  80,    0,   0, 110, 127,    0,  15,  70,   0,  100,  64,   0,   0 }, /* SNAR: fuzz, into the big room */
     {  36,  84,   0,  30,   13,  10,  45,   0,   20,  95,  28,  45,   40,   0,  22,  60,   45,  40,  70,   3,   58,  10,  30,  70,    0,   0, 112, 127,    0,   0,   5,  80,   98,  64,   0,   0 }, /* PIPE: E2, struck with a thump, driven */
     { 100,  35,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  35, 115,   20,  20,  80,  15,   50, 115,   0,  64,    0,   0, 127, 127,   20,   0,  10,  30,   72,  80,  40,   0 }, /* HATC */
@@ -828,10 +828,9 @@ static const char *const stock_pat[VS_STOCK_PATS] = {
 #define P_(n) (0x10u << (n))          /* IRON LITURGY's pattern n */
 #define SLOW (GW | P_(4) | P_(8))
 static const uint8_t stock_set[][5] = {
-    /* KICK: clipped flat, a clean click in front, BOOM above it and RUMBLE up to the next one */
-    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 66), SK(ALL, 0, VS_PAMT, 80), SK(ALL, 0, VS_PDEC, 62), SK(ALL, 0, VS_HOLD, 24),
-    SK(ALL, 0, VS_INDEX, 60), SK(ALL, 0, VS_CLICK, 110), SK(ALL, 0, VS_NOISE, 45), SK(ALL, 0, VS_CHO, 90), SK(ALL, 0, VS_DUCK, 80), SK(ALL, 0, VS_DRIVE, 100),
-    SK(ALL, 0, VS_DTYPE, 25), SK(ALL, 0, VS_SHAPE, 20), SK(ALL, 0, VS_TONE, 122), SK(ALL, 0, VS_LEVEL, 112),
+    /* KICK: the 808, shorter and a little driven */
+    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 86), SK(ALL, 0, VS_SUB, 30), SK(ALL, 0, VS_CLICK, 60), SK(ALL, 0, VS_DRIVE, 22),
+    SK(ALL, 0, VS_DUCK, 80), SK(ALL, 0, VS_LEVEL, 116),
     /* SNAR: a slab of fuzz, cut off */
     SK(ALL, 1, VS_TUNE, 54), SK(ALL, 1, VS_DECAY, 60), SK(ALL, 1, VS_NOISE, 120), SK(ALL, 1, VS_NZDEC, 74), SK(ALL, 1, VS_DRIVE, 104),
     SK(ALL, 1, VS_VRB, 46), SK(ALL, 1, VS_LEVEL, 116),
@@ -858,8 +857,7 @@ static const uint8_t stock_set[][5] = {
     /* the room: small, dark and shut early; the whole mix clipped */
     SK(ALL, 8, VS_M_RVSIZE, 80), SK(ALL, 8, VS_M_RVGATE, 40), SK(ALL, 8, VS_M_RVRET, 96), SK(ALL, 8, VS_M_DRIVE, 34),
     SK(ALL, 8, VS_M_SHAPE, 50), SK(ALL, 8, VS_M_TONE, 127), SK(ALL, 8, VS_M_OUT, 112),
-    SK((GW | P_(1) | P_(3) | P_(7)), 0, VS_DECAY, 58), SK(SLOW, 0, VS_DECAY, 78), SK(SLOW, 0, VS_HOLD, 40),
-    SK(ALL, 0, VS_NZDEC, 48),
+    SK((GW | P_(1) | P_(3) | P_(7)), 0, VS_DECAY, 76), SK(SLOW, 0, VS_DECAY, 104),
     /* the slow ones: no gate, a bigger room, everything rings into the next hit */
     SK(SLOW, 5, VS_DECAY, 92), SK(SLOW, 5, VS_HOLD, 60), SK(SLOW, 5, VS_DUCK, 60), SK(SLOW, 6, VS_DECAY, 104), SK(SLOW, 2, VS_DECAY, 92),
     SK(SLOW, 1, VS_NZDEC, 92), SK(SLOW, 1, VS_DECAY, 74), SK(SLOW, 8, VS_M_RVGATE, 0), SK(SLOW, 8, VS_M_RVSIZE, 104), SK(SLOW, 7, VS_NZDEC, 84),
@@ -1012,7 +1010,7 @@ VS_CTRL void vs_engine_load_stock(unsigned n)
  * Each entry: the tracks it sets (a bit each), the parameter, the value. */
 static const uint8_t tame_kit[][3] = {
     { 0xff, VS_CHO, 0 }, { 0xff, VS_DLY, 0 }, { 0xff, VS_VRB, 0 }, { 0xfe, VS_DUCK, 0 },
-    { 0xff, VS_DRIVE, 20 }, { 0x01, VS_DRIVE, 45 }, { 0xff, VS_DTYPE, 0 }, { 0xff, VS_BITS, 0 }, { 0xff, VS_RATE, 0 },
+    { 0xfe, VS_DRIVE, 20 }, { 0xff, VS_DTYPE, 0 }, { 0xff, VS_BITS, 0 }, { 0xff, VS_RATE, 0 },
     { 0x10, VS_DECAY, 80 },                     /* HATO: rings on without the drive */
 };
 VS_CTRL void vs_engine_new_project(void)
@@ -1626,17 +1624,18 @@ static int32_t bus_l[SEG], bus_r[SEG], bus_cho[SEG], bus_dly[SEG], bus_vrb[SEG];
 static int32_t bus_duck[SEG];                     /* KICK's duck envelope as the other tracks see it */
 static int32_t act_peak[VS_TRACKS];
 /* KICK's own lane, on while its DUCK is up: past the master's dirt, over a mix
- * that steps back for it (DUCK). In the lane SUB is a clean octave above the
- * body (BOOM), CLICK stays out of the dirt, and CHORUS is RUMBLE. */
+ * that steps back for it (DUCK). In the lane SUB is an octave above the
+ * body (BOOM), CHORUS is RUMBLE and PAN is LOW. With INDEX, NOISE and DRIVE
+ * at 0 it is a sine with a short drop, as in an 808. */
 VS_RARE void lane_run(const struct vs_coef *c, unsigned len)
 {
     int32_t env = lane_env;
     for (unsigned i = 0; i < len; ++i) {
-        int32_t k = 2 * bus_kick[i], a = iabs(bus_kick[i]);
+        int32_t k = 4 * bus_kick[i], a = iabs(k >> 1);
         if (a > Q24) a = Q24;
         env = a > env ? a : MULQ(env, VS_DUCK_REL_Q30, 30);
         const int32_t g = Q24 - MULQ(c->duck, env, 24);
-        rum_acc += k >> 4;
+        rum_acc += k >> 5;
         if (++rum_ph == 16u) {
             rum_ph = 0; rum_in += MULQ(rum_acc - rum_in, K_Q24(0.30), 24); rum_acc = 0;
             int16_t *b = rum_buf; int32_t o = 0;
@@ -1846,7 +1845,7 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
                 if (sub) {
                     sub_ph += lane ? inc << 1 : inc >> 1;
                     const int32_t sb = MULQ(lut_sin(sub_ph), sk, 30);
-                    if (lane) b_boom[k] = sb; else x += sb;
+                    x += sb;
                     sk += ds;
                 }
                 xb[k] = x;
@@ -1862,15 +1861,10 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         int32_t qk = q_s;
         uint32_t rng = v->rng;
         int32_t nz_lp = v->nz_lp;
-        int clk = click != 0;                           /* this run has CLICK */
+        const int clk = click != 0;                     /* this run has CLICK */
         if (clk) {
             for (unsigned k = 0; k < n; ++k) { b_clk[k] = click; click = MULQ(click, VS_CLICK_MUL_Q30, 30); }
             v->click = click;
-            if (lane) {
-                if (!sub) for (unsigned k = 0; k < n; ++k) b_boom[k] = 0;
-                for (unsigned k = 0; k < n; ++k) b_boom[k] += MULQ(white_s(&rng), b_clk[k], 24);
-                clk = 0;
-            }
         }
         if (nz_type == VS_N_METAL) {
             uint32_t ph[6], step[6];
@@ -1914,12 +1908,11 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         }
         v->crush_n = crush_n; v->crush_v = crush_v;
     }
-    if (lane) {   /* the lows as they were before all that, at LOW, in place of what it made of them; BOOM, CLICK */
+    if (lane) {   /* the lows as they were before all that, at LOW, in place of what it made of them */
         int32_t lo = lane_low;
         for (unsigned k = 0; k < n; ++k) {
             lo += MULQ(b_low[k] - xb[k] - lo, VS_LOW_A, 24);
             xb[k] += lo;
-            if (sub || click) xb[k] += b_boom[k];
         }
         lane_low = lo;
     }

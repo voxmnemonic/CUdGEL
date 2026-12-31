@@ -46,7 +46,7 @@ int main(void)
     int32_t none = lows(0), kept = lows(64), more = lows(110);
     if (kept < 3 * none || more <= kept) { printf("FAIL: LOW under the dirt (%d, %d, %d)\n", none, kept, more); return 1; }
     int32_t dry = hit(80, 0, 400, 500), wet = hit(80, 127, 400, 500);
-    if (wet < 1000000 || dry > wet / 8) { printf("FAIL: RUMBLE after the kick (%d, %d)\n", dry, wet); return 1; }
+    if (wet < 500000 || dry > wet / 8) { printf("FAIL: RUMBLE after the kick (%d, %d)\n", dry, wet); return 1; }
     vs_engine_load_stock(0); vs_param_set(0, VS_CHO, 127); vs_engine_apply_all();
     vs_trigger(0, 127); loudest(0, 5000);
     if (loudest(0, 500)) { printf("FAIL: RUMBLE never ends\n"); return 1; }

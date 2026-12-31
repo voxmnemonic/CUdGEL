@@ -124,15 +124,17 @@ Turn K2 back down and STMP's own sound returns. Save first if you've changed tha
 
 ### A massive kick
 
-On the kick, **DUCK** (**SEND** page) works for the whole mix. Turn it up and the kick skips the master distortion, and everything else dips under it on each hit. New projects and the stock projects start with it on. Three more knobs change with it:
+The kick is an 808: a deep sine with a short drop in pitch and a long tail. It starts clean. New projects and the stock projects have it.
 
-- **BOOM** (SUB before, on the **SHAPE** page): a clean tone an octave above the kick's own, for the thump you hear on small speakers.
-- **RUMBLE** (CHORUS before, on the **SEND** page): a dark, distorted tail that fills the gaps between kicks.
-- **LOW** (PAN before, on the **OUT** page): the low end. Distortion and crush leave the kick's lows alone, so it stays heavy however hard you drive it. Turn LOW up for more weight.
+- **DECAY** (**BODY** page) sets how long it booms.
+- **DRIVE** (**DIRT** page) distorts it, last of all. At 0 it is clean. The low end stays whatever you do to it, and **LOW** (**OUT** page) sets how much of it you hear.
+- **BOOM** (**SHAPE** page) adds a tone an octave up, for small speakers.
+- **DUCK** (**SEND** page) sets how far the rest of the mix dips under each kick.
+- **RUMBLE** (**SEND** page) adds a dark tail that fills the gaps between kicks.
 
 <img src="screens/kick_send.png" width="240" alt="The SEND page of the kick: RUMBLE, DELAY, REVERB and DUCK">
 
-At DUCK 0 it is a plain drum like the others.
+At DUCK 0 the kick is a drum like the others: it goes through the master distortion, and BOOM, RUMBLE and LOW are SUB, CHORUS and PAN again.
 
 ## Effects (FX)
 

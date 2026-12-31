@@ -7,10 +7,10 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
-- **A massive kick.** It no longer goes through the master distortion with everything else: it hits past it, and the whole mix dips under it.
-  On the kick's sound pages, DUCK sets how far, BOOM (SUB before) adds the thump that was missing, and the new RUMBLE (CHORUS before) fills the
-  gaps between hits with a dark, distorted tail.
-- **Distort the kick without losing its weight:** its low end stays clean under DIRT and GRIT, and LOW (PAN before) sets how much of it you hear.
+- **A massive 808 kick.** A deep, clean thump with a long tail, loud enough to lead the mix: it no longer goes through the master distortion
+  with everything else, and the rest of the mix dips under it. DUCK on its SEND page sets how far.
+- **Distort it if you like:** DRIVE on its DIRT page comes last and starts at 0. The low end stays clean underneath, and LOW (PAN before) sets how much of it you hear.
+- BOOM (SUB before) adds a tone an octave up for small speakers, and RUMBLE (CHORUS before) a dark tail that fills the gaps between hits.
 - The stock projects and new projects have the new kick. **Your own projects sound the same** until you turn up the kick's DUCK; if you had
   turned it up before, when it did nothing, that kick changes now. Turn it back to 0 for the old sound.
 - Projects are saved as in v1.4.0 to v1.9.2. Projects from test builds older than v1.0.0 no longer load.

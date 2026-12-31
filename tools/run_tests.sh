@@ -23,7 +23,7 @@ gcc $SAN -o build/teeth_test host/teeth_test.c engine/vs_engine.c -lm && ./build
 # and the reverb loops round toward zero so tails die out.)
 # First number: the stock project it boots (0 BLACK MOTOR, 1 GRAVE WEIGHT, 2 IRON LITURGY).
 for boot in 0 1 2; do gcc $SAN -DVS_BOOT_STOCK=$boot -o build/bench$boot host/bench.c host/bench_core.c engine/vs_engine.c -lm; done
-for want in "0 0 1 04fbb991" "1 0 1 087e07cf" "2 0 1 68c17351" "2 1 1 211cef14" "2 2 1 49a5e55b" "2 3 1 5bc22365" "2 3 2 0022d383"; do
+for want in "0 0 1 5ed54aca" "1 0 1 f5d4573b" "2 0 1 7027b603" "2 1 1 ad8fb28c" "2 2 1 49a5e55b" "2 3 1 35bf5e0d" "2 3 2 9ee933c5"; do
   set -- $want
   got=$(./build/bench$1 $2 $3 | awk '{print $3}')
   [ "$got" = "$4" ] || { echo "bench project $1 scenario $2 scale $3: checksum $got, want $4"; exit 1; }
