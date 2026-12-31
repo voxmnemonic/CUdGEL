@@ -188,6 +188,7 @@ struct vs_coef {
     int32_t svf_a1, svf_a2, svf_a3;                                /* Q28 */
     struct vs_dirt d;
     int32_t cho, dly, vrb, duck, level, pan_l, pan_r;              /* Q24 */
+    int32_t rumble, low;                                           /* KICK's lane, Q24 */
     int res;                                                       /* struck metal */
     uint32_t rlen[4], ring_mul;                                    /* its combs: half periods (samples, Q12), decay per sample Q30 */
     int32_t rcomp, rdamp, strike, hammer;                          /* the damping's own delay Q12; Q24, Q24, Q30 */
@@ -316,6 +317,11 @@ static int shat_odd, shat_hold, shat_shift, shat_hn, shat_count;
 static int32_t shat_held, shat_v, shat_gain;
 static int32_t shat_in[32];
 
+static int32_t bus_kick[32], b_low[32], lane_env, lane_low;
+/* RUMBLE: three combs at 1/16 rate (2.8 kHz), dark and driven, under the kick */
+static const uint16_t rum_n[3] VS_AUDIO_DATA = { 124, 167, 229 };
+static int16_t rum_buf[124 + 167 + 229];
+static unsigned rum_i[3], rum_ph; static int32_t rum_acc, rum_in, rum_lp, rum_y, rum_p;
 static int32_t duck_env;                         /* Q30 */
 /* Idle tracking: effects and the master bus are skipped once their input is
  * silent and their tails have died away, so a quiet machine costs ~nothing. */
@@ -521,6 +527,7 @@ VS_CTRL static uint32_t powseg_q30(uint32_t x)
     return x;
 }
 
+#define VS_LOW_K 262144                          /* LOW 64 = 1: as they were */
 /* What is struck: the pitches of its four combs against TUNE, Q12. A comb
  * brings its own odd harmonics; PIPE's are in tune, the others' are not. */
 #define VS_NMETAL 5
@@ -579,7 +586,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->vrb = p[VS_VRB] * fx;
     c->duck = p[VS_DUCK] * 132104;
     c->level = p[VS_LEVEL] * p[VS_LEVEL] * 1040;
-    uint32_t ph = (uint32_t)p[VS_PAN] * 8454660u;           /* 0..quarter turn */
+    const int lane = t == 0 && p[VS_DUCK];                  /* KICK in its lane: dead centre, PAN is LOW */
+    uint32_t ph = (lane ? 64u : p[VS_PAN]) * 8454660u;           /* 0..quarter turn */
     c->pan_r = lut_sin(ph);
     c->pan_l = lut_sin(ph + 1073741824u);
     c->choke = (p[VS_CHOKE] * 4) >> 7;
@@ -589,6 +597,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->fmmulN = powseg_q30(c->fmmul); c->nzmulN = powseg_q30(c->nzmul);
     {   int ks = key_shift(p[VS_TUNE], t);
         c->key_mul = ks > 0 ? semi_q15[12 - ks] : (uint32_t)semi_q15[-ks] * 2u; }
+    c->rumble = 0; c->low = 0;
+    if (lane) { c->rumble = p[VS_CHO] * 132104; c->low = p[VS_PAN] * VS_LOW_K; c->cho = 0; }
     c->res = VS_IS_METAL(t);
     if (c->res) {
         const uint16_t *mr = metal_ratio[(p[VS_HOLD] * VS_NMETAL) >> 7];
@@ -737,7 +747,7 @@ VS_CTRL static __attribute__((noinline)) void recompute_master(struct vs_master 
 /* ------------------------------------------------------------------ */
 static const uint8_t default_kit[VS_TRACKS][VS_NPARAM] = {
     /* TUN DEC PAM PDE  HLD SUB SNP RES  RAT IDX FMD FDB  NZ  NZT NZD NZC  CLK PUN ACC VAR  DRV TYP SHP BIA  BIT RTE TON MIX  CHO DLY VRB DUK  LVL PAN CHK GAT */
-    {  18,  92,  76,  70,   14,  80,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   75,  85,  64,   0,   72,  10,  40,  64,    0,   0,  95, 127,    0,   0,   0,   0,  112,  64,   0,   0 }, /* KICK: E1, long and driven */
+    {  18, 108,  36,  72,   14,  20,   0,   0,   20,   0,  50,   0,    0,   0,  20,  64,   40,  20,  64,   0,    0,   0,   0,  64,    0,   0, 127, 127,    0,   0,   0,  70,  112,  64,   0,   0 }, /* KICK: a clean 808, long, in its own lane */
     {  60,  62,  30,  40,    0,   0,  40,  10,   28,  60,  45,  30,  105,   0,  78,  85,   55,  50,  64,   6,   78,  90,  40,  80,    0,   0, 110, 127,    0,  15,  70,   0,  100,  64,   0,   0 }, /* SNAR: fuzz, into the big room */
     {  36,  84,   0,  30,   13,  10,  45,   0,   20,  95,  28,  45,   40,   0,  22,  60,   45,  40,  70,   3,   58,  10,  30,  70,    0,   0, 112, 127,    0,   0,   5,  80,   98,  64,   0,   0 }, /* PIPE: E2, struck with a thump, driven */
     { 100,  35,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  35, 115,   20,  20,  80,  15,   50, 115,   0,  64,    0,   0, 127, 127,   20,   0,  10,  30,   72,  80,  40,   0 }, /* HATC */
@@ -818,10 +828,9 @@ static const char *const stock_pat[VS_STOCK_PATS] = {
 #define P_(n) (0x10u << (n))          /* IRON LITURGY's pattern n */
 #define SLOW (GW | P_(4) | P_(8))
 static const uint8_t stock_set[][5] = {
-    /* KICK: clipped flat, a click in front, its tail held up to the next one */
-    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 69), SK(ALL, 0, VS_PAMT, 90), SK(ALL, 0, VS_PDEC, 52), SK(ALL, 0, VS_HOLD, 12),
-    SK(ALL, 0, VS_SUB, 0), SK(ALL, 0, VS_INDEX, 60), SK(ALL, 0, VS_CLICK, 100), SK(ALL, 0, VS_NOISE, 70), SK(ALL, 0, VS_DRIVE, 100),
-    SK(ALL, 0, VS_DTYPE, 25), SK(ALL, 0, VS_SHAPE, 20), SK(ALL, 0, VS_TONE, 122), SK(ALL, 0, VS_LEVEL, 106),
+    /* KICK: the 808, shorter and a little driven */
+    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 86), SK(ALL, 0, VS_SUB, 30), SK(ALL, 0, VS_CLICK, 60), SK(ALL, 0, VS_DRIVE, 22),
+    SK(ALL, 0, VS_DUCK, 80), SK(ALL, 0, VS_LEVEL, 116),
     /* SNAR: a slab of fuzz, cut off */
     SK(ALL, 1, VS_TUNE, 54), SK(ALL, 1, VS_DECAY, 60), SK(ALL, 1, VS_NOISE, 120), SK(ALL, 1, VS_NZDEC, 74), SK(ALL, 1, VS_DRIVE, 104),
     SK(ALL, 1, VS_VRB, 46), SK(ALL, 1, VS_LEVEL, 116),
@@ -848,8 +857,7 @@ static const uint8_t stock_set[][5] = {
     /* the room: small, dark and shut early; the whole mix clipped */
     SK(ALL, 8, VS_M_RVSIZE, 80), SK(ALL, 8, VS_M_RVGATE, 40), SK(ALL, 8, VS_M_RVRET, 96), SK(ALL, 8, VS_M_DRIVE, 34),
     SK(ALL, 8, VS_M_SHAPE, 50), SK(ALL, 8, VS_M_TONE, 127), SK(ALL, 8, VS_M_OUT, 112),
-    SK((GW | P_(1) | P_(3) | P_(7)), 0, VS_DECAY, 58), SK(SLOW, 0, VS_DECAY, 78), SK(SLOW, 0, VS_HOLD, 40),
-    SK(ALL, 0, VS_NZDEC, 48),
+    SK((GW | P_(1) | P_(3) | P_(7)), 0, VS_DECAY, 76), SK(SLOW, 0, VS_DECAY, 104),
     /* the slow ones: no gate, a bigger room, everything rings into the next hit */
     SK(SLOW, 5, VS_DECAY, 92), SK(SLOW, 5, VS_HOLD, 60), SK(SLOW, 5, VS_DUCK, 60), SK(SLOW, 6, VS_DECAY, 104), SK(SLOW, 2, VS_DECAY, 92),
     SK(SLOW, 1, VS_NZDEC, 92), SK(SLOW, 1, VS_DECAY, 74), SK(SLOW, 8, VS_M_RVGATE, 0), SK(SLOW, 8, VS_M_RVSIZE, 104), SK(SLOW, 7, VS_NZDEC, 84),
@@ -1001,8 +1009,8 @@ VS_CTRL void vs_engine_load_stock(unsigned n)
  * crush and sends taken out), nothing in any pattern, no song.
  * Each entry: the tracks it sets (a bit each), the parameter, the value. */
 static const uint8_t tame_kit[][3] = {
-    { 0xff, VS_CHO, 0 }, { 0xff, VS_DLY, 0 }, { 0xff, VS_VRB, 0 }, { 0xff, VS_DUCK, 0 },
-    { 0xff, VS_DRIVE, 20 }, { 0xff, VS_DTYPE, 0 }, { 0xff, VS_BITS, 0 }, { 0xff, VS_RATE, 0 },
+    { 0xff, VS_CHO, 0 }, { 0xff, VS_DLY, 0 }, { 0xff, VS_VRB, 0 }, { 0xfe, VS_DUCK, 0 },
+    { 0xfe, VS_DRIVE, 20 }, { 0xff, VS_DTYPE, 0 }, { 0xff, VS_BITS, 0 }, { 0xff, VS_RATE, 0 },
     { 0x10, VS_DECAY, 80 },                     /* HATO: rings on without the drive */
 };
 VS_CTRL void vs_engine_new_project(void)
@@ -1533,6 +1541,8 @@ VS_RARE void silence_all(void)
         for (unsigned k = 0; k < 4; ++k) res_lp[z][k] = 0;
     { int16_t *b = res_buf[0]; for (unsigned i = 0; i < sizeof res_buf / 2u; ++i) b[i] = 0; }
     shat_w = 0;                                     /* a piece still held repeats nothing */
+    for (unsigned i = 0; i < sizeof rum_buf / 2u; ++i) rum_buf[i] = 0;
+    rum_acc = rum_in = rum_lp = rum_y = rum_p = lane_env = lane_low = 0;
     for (unsigned i = 0; i < DLY_SIZE; ++i) { dly_l[i] = 0; dly_r[i] = 0; }
     for (unsigned i = 0; i < CHO_SIZE; ++i) cho_buf[i] = 0;
     for (unsigned ch = 0; ch < 2; ++ch) for (unsigned k = 0; k < 4; ++k) comb_lp[ch][k] = 0;
@@ -1583,6 +1593,7 @@ VS_INLINE int8_t dly_enc(int32_t x)                 /* Q24 -> square-law 8-bit *
  * ratchet repeat, the end of the stop fade), so every voice sees exactly the
  * state it would see rendering one sample at a time. */
 #define SEG 32u
+#define VS_LOW_A K_Q24(0.0184)                     /* 130 Hz */
 #define FADEN_Q30 914615286     /* FADE_Q30 ^ SEG; the coefficients hold their decays ^ SEG too */
 _Static_assert(SEG == 32u, "the decays over a run are precomputed for 32 samples");
 /* Per-sample step of a straight line from s to e over len samples */
@@ -1608,9 +1619,43 @@ VS_INLINE uint32_t pitch_inc(int32_t pe, int32_t snap, uint32_t pamt, uint32_t f
     uint64_t inc64 = ((((uint64_t)freq_inc * mul) >> 16) * pitch_mul) >> 16;
     return inc64 > 0x7fffffffu ? 0x7fffffffu : (uint32_t)inc64;
 }
+static uint8_t live[SEG];                         /* the sample has signal: keeps the master bus awake */
 static int32_t bus_l[SEG], bus_r[SEG], bus_cho[SEG], bus_dly[SEG], bus_vrb[SEG];
 static int32_t bus_duck[SEG];                     /* KICK's duck envelope as the other tracks see it */
 static int32_t act_peak[VS_TRACKS];
+/* KICK's own lane, on while its DUCK is up: past the master's dirt, over a mix
+ * that steps back for it (DUCK). In the lane SUB is an octave above the
+ * body (BOOM), CHORUS is RUMBLE and PAN is LOW. With INDEX, NOISE and DRIVE
+ * at 0 it is a sine with a short drop, as in an 808. */
+VS_RARE void lane_run(const struct vs_coef *c, unsigned len)
+{
+    int32_t env = lane_env;
+    for (unsigned i = 0; i < len; ++i) {
+        int32_t k = 4 * bus_kick[i], a = iabs(k >> 1);
+        if (a > Q24) a = Q24;
+        env = a > env ? a : MULQ(env, VS_DUCK_REL_Q30, 30);
+        const int32_t g = Q24 - MULQ(c->duck, env, 24);
+        rum_acc += k >> 5;
+        if (++rum_ph == 16u) {
+            rum_ph = 0; rum_in += MULQ(rum_acc - rum_in, K_Q24(0.30), 24); rum_acc = 0;
+            int16_t *b = rum_buf; int32_t o = 0;
+            for (unsigned j = 0; j < 3; ++j) {
+                const int32_t x = (int32_t)b[rum_i[j]] * 2048;
+                o += x;
+                b[rum_i[j]] = (int16_t)clampi32(shr_tz((rum_in >> 1) - MULQ(x, K_Q24(0.62), 24), 11), -32767, 32767);
+                b += rum_n[j];
+                if (++rum_i[j] == rum_n[j]) rum_i[j] = 0;
+            }
+            rum_lp += MULQ(o - rum_lp, K_Q24(0.28), 24);
+            rum_p = rum_y; rum_y = soft_i(2 * rum_lp);
+        }
+        if (c->rumble)
+            k += MULQ(MULQ(rum_p + ((rum_y - rum_p) >> 4) * (int32_t)rum_ph, Q24 - MULQ(K_Q24(0.9), env, 24), 24), c->rumble, 24);
+        bus_l[i] = MULQ(bus_l[i], g, 24) + k; bus_r[i] = MULQ(bus_r[i], g, 24) + k;
+        if (iabs(k) > QUIET) live[i] = 1;
+    }
+    lane_env = env;
+}
 
 /* m^n, Q30 */
 VS_INLINE int32_t pow_q30(uint32_t mul, unsigned n)
@@ -1693,6 +1738,7 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
     const uint32_t pitch_mul = v->pitch_mul, freq_inc = c->freq_inc;
     const uint64_t inc0_64 = ((uint64_t)freq_inc * pitch_mul) >> 16;    /* the pitch once P.DEC has ended */
     const uint32_t inc0 = inc0_64 > 0x7fffffffu ? 0x7fffffffu : (uint32_t)inc0_64;
+    const int lane = t == 0 && c->duck != 0;
     const int fm = v->mod_env != 0 && c->index != 0;
     const int32_t index = c->index, sub = c->sub, noise = c->noise;
     /* Control rate: envelopes, pitch and gain are computed exactly at the
@@ -1797,8 +1843,9 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
                 if (ring) b_ring[k] = car;
                 int32_t x = MULQ(car, ak, 30);
                 if (sub) {
-                    sub_ph += inc >> 1;
-                    x += MULQ(lut_sin(sub_ph), sk, 30);
+                    sub_ph += lane ? inc << 1 : inc >> 1;
+                    const int32_t sb = MULQ(lut_sin(sub_ph), sk, 30);
+                    x += sb;
                     sk += ds;
                 }
                 xb[k] = x;
@@ -1849,6 +1896,7 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         v->rng = rng; v->nz_lp = nz_lp;
     }
     if (c->res) res_run(t == VS_METAL_T ? 0 : 1, v, c, xb, n);
+    if (lane) for (unsigned k = 0; k < n; ++k) b_low[k] = MULQ(xb[k], c->low, 24);
     if (c->d.mix)   /* 2: dirt (DRIVE, TYPE, SHAPE, BIAS, MIX) */
         dirt_run(&c->d, xb, n, (int32_t)(((int64_t)c->d.drive_q16 * (blast ? v->drive_boost * 3u : v->drive_boost)) >> 16));
     if (c->d.hold > 1 || c->d.shift) {   /* GRIT: BITS and RATE */
@@ -1859,6 +1907,14 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
             xb[k] = crush_v;
         }
         v->crush_n = crush_n; v->crush_v = crush_v;
+    }
+    if (lane) {   /* the lows as they were before all that, at LOW, in place of what it made of them */
+        int32_t lo = lane_low;
+        for (unsigned k = 0; k < n; ++k) {
+            lo += MULQ(b_low[k] - xb[k] - lo, VS_LOW_A, 24);
+            xb[k] += lo;
+        }
+        lane_low = lo;
     }
     {   /* 3: TONE + RES, DC blocker, level and pan, into the buses */
         const int32_t a1 = c->svf_a1, a2 = c->svf_a2, a3 = c->svf_a3;
@@ -1885,7 +1941,8 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
             if (shat_n) goto done;
         }
         /* into the buses, one loop each so few pointers are live at once */
-        if (centre) for (unsigned k = 0; k < n; ++k) { int32_t xl = MULQ(xb[k], pan_l, 24); bus_l[k] += xl; bus_r[k] += xl; }
+        if (lane) for (unsigned k = 0; k < n; ++k) bus_kick[k] += xb[k];
+        else if (centre) for (unsigned k = 0; k < n; ++k) { int32_t xl = MULQ(xb[k], pan_l, 24); bus_l[k] += xl; bus_r[k] += xl; }
         else for (unsigned k = 0; k < n; ++k) { bus_l[k] += MULQ(xb[k], pan_l, 24); bus_r[k] += MULQ(xb[k], pan_r, 24); }
         if (cho) for (unsigned k = 0; k < n; ++k) bus_cho[k] += MULQ(xb[k], cho, 24);
         if (dly) for (unsigned k = 0; k < n; ++k) bus_dly[k] += MULQ(xb[k], dly, 24);
@@ -1989,7 +2046,6 @@ VS_INLINE unsigned run_length(unsigned max)
  * the same order of operations per sample as before. */
 #define fx_l bus_cho                              /* reverb, before its gate: the chorus and */
 #define fx_r bus_dly                              /* delay are done with their buses by then */
-static uint8_t live[SEG];                         /* the sample has signal: keeps the master bus awake */
 VS_SHARED void fx_run(int32_t *out, unsigned len, int blast)
 {
     for (unsigned i = 0; i < len; ++i) live[i] = (bus_l[i] | bus_r[i]) != 0;
@@ -2150,6 +2206,7 @@ VS_SHARED void fx_run(int32_t *out, unsigned len, int blast)
             dirt_run(&m.d, bus_r, len, g);
         }
     }
+    if (voice[0].vc && voice[0].vc->duck) lane_run(voice[0].vc, len);
     if (seam_new) {                                     /* TONE takes the jump whole, so seam_run can take it out whole */
         master_lp_l += quantize(bus_l[0], m.d.shift) - bus_last[0];
         master_lp_r += quantize(bus_r[0], m.d.shift) - bus_last[1];
@@ -2221,7 +2278,7 @@ VS_AUDIO_CODE void vs_render(int32_t *out, unsigned frames)
     for (unsigned n = 0; n < frames; ) {
         unsigned len = run_length(frames - n < SEG ? frames - n : SEG);
         for (unsigned i = 0; i < (len ? len : 1u); ++i) {
-            bus_l[i] = bus_r[i] = bus_cho[i] = bus_dly[i] = bus_vrb[i] = 0;
+            bus_kick[i] = bus_l[i] = bus_r[i] = bus_cho[i] = bus_dly[i] = bus_vrb[i] = 0;
         }
         if (len) {
             /* no event in the next len samples: each voice renders them in one go */
@@ -2327,6 +2384,11 @@ VS_CTRL const char *vs_param_label(unsigned t, unsigned p)
 {
     static const char *const metal_names[12] = {
         "TUNE", "RING", "BEND", "B.DEC", "SHAPE", "SPREAD", "DAMP", "RES", "H.PITCH", "HAMMER", "H.DEC", "STRIKE" };
+    if (t == 0 && st.param[0][VS_DUCK]) {                /* KICK in its lane */
+        if (p == VS_SUB) return "BOOM";
+        if (p == VS_CHO) return "RUMBLE";
+        if (p == VS_PAN) return "LOW";
+    }
     return VS_IS_METAL(t) && p < 12 ? metal_names[p] : vs_param_name(p);
 }
 /* A save from before the two synths (BASS and 2OSC) became struck metal:
@@ -2376,7 +2438,8 @@ VS_CTRL void vs_value_format(unsigned t, unsigned p, int v, char out[8])
     case VS_GATE: if (!v) put_str(out, "OFF"); else put_ms(out, 10 + v * v * 600 / 16129); break;
     case VS_NZTONE: if (v < 64) put_suffix(out, 64 - v, " DK"); else put_suffix(out, v - 63, " BR"); break;
     case VS_PAN:
-        if (v == 64) put_str(out, "C");
+        if (t == 0 && st.param[0][VS_DUCK]) put_int(out, v);
+        else if (v == 64) put_str(out, "C");
         else if (v < 64) put_suffix(out, 64 - v, "L"); else put_suffix(out, v - 64, "R");
         break;
     case VS_CHOKE: { int g = (v * 4) >> 7; if (!g) put_str(out, "NONE"); else { out[0] = 'G'; out[1] = (char)('0' + g); out[2] = 0; } break; }

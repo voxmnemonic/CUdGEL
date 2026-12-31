@@ -68,10 +68,6 @@ static size_t save_bytes(const struct vs_header *h)
     if (h->version == 12u && h->size == VS_STATE_V12_BYTES) return VS_STATE_V12_BYTES;
     if (h->version == 11u && h->size == VS_STATE_V11_BYTES) return VS_STATE_V11_BYTES;
     if (VS_V10_SIZE(h->version) && h->size == VS_STATE_V10_BYTES) return VS_STATE_V10_BYTES;
-    if (h->version == 7u && h->size == VS_STATE_V7_BYTES) return VS_STATE_V7_BYTES;
-    if (h->version == 6u && h->size == VS_STATE_V6_BYTES) return VS_STATE_V6_BYTES;
-    if (h->version == 5u && h->size == VS_STATE_V5_BYTES) return VS_STATE_V5_BYTES;   /* older saves */
-    if (h->version == 4u && h->size == VS_STATE_V4_BYTES) return VS_STATE_V4_BYTES;
     return 0;
 }
 static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct vs_state *s)
@@ -84,12 +80,9 @@ static int record_read(uint32_t at, uint32_t magic, struct vs_header *h, struct 
     if (fm1_flash_read(at + sizeof *h, s, first) != FM1_FLASH_OK) return -1;
     if (bytes > first && fm1_flash_read(VS_REST(at), (uint8_t *)s + first, bytes - first) != FM1_FLASH_OK) return -1;
     if (vs_crc32(s, bytes) != h->crc) return -1;
-    /* what an older save lacks starts empty: flat bass (v4), no song (v7), LFOs
+    /* what an older save lacks starts empty: LFOs
      * off (v10), no punch-in lane (v11), one sound (v12), SHATTER (v13): vs_state_migrate does the rest */
     for (size_t i = bytes; i < sizeof *s; ++i) ((uint8_t *)s)[i] = 0;
-    if (bytes < VS_STATE_V6_BYTES) s->fx_on = 0xff;     /* before routing: every track reached the FX */
-    if (bytes < VS_STATE_V7_BYTES)                      /* before locks: none */
-        for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned i = 0; i < VS_LOCKS; ++i) s->lock[q][i].step = 0xff;
     if (!vs_state_valid(s)) return -1;
     if (h->version != VS_VERSION) vs_state_migrate(s, h->version);
     return 0;

@@ -117,6 +117,8 @@ int main(void)
     tap(VS_B_FX); tick_ms(300);                      /* back to DELAY, then the other pictures */
     tap(VS_B_FX); tick_ms(1500); shot("reverb"); tap(VS_B_FX); tick_ms(1500); shot("mdirt"); tap(VS_B_FX);
     tap(VS_B_FX); tick_ms(700); shot("shatter_page");
+    key(black_keys[0]); for (int i = 0; i < 7; ++i) tap(VS_B_ENV);       /* SHAPE, on to SEND */
+    tick_ms(1500); shot("kick_send");
     puts("doc screens written");
     return 0;
 }

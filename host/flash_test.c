@@ -104,56 +104,24 @@ int main(void)
     CHECK(project_erase(3) == 0 && project_info(3, nm) == 0, "clear slot");
     CHECK(project_load(3) != 0, "cleared slot will not load");
     CHECK(project_info(9, nm) == 1, "other slot untouched");
-    /* an older v4 project (no bass) still loads, with flat bass */
+    /* locks round-trip */
     {
-        struct vs_header h4 = { VS_PMAGIC, 4u, 0, (uint32_t)VS_STATE_V4_BYTES, 0 };
-        struct vs_state old = *st; old.param[0][VS_TUNE] = 77; old.slot = 5;
-        memcpy(old.name, "OLD SAVE    ", 12);
-        h4.crc = vs_crc32(&old, VS_STATE_V4_BYTES);
-        uint32_t at = VS_PROJ_BASE + 5u * VS_SLOT_BYTES;
-        memset(part + at, 0xff, VS_SLOT_BYTES);
-        memcpy(part + at, &h4, sizeof h4); memcpy(part + at + sizeof h4, &old, VS_STATE_V4_BYTES);
-        st->bass[0] = 99;
-        CHECK(project_info(5, nm) == 1 && strcmp(nm, "OLD SAVE") == 0, "v4 slot listed");
-        CHECK(project_load(5) == 0 && st->param[0][VS_TUNE] == 77 && st->bass[0] == 0, "v4 slot loads, bass flat");
-        CHECK(st->fx_on == 0xff, "v4 slot: every track routed to the FX, as before");
-    }
-    /* a v5 project (bass, no FX routing) */
-    {
-        struct vs_header h5 = { VS_PMAGIC, 5u, 0, (uint32_t)VS_STATE_V5_BYTES, 0 };
-        struct vs_state old = *st; old.param[0][VS_TUNE] = 66; old.bass[2] = 50; old.slot = 6;
-        h5.crc = vs_crc32(&old, VS_STATE_V5_BYTES);
-        uint32_t at = VS_PROJ_BASE + 6u * VS_SLOT_BYTES;
-        memset(part + at, 0xff, VS_SLOT_BYTES);
-        memcpy(part + at, &h5, sizeof h5); memcpy(part + at + sizeof h5, &old, VS_STATE_V5_BYTES);
-        st->fx_on = 0;
-        CHECK(project_load(6) == 0 && st->param[0][VS_TUNE] == 66 && st->bass[2] == 50 && st->fx_on == 0xff, "v5 slot loads");
-        CHECK(vs_lock_count(0) == 0 && vs_lock_count(15) == 0, "v5 slot: no locks");
-    }
-    /* a v6 project (routing, no locks), then locks round-trip in a v7 save */
-    {
-        struct vs_header h6 = { VS_PMAGIC, 6u, 0, (uint32_t)VS_STATE_V6_BYTES, 0 };
-        struct vs_state old = *st; old.fx_on = 0x21; old.slot = 7;
-        h6.crc = vs_crc32(&old, VS_STATE_V6_BYTES);
-        uint32_t at = VS_PROJ_BASE + 7u * VS_SLOT_BYTES;
-        memset(part + at, 0xff, VS_SLOT_BYTES);
-        memcpy(part + at, &h6, sizeof h6); memcpy(part + at + sizeof h6, &old, VS_STATE_V6_BYTES);
-        vs_lock_set(0, 3, 1, VS_DRIVE, 99);
-        CHECK(project_load(7) == 0 && st->fx_on == 0x21 && vs_lock_count(0) == 0, "v6 slot loads, no locks");
+        vs_lock_clear(2, 0xff, 0);
         CHECK(vs_lock_set(2, 5, 0, VS_DRIVE, 120) == 0 && vs_lock_set(2, 5, 0, VS_DTYPE, 40) == 0, "set locks");
         CHECK(project_save(8) == 0, "save with locks");
         vs_lock_clear(2, 0xff, 0);
         CHECK(project_load(8) == 0 && vs_lock_get(2, 5, 0, VS_DRIVE) == 120 && vs_lock_get(2, 5, 0, VS_DTYPE) == 40, "locks round-trip");
         for (int i = 0; i < VS_LOCKS - 2; ++i) vs_lock_set(2, (unsigned)(10 + i), 3, VS_DRIVE, i);
         CHECK(vs_lock_set(2, 60, 3, VS_DRIVE, 1) == -1, "pool full reported");
-        /* a v7 project (locks, no song) loads with an empty song; v8 keeps the song */
+        /* a v7 project (a test build's, before v1.0.0) is refused and changes nothing; a song round-trips */
         struct vs_header h7 = { VS_PMAGIC, 7u, 0, (uint32_t)VS_STATE_V7_BYTES, 0 };
         struct vs_state o7 = *st; o7.slot = 9;
         h7.crc = vs_crc32(&o7, VS_STATE_V7_BYTES);
-        at = VS_PROJ_BASE + 9u * VS_SLOT_BYTES;
+        uint32_t at = VS_PROJ_BASE + 9u * VS_SLOT_BYTES;
         memset(part + at, 0xff, VS_SLOT_BYTES);
         memcpy(part + at, &h7, sizeof h7); memcpy(part + at + sizeof h7, &o7, VS_STATE_V7_BYTES);
-        CHECK(project_load(9) == 0 && st->song_len == 0 && !st->song_on && vs_lock_get(2, 5, 0, VS_DRIVE) == 120, "v7 slot loads, no song");
+        o7 = *st;
+        CHECK(project_load(9) != 0 && memcmp(&o7, st, sizeof o7) == 0, "v7 slot refused");
         st->song[0].pattern = 4; st->song[0].bars = 3; st->song[1].pattern = 1; st->song[1].bars = 1;
         st->song_len = 2; st->song_on = 1; st->song_stop = 1;
         CHECK(project_save(10) == 0, "save with a song");
