@@ -188,7 +188,7 @@ struct vs_coef {
     int32_t svf_a1, svf_a2, svf_a3;                                /* Q28 */
     struct vs_dirt d;
     int32_t cho, dly, vrb, duck, level, pan_l, pan_r;              /* Q24 */
-    int32_t rumble;                                                /* KICK's lane, Q24 */
+    int32_t rumble, low;                                           /* KICK's lane, Q24 */
     int res;                                                       /* struck metal */
     uint32_t rlen[4], ring_mul;                                    /* its combs: half periods (samples, Q12), decay per sample Q30 */
     int32_t rcomp, rdamp, strike, hammer;                          /* the damping's own delay Q12; Q24, Q24, Q30 */
@@ -317,7 +317,7 @@ static int shat_odd, shat_hold, shat_shift, shat_hn, shat_count;
 static int32_t shat_held, shat_v, shat_gain;
 static int32_t shat_in[32];
 
-static int32_t bus_kick[32], b_boom[32], lane_env;
+static int32_t bus_kick[32], b_boom[32], b_low[32], lane_env, lane_low;
 /* RUMBLE: three combs at 1/16 rate (2.8 kHz), dark and driven, under the kick */
 static const uint16_t rum_n[3] VS_AUDIO_DATA = { 124, 167, 229 };
 static int16_t rum_buf[124 + 167 + 229];
@@ -527,6 +527,7 @@ VS_CTRL static uint32_t powseg_q30(uint32_t x)
     return x;
 }
 
+#define VS_LOW_K 524288                          /* LOW 64 = 2: as full as a clipped kick */
 /* What is struck: the pitches of its four combs against TUNE, Q12. A comb
  * brings its own odd harmonics; PIPE's are in tune, the others' are not. */
 #define VS_NMETAL 5
@@ -585,7 +586,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->vrb = p[VS_VRB] * fx;
     c->duck = p[VS_DUCK] * 132104;
     c->level = p[VS_LEVEL] * p[VS_LEVEL] * 1040;
-    uint32_t ph = (uint32_t)p[VS_PAN] * 8454660u;           /* 0..quarter turn */
+    const int lane = t == 0 && p[VS_DUCK];                  /* KICK in its lane: dead centre, PAN is LOW */
+    uint32_t ph = (lane ? 64u : p[VS_PAN]) * 8454660u;           /* 0..quarter turn */
     c->pan_r = lut_sin(ph);
     c->pan_l = lut_sin(ph + 1073741824u);
     c->choke = (p[VS_CHOKE] * 4) >> 7;
@@ -595,8 +597,8 @@ VS_CTRL static __attribute__((noinline)) void compute_coef(struct vs_coef *c, co
     c->fmmulN = powseg_q30(c->fmmul); c->nzmulN = powseg_q30(c->nzmul);
     {   int ks = key_shift(p[VS_TUNE], t);
         c->key_mul = ks > 0 ? semi_q15[12 - ks] : (uint32_t)semi_q15[-ks] * 2u; }
-    c->rumble = 0;
-    if (t == 0 && c->duck) { c->rumble = p[VS_CHO] * 132104; c->cho = 0; }
+    c->rumble = 0; c->low = 0;
+    if (lane) { c->rumble = p[VS_CHO] * 132104; c->low = p[VS_PAN] * VS_LOW_K; c->cho = 0; }
     c->res = VS_IS_METAL(t);
     if (c->res) {
         const uint16_t *mr = metal_ratio[(p[VS_HOLD] * VS_NMETAL) >> 7];
@@ -745,7 +747,7 @@ VS_CTRL static __attribute__((noinline)) void recompute_master(struct vs_master 
 /* ------------------------------------------------------------------ */
 static const uint8_t default_kit[VS_TRACKS][VS_NPARAM] = {
     /* TUN DEC PAM PDE  HLD SUB SNP RES  RAT IDX FMD FDB  NZ  NZT NZD NZC  CLK PUN ACC VAR  DRV TYP SHP BIA  BIT RTE TON MIX  CHO DLY VRB DUK  LVL PAN CHK GAT */
-    {  18,  84,  76,  64,   14,  95,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   95,  85,  64,   0,   72,  10,  40,  64,    0,   0,  95, 127,    0,   0,   0,  70,  112,  64,   0,   0 }, /* KICK: E1, long and driven, in its own lane */
+    {  18,  84,  76,  64,   24,  95,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   95,  85,  64,   0,   72,  10,  40,  64,    0,   0,  95, 127,    0,   0,   0,  70,  112,  64,   0,   0 }, /* KICK: E1, long and driven, in its own lane */
     {  60,  62,  30,  40,    0,   0,  40,  10,   28,  60,  45,  30,  105,   0,  78,  85,   55,  50,  64,   6,   78,  90,  40,  80,    0,   0, 110, 127,    0,  15,  70,   0,  100,  64,   0,   0 }, /* SNAR: fuzz, into the big room */
     {  36,  84,   0,  30,   13,  10,  45,   0,   20,  95,  28,  45,   40,   0,  22,  60,   45,  40,  70,   3,   58,  10,  30,  70,    0,   0, 112, 127,    0,   0,   5,  80,   98,  64,   0,   0 }, /* PIPE: E2, struck with a thump, driven */
     { 100,  35,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  35, 115,   20,  20,  80,  15,   50, 115,   0,  64,    0,   0, 127, 127,   20,   0,  10,  30,   72,  80,  40,   0 }, /* HATC */
@@ -827,7 +829,7 @@ static const char *const stock_pat[VS_STOCK_PATS] = {
 #define SLOW (GW | P_(4) | P_(8))
 static const uint8_t stock_set[][5] = {
     /* KICK: clipped flat, a clean click in front, BOOM above it and RUMBLE up to the next one */
-    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 66), SK(ALL, 0, VS_PAMT, 80), SK(ALL, 0, VS_PDEC, 62), SK(ALL, 0, VS_HOLD, 16),
+    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 66), SK(ALL, 0, VS_PAMT, 80), SK(ALL, 0, VS_PDEC, 62), SK(ALL, 0, VS_HOLD, 24),
     SK(ALL, 0, VS_INDEX, 60), SK(ALL, 0, VS_CLICK, 110), SK(ALL, 0, VS_NOISE, 45), SK(ALL, 0, VS_CHO, 90), SK(ALL, 0, VS_DUCK, 80), SK(ALL, 0, VS_DRIVE, 100),
     SK(ALL, 0, VS_DTYPE, 25), SK(ALL, 0, VS_SHAPE, 20), SK(ALL, 0, VS_TONE, 122), SK(ALL, 0, VS_LEVEL, 112),
     /* SNAR: a slab of fuzz, cut off */
@@ -1542,7 +1544,7 @@ VS_RARE void silence_all(void)
     { int16_t *b = res_buf[0]; for (unsigned i = 0; i < sizeof res_buf / 2u; ++i) b[i] = 0; }
     shat_w = 0;                                     /* a piece still held repeats nothing */
     for (unsigned i = 0; i < sizeof rum_buf / 2u; ++i) rum_buf[i] = 0;
-    rum_acc = rum_in = rum_lp = rum_y = rum_p = lane_env = 0;
+    rum_acc = rum_in = rum_lp = rum_y = rum_p = lane_env = lane_low = 0;
     for (unsigned i = 0; i < DLY_SIZE; ++i) { dly_l[i] = 0; dly_r[i] = 0; }
     for (unsigned i = 0; i < CHO_SIZE; ++i) cho_buf[i] = 0;
     for (unsigned ch = 0; ch < 2; ++ch) for (unsigned k = 0; k < 4; ++k) comb_lp[ch][k] = 0;
@@ -1593,6 +1595,7 @@ VS_INLINE int8_t dly_enc(int32_t x)                 /* Q24 -> square-law 8-bit *
  * ratchet repeat, the end of the stop fade), so every voice sees exactly the
  * state it would see rendering one sample at a time. */
 #define SEG 32u
+#define VS_LOW_A K_Q24(0.0184)                     /* 130 Hz */
 #define FADEN_Q30 914615286     /* FADE_Q30 ^ SEG; the coefficients hold their decays ^ SEG too */
 _Static_assert(SEG == 32u, "the decays over a run are precomputed for 32 samples");
 /* Per-sample step of a straight line from s to e over len samples */
@@ -1899,9 +1902,9 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
         v->rng = rng; v->nz_lp = nz_lp;
     }
     if (c->res) res_run(t == VS_METAL_T ? 0 : 1, v, c, xb, n);
+    if (lane) for (unsigned k = 0; k < n; ++k) b_low[k] = MULQ(xb[k], c->low, 24);
     if (c->d.mix)   /* 2: dirt (DRIVE, TYPE, SHAPE, BIAS, MIX) */
         dirt_run(&c->d, xb, n, (int32_t)(((int64_t)c->d.drive_q16 * (blast ? v->drive_boost * 3u : v->drive_boost)) >> 16));
-    if (lane && (sub || click)) for (unsigned k = 0; k < n; ++k) xb[k] += b_boom[k];
     if (c->d.hold > 1 || c->d.shift) {   /* GRIT: BITS and RATE */
         int crush_n = v->crush_n; int32_t crush_v = v->crush_v;
         const int hold = c->d.hold, shift = c->d.shift;
@@ -1910,6 +1913,15 @@ VS_SHARED void voice_run(unsigned t, unsigned len, int blast)
             xb[k] = crush_v;
         }
         v->crush_n = crush_n; v->crush_v = crush_v;
+    }
+    if (lane) {   /* the lows as they were before all that, at LOW, in place of what it made of them; BOOM, CLICK */
+        int32_t lo = lane_low;
+        for (unsigned k = 0; k < n; ++k) {
+            lo += MULQ(b_low[k] - xb[k] - lo, VS_LOW_A, 24);
+            xb[k] += lo;
+            if (sub || click) xb[k] += b_boom[k];
+        }
+        lane_low = lo;
     }
     {   /* 3: TONE + RES, DC blocker, level and pan, into the buses */
         const int32_t a1 = c->svf_a1, a2 = c->svf_a2, a3 = c->svf_a3;
@@ -2382,6 +2394,7 @@ VS_CTRL const char *vs_param_label(unsigned t, unsigned p)
     if (t == 0 && st.param[0][VS_DUCK]) {                /* KICK in its lane */
         if (p == VS_SUB) return "BOOM";
         if (p == VS_CHO) return "RUMBLE";
+        if (p == VS_PAN) return "LOW";
     }
     return VS_IS_METAL(t) && p < 12 ? metal_names[p] : vs_param_name(p);
 }
@@ -2432,7 +2445,8 @@ VS_CTRL void vs_value_format(unsigned t, unsigned p, int v, char out[8])
     case VS_GATE: if (!v) put_str(out, "OFF"); else put_ms(out, 10 + v * v * 600 / 16129); break;
     case VS_NZTONE: if (v < 64) put_suffix(out, 64 - v, " DK"); else put_suffix(out, v - 63, " BR"); break;
     case VS_PAN:
-        if (v == 64) put_str(out, "C");
+        if (t == 0 && st.param[0][VS_DUCK]) put_int(out, v);
+        else if (v == 64) put_str(out, "C");
         else if (v < 64) put_suffix(out, 64 - v, "L"); else put_suffix(out, v - 64, "R");
         break;
     case VS_CHOKE: { int g = (v * 4) >> 7; if (!g) put_str(out, "NONE"); else { out[0] = 'G'; out[1] = (char)('0' + g); out[2] = 0; } break; }

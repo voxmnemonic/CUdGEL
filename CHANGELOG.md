@@ -10,6 +10,7 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 - **A massive kick.** It no longer goes through the master distortion with everything else: it hits past it, and the whole mix dips under it.
   On the kick's sound pages, DUCK sets how far, BOOM (SUB before) adds the thump that was missing, and the new RUMBLE (CHORUS before) fills the
   gaps between hits with a dark, distorted tail.
+- **Distort the kick without losing its weight:** its low end stays clean under DIRT and GRIT, and LOW (PAN before) sets how much of it you hear.
 - The stock projects and new projects have the new kick. **Your own projects sound the same** until you turn up the kick's DUCK; if you had
   turned it up before, when it did nothing, that kick changes now. Turn it back to 0 for the old sound.
 - Projects are saved as in v1.4.0 to v1.9.2. Projects from test builds older than v1.0.0 no longer load.

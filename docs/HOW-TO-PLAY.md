@@ -124,10 +124,11 @@ Turn K2 back down and STMP's own sound returns. Save first if you've changed tha
 
 ### A massive kick
 
-On the kick, **DUCK** (**SEND** page) works for the whole mix. Turn it up and the kick skips the master distortion, and everything else dips under it on each hit. New projects and the stock projects start with it on. Two more knobs change with it:
+On the kick, **DUCK** (**SEND** page) works for the whole mix. Turn it up and the kick skips the master distortion, and everything else dips under it on each hit. New projects and the stock projects start with it on. Three more knobs change with it:
 
 - **BOOM** (SUB before, on the **SHAPE** page): a clean tone an octave above the kick's own, for the thump you hear on small speakers.
 - **RUMBLE** (CHORUS before, on the **SEND** page): a dark, distorted tail that fills the gaps between kicks.
+- **LOW** (PAN before, on the **OUT** page): the low end. Distortion and crush leave the kick's lows alone, so it stays heavy however hard you drive it. Turn LOW up for more weight.
 
 <img src="screens/kick_send.png" width="240" alt="The SEND page of the kick: RUMBLE, DELAY, REVERB and DUCK">
 
@@ -310,7 +311,7 @@ You don't need this to get started. Open a table to see what each knob does, fro
 | **DIRT** | DRIVE: how hard it's pushed | TYPE: SOFT, HARD, FOLD, RECT, FUZZ or RASP | SHAPE: changes the curve, differently for each type | BIAS: pushes the wave off centre |
 | **GRIT** | BITS: bit crush | RATE: sample-rate crush | TONE: low-pass cutoff | MIX: clean against distorted (DIRT) |
 | **SEND** | CHORUS (RUMBLE on the kick) | DELAY | REVERB | DUCK: how much the kick pushes this track down. On the kick: the whole mix |
-| **OUT** | LEVEL | PAN | CHOKE: tracks in the same group (G1–G3) cut each other off | GATE: cuts the hit off after this long |
+| **OUT** | LEVEL | PAN (LOW on the kick) | CHOKE: tracks in the same group (G1–G3) cut each other off | GATE: cuts the hit off after this long |
 
 The two hats start in the same choke group, so a closed hat stops an open one.
 
