@@ -61,7 +61,7 @@ int main(void)
     CHECK(storage_save() == 0, "save 1");
     vs_param_set(0, VS_TUNE, 88);
     CHECK(storage_save() == 0, "save 2 (other slot)");
-    vs_engine_load_stock(VS_IRON);
+    vs_engine_load_stock(3);
     storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 88, "newest slot wins");
     CHECK(vs_state()->pattern[3].steps[2][40] == 3, "pattern data round-trips");
@@ -69,10 +69,10 @@ int main(void)
     uint32_t newer = (save_sequence & 1u);
     uint8_t saved_byte = part[VS_FLASH_BASE + newer * VS_SLOT_BYTES + 100];
     part[VS_FLASH_BASE + newer * VS_SLOT_BYTES + 100] ^= 0x5a;
-    vs_engine_load_stock(VS_IRON); storage_load();
+    vs_engine_load_stock(3); storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 77, "corrupt slot rejected, older slot used");
     part[VS_FLASH_BASE + newer * VS_SLOT_BYTES + 100] = saved_byte;
-    vs_engine_load_stock(VS_IRON); storage_load();
+    vs_engine_load_stock(3); storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 88, "repaired slot is newest again");
     /* power cut during save 3: the newest complete save (88) must survive */
     vs_param_set(0, VS_TUNE, 99);
@@ -80,12 +80,12 @@ int main(void)
         fail_after = cut; writes = 0;
         CHECK(storage_save() != 0, "interrupted save reports failure");
         fail_after = -1;
-        vs_engine_load_stock(VS_IRON); storage_load();
+        vs_engine_load_stock(3); storage_load();
         CHECK(vs_state()->param[0][VS_TUNE] == 88, "previous save survives an interrupted write");
         vs_param_set(0, VS_TUNE, 99);
     }
     CHECK(storage_save() == 0, "save after recovery");
-    vs_engine_load_stock(VS_IRON); storage_load();
+    vs_engine_load_stock(3); storage_load();
     CHECK(vs_state()->param[0][VS_TUNE] == 99, "new save loads");
     /* project slots: save two projects, load them back, clear one */
     struct vs_state *st = vs_state();
@@ -99,7 +99,7 @@ int main(void)
     CHECK(project_info(0, nm) == 0, "empty slot reports empty");
     CHECK(project_load(3) == 0 && st->param[0][VS_TUNE] == 11 && st->slot == 3, "load slot 4");
     CHECK(project_load(9) == 0 && st->param[0][VS_TUNE] == 33 && st->slot == 9, "load slot 10");
-    vs_engine_load_stock(VS_IRON); storage_load();
+    vs_engine_load_stock(3); storage_load();
     CHECK(st->param[0][VS_TUNE] == 33 && st->slot == 9, "boot restores the last loaded project");
     CHECK(project_erase(3) == 0 && project_info(3, nm) == 0, "clear slot");
     CHECK(project_load(3) != 0, "cleared slot will not load");
@@ -154,7 +154,7 @@ int main(void)
             CHECK(!memcmp(st->kit[q].param, st->param, sizeof st->param) && !memcmp(st->kit[q].fx, st->mparam, VS_NFX)
                   && !memcmp(st->kit[q].lfo, st->lfo, sizeof st->lfo) && st->kit[q].fx_on == st->fx_on, "every pattern has its sound");
         CHECK(VS_REST_END <= GROOVE_LIBRARY_OFFSET, "the saves stay in the sample area");
-        vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
+        vs_engine_load_stock(3); vs_engine_apply_all();
     }
     /* a v12 project, from when tracks 3 and 7 were synths: its drums, steps and mix as they were, the synths now metal */
     {
@@ -182,7 +182,7 @@ int main(void)
     }
     /* a v13 project, as v1.3.0 writes it: every pattern's own drums and mix as they were, its synths now metal */
     {
-        vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
+        vs_engine_load_stock(3); vs_engine_apply_all();
         static struct vs_state old; old = *st; old.slot = 12; old.current = 3;
         old.param[0][VS_HOLD] = 33; old.param[2][VS_HOLD] = 101; old.param[2][VS_LEVEL] = 71;
         old.kit[5].param[0][VS_HOLD] = 44; old.kit[5].param[7][VS_NZTYPE] = VS_TEETH; old.kit[5].fx[VS_M_RVSIZE] = 7; old.kit[5].fx_on = 0x81;
@@ -206,7 +206,7 @@ int main(void)
         CHECK(k->param[2][VS_HOLD] != 101 && k->param[6][VS_GATE] == 0 && !k->lfo[6][1][0] && vs_lock_get(5, 5, 6, VS_TONE) == -1, "v13: a pattern's synth settings, locks and LFOs give way to metal");
         CHECK(st->shatter[5][1] == 80, "v13: SHATTER at its defaults");
         CHECK(VS_REST(at) + sizeof(struct vs_state) - VS_FIRST_BYTES <= VS_REST_END, "the save fits");
-        vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
+        vs_engine_load_stock(3); vs_engine_apply_all();
     }
     /* MIDI routing */
     vs_device_midi((const uint8_t[]){0xfa}, 1);

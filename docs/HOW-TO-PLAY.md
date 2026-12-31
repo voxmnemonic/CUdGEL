@@ -74,7 +74,7 @@ A mark above a step is an accent, lines inside it are ratchets, and a notch is a
 
 **Nothing saves by itself.** Save before you switch off.
 
-Tap **SAVE** to open Files: the stock projects, **S1** to **S3**, then your 16 project slots.
+Tap **SAVE** to open Files: the stock projects, **S1** to **S5**, then your 16 project slots.
 
 - **K1** picks a slot. **K3** moves along the name and **K4** changes the letter.
 - **White key 1** loads, **2** saves, **3** clears the slot and **4** starts a new project.
@@ -86,7 +86,15 @@ another name before you've played anything, make another new project. You can st
 
 Loading or starting a project replaces the one you're working on. The project you last saved or loaded opens the next time you switch on.
 
-S1 to S3 are always there to play with, and nothing can save over them. If you change one and press SAVE on it, Files moves to your first empty slot; press SAVE again to keep your version there.
+| | Stock project | What it is | Speed | Patterns |
+|---|---|---|---|---|
+| S1 | **BLACK MOTOR** | Hard industrial | 147 BPM | 3 |
+| S2 | **SLOW HAMMER** | Dark ambient, muted drums | 112 BPM | 3 |
+| S3 | **TAR ENGINE** | Dark ambient, darker | 100 BPM | 3 |
+| S4 | **COLD FURNACE** | Slow industrial | 92 BPM | 2 |
+| S5 | **DEAD WEIGHT** | Slow industrial, heavier | 80 BPM | 2 |
+
+S1 to S5 are always there to play with, and nothing can save over them. If you change one and press SAVE on it, Files moves to your first empty slot; press SAVE again to keep your version there.
 
 ## Shape the sounds (ENV)
 
@@ -251,7 +259,7 @@ CUdGEL can lead a second FM-1 that runs [IKLwA](https://github.com/voxmnemonic/i
 2. On CUdGEL, hold **EDIT** and press **GLO**. It says LINK: WAITING, then LINKED. This can take half a minute.
 3. Press **PLAY** on CUdGEL.
 
-IKLwA follows the tempo, start and stop, and changes pattern on the same bar. CUdGEL's drums can duck its sound. The stock projects BLACK MOTOR and GRAVE WEIGHT are on both, made to play together.
+IKLwA follows the tempo, start and stop, and changes pattern on the same bar. CUdGEL's drums can duck its sound. The five stock projects are on both, made to play together: load the same one on each.
 
 **Your punch-ins can stay on the drums or play on IKLwA too.** That is **PUNCH-IN** on IKLwA's LINK page (press GLO twice there, then K4), and each IKLwA project keeps its own choice.
 

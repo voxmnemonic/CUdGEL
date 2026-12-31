@@ -129,8 +129,7 @@ void vs_engine_init(void);                         /* and the first stock projec
 struct vs_state *vs_state(void);
 /* The projects it ships with, first in the list of projects. IKLwA has its halves
  * of the first two, also first. */
-#define VS_STOCKS 3
-#define VS_IRON 2
+#define VS_STOCKS 5
 void vs_engine_load_stock(unsigned i);             /* then vs_engine_apply_all */
 const char *vs_stock_name(unsigned i);             /* VS_NAME_LEN characters */
 void vs_engine_apply_all(void);                    /* after loading a state */

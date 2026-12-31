@@ -57,7 +57,7 @@ static int link_on; static int fake_link(int go) { link_on ^= go; return link_on
 
 int main(void)
 {
-    vs_engine_init(); vs_engine_load_stock(VS_IRON); vs_engine_apply_all();
+    vs_engine_init(); vs_engine_load_stock(3); vs_engine_apply_all();
     fake_used[0] = 1; fake_slot[0] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[0].name[k] = "GRINDER     "[k];
     fake_used[7] = 1; fake_slot[7] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[7].name[k] = "RUST CHAPEL "[k];
     struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info, fake_link };
@@ -290,7 +290,9 @@ int main(void)
         for (unsigned q = 0; q < 8; ++q) {
             unsigned hits = 0;
             for (unsigned t = 0; t < VS_TRACKS; ++t) for (unsigned k = 0; k < st->pattern[q].length[t]; ++k) hits += st->pattern[q].steps[t][k] & VS_STEP_ON;
-            if (!hits != (q >= (i == VS_IRON ? 8u : 3u - i))) { printf("FAIL: stock %u pattern %u has %u hits\n", i, q + 1, hits); return 1; }
+            for (unsigned t = 0; i && hits && t < VS_TRACKS; ++t)
+                if (st->pattern[q].length[t] != 64) { printf("FAIL: stock %u pattern %u track %u is %u steps\n", i, q + 1, t + 1, st->pattern[q].length[t]); return 1; }
+            if (!hits != (q >= (i < 3 ? 3u : 2u))) { printf("FAIL: stock %u pattern %u has %u hits\n", i, q + 1, hits); return 1; }
         }
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned k = 0; k < VS_LOCKS; ++k) {
             const struct vs_lock l = st->lock[q][k];
