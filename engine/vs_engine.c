@@ -745,7 +745,7 @@ VS_CTRL static __attribute__((noinline)) void recompute_master(struct vs_master 
 /* ------------------------------------------------------------------ */
 static const uint8_t default_kit[VS_TRACKS][VS_NPARAM] = {
     /* TUN DEC PAM PDE  HLD SUB SNP RES  RAT IDX FMD FDB  NZ  NZT NZD NZC  CLK PUN ACC VAR  DRV TYP SHP BIA  BIT RTE TON MIX  CHO DLY VRB DUK  LVL PAN CHK GAT */
-    {  18,  92,  76,  70,   14,  80,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   75,  85,  64,   0,   72,  10,  40,  64,    0,   0,  95, 127,    0,   0,   0,   0,  112,  64,   0,   0 }, /* KICK: E1, long and driven */
+    {  18,  84,  76,  64,   14,  95,  60,  25,   20,  22,  50,  10,    5,   0,  20,  64,   95,  85,  64,   0,   72,  10,  40,  64,    0,   0,  95, 127,    0,   0,   0,  70,  112,  64,   0,   0 }, /* KICK: E1, long and driven, in its own lane */
     {  60,  62,  30,  40,    0,   0,  40,  10,   28,  60,  45,  30,  105,   0,  78,  85,   55,  50,  64,   6,   78,  90,  40,  80,    0,   0, 110, 127,    0,  15,  70,   0,  100,  64,   0,   0 }, /* SNAR: fuzz, into the big room */
     {  36,  84,   0,  30,   13,  10,  45,   0,   20,  95,  28,  45,   40,   0,  22,  60,   45,  40,  70,   3,   58,  10,  30,  70,    0,   0, 112, 127,    0,   0,   5,  80,   98,  64,   0,   0 }, /* PIPE: E2, struck with a thump, driven */
     { 100,  35,   0,  10,    0,   0,   0,   0,  124, 100,  59,  60,   90,  64,  35, 115,   20,  20,  80,  15,   50, 115,   0,  64,    0,   0, 127, 127,   20,   0,  10,  30,   72,  80,  40,   0 }, /* HATC */
@@ -826,10 +826,10 @@ static const char *const stock_pat[VS_STOCK_PATS] = {
 #define P_(n) (0x10u << (n))          /* IRON LITURGY's pattern n */
 #define SLOW (GW | P_(4) | P_(8))
 static const uint8_t stock_set[][5] = {
-    /* KICK: clipped flat, a click in front, its tail held up to the next one */
-    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 69), SK(ALL, 0, VS_PAMT, 90), SK(ALL, 0, VS_PDEC, 52), SK(ALL, 0, VS_HOLD, 12),
-    SK(ALL, 0, VS_SUB, 0), SK(ALL, 0, VS_INDEX, 60), SK(ALL, 0, VS_CLICK, 100), SK(ALL, 0, VS_NOISE, 70), SK(ALL, 0, VS_DRIVE, 100),
-    SK(ALL, 0, VS_DTYPE, 25), SK(ALL, 0, VS_SHAPE, 20), SK(ALL, 0, VS_TONE, 122), SK(ALL, 0, VS_LEVEL, 106),
+    /* KICK: clipped flat, a clean click in front, BOOM above it and RUMBLE up to the next one */
+    SK(ALL, 0, VS_TUNE, 24), SK(ALL, 0, VS_DECAY, 66), SK(ALL, 0, VS_PAMT, 80), SK(ALL, 0, VS_PDEC, 62), SK(ALL, 0, VS_HOLD, 16),
+    SK(ALL, 0, VS_INDEX, 60), SK(ALL, 0, VS_CLICK, 110), SK(ALL, 0, VS_NOISE, 45), SK(ALL, 0, VS_CHO, 90), SK(ALL, 0, VS_DUCK, 80), SK(ALL, 0, VS_DRIVE, 100),
+    SK(ALL, 0, VS_DTYPE, 25), SK(ALL, 0, VS_SHAPE, 20), SK(ALL, 0, VS_TONE, 122), SK(ALL, 0, VS_LEVEL, 112),
     /* SNAR: a slab of fuzz, cut off */
     SK(ALL, 1, VS_TUNE, 54), SK(ALL, 1, VS_DECAY, 60), SK(ALL, 1, VS_NOISE, 120), SK(ALL, 1, VS_NZDEC, 74), SK(ALL, 1, VS_DRIVE, 104),
     SK(ALL, 1, VS_VRB, 46), SK(ALL, 1, VS_LEVEL, 116),
@@ -1009,8 +1009,8 @@ VS_CTRL void vs_engine_load_stock(unsigned n)
  * crush and sends taken out), nothing in any pattern, no song.
  * Each entry: the tracks it sets (a bit each), the parameter, the value. */
 static const uint8_t tame_kit[][3] = {
-    { 0xff, VS_CHO, 0 }, { 0xff, VS_DLY, 0 }, { 0xff, VS_VRB, 0 }, { 0xff, VS_DUCK, 0 },
-    { 0xff, VS_DRIVE, 20 }, { 0xff, VS_DTYPE, 0 }, { 0xff, VS_BITS, 0 }, { 0xff, VS_RATE, 0 },
+    { 0xff, VS_CHO, 0 }, { 0xff, VS_DLY, 0 }, { 0xff, VS_VRB, 0 }, { 0xfe, VS_DUCK, 0 },
+    { 0xff, VS_DRIVE, 20 }, { 0x01, VS_DRIVE, 45 }, { 0xff, VS_DTYPE, 0 }, { 0xff, VS_BITS, 0 }, { 0xff, VS_RATE, 0 },
     { 0x10, VS_DECAY, 80 },                     /* HATO: rings on without the drive */
 };
 VS_CTRL void vs_engine_new_project(void)
@@ -2379,6 +2379,10 @@ VS_CTRL const char *vs_param_label(unsigned t, unsigned p)
 {
     static const char *const metal_names[12] = {
         "TUNE", "RING", "BEND", "B.DEC", "SHAPE", "SPREAD", "DAMP", "RES", "H.PITCH", "HAMMER", "H.DEC", "STRIKE" };
+    if (t == 0 && st.param[0][VS_DUCK]) {                /* KICK in its lane */
+        if (p == VS_SUB) return "BOOM";
+        if (p == VS_CHO) return "RUMBLE";
+    }
     return VS_IS_METAL(t) && p < 12 ? metal_names[p] : vs_param_name(p);
 }
 /* A save from before the two synths (BASS and 2OSC) became struck metal:

@@ -11,6 +11,7 @@ gcc $SAN -o build/screens host/screens.c engine/vs_engine.c ui/vs_ui.c ui/vs_gfx
 ./build/render_demo build/demo.wav 24
 gcc $SAN -o build/stop_test host/stop_test.c engine/vs_engine.c -lm && ./build/stop_test
 gcc $SAN -o build/long_kick host/long_kick.c engine/vs_engine.c -lm && ./build/long_kick
+gcc $SAN -o build/kick_test host/kick_test.c engine/vs_engine.c -lm && ./build/kick_test
 gcc $SAN -o build/tail_test host/tail_test.c engine/vs_engine.c -lm && ./build/tail_test
 gcc $SAN -o build/clock_test host/clock_test.c engine/vs_engine.c -lm && ./build/clock_test
 gcc $SAN -o build/talk_test host/talk_test.c engine/vs_engine.c ui/vs_gfx.c -lm && ./build/talk_test
@@ -22,7 +23,7 @@ gcc $SAN -o build/teeth_test host/teeth_test.c engine/vs_engine.c -lm && ./build
 # and the reverb loops round toward zero so tails die out.)
 # First number: the stock project it boots (0 BLACK MOTOR, 1 GRAVE WEIGHT, 2 IRON LITURGY).
 for boot in 0 1 2; do gcc $SAN -DVS_BOOT_STOCK=$boot -o build/bench$boot host/bench.c host/bench_core.c engine/vs_engine.c -lm; done
-for want in "0 0 1 fd511b5b" "1 0 1 44bc7d07" "2 0 1 24cefdc1" "2 1 1 7867eb81" "2 2 1 49a5e55b" "2 3 1 a6a8d02d" "2 3 2 073e8856"; do
+for want in "0 0 1 2bb48f06" "1 0 1 ea98b147" "2 0 1 58f99038" "2 1 1 e3c1c905" "2 2 1 49a5e55b" "2 3 1 0b7365e6" "2 3 2 b7351fe6"; do
   set -- $want
   got=$(./build/bench$1 $2 $3 | awk '{print $3}')
   [ "$got" = "$4" ] || { echo "bench project $1 scenario $2 scale $3: checksum $got, want $4"; exit 1; }

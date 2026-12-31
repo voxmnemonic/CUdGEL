@@ -112,15 +112,12 @@ struct vs_state {
     struct vs_kit kit[VS_PATTERNS];     /* every pattern's sound (v13) */
     uint8_t shatter[VS_PATTERNS][4];    /* SHATTER, each pattern's: SIZE, CRUSH, DROP, FADE (v14) */
 };
-/* Older saves are this struct cut short: v13 has no SHATTER, v12 has one sound for every pattern, v11 has no punch-in lane, v8-v10 no LFOs, v7 no song, v6 no locks, v5 no fx_on, v4 no bass[]. */
+/* Older saves are this struct cut short: v13 has no SHATTER, v12 has one sound for every pattern, v11 has no punch-in lane, v8-v10 no LFOs. Test builds' from before (v4-v7) no longer load. */
 #define VS_STATE_V13_BYTES offsetof(struct vs_state, shatter)
 #define VS_STATE_V12_BYTES offsetof(struct vs_state, kit)
 #define VS_STATE_V11_BYTES (VS_STATE_V12_BYTES - VS_PATTERNS * 6)
 #define VS_STATE_V10_BYTES (VS_STATE_V11_BYTES - VS_TRACKS * 8)
 #define VS_STATE_V7_BYTES (VS_STATE_V10_BYTES - sizeof(struct vs_song_step) * VS_SONG_LEN - 3)
-#define VS_STATE_V6_BYTES (VS_STATE_V7_BYTES - sizeof(struct vs_lock) * VS_PATTERNS * VS_LOCKS)
-#define VS_STATE_V5_BYTES (VS_STATE_V6_BYTES - 1)
-#define VS_STATE_V4_BYTES (VS_STATE_V5_BYTES - VS_TRACKS)
 #define VS_SLOTS 16
 #define VS_NAME_LEN 12
 

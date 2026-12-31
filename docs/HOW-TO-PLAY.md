@@ -96,9 +96,9 @@ Tap **ENV** for the selected track's sound. Each track has nine pages of four se
 
 Good pages to start with:
 
-- **BODY:** tuning, length, and how far the pitch drops. Turn up P.AMT for a deep, booming kick.
+- **BODY:** tuning, length, and how far the pitch drops. Turn up P.AMT for a kick that drops harder.
 - **DIRT:** how hard the sound is distorted, and which of six distortions it uses.
-- **SEND:** how much goes to the chorus, delay and reverb.
+- **SEND:** how much goes to the chorus, delay and reverb. On the kick, DUCK and RUMBLE make it [massive](#a-massive-kick).
 - **OUT:** level and left-right position.
 
 [Every setting](#every-setting) lists the rest.
@@ -121,6 +121,17 @@ TEETH is a sound for STMP that plays its own rhythm. One hit chatters for about 
 4. Tap **black key 8** to hear it, or place a single step on the grid.
 
 Turn K2 back down and STMP's own sound returns. Save first if you've changed that sound: it's only kept until you load a project or switch off.
+
+### A massive kick
+
+On the kick, **DUCK** (**SEND** page) works for the whole mix. Turn it up and the kick skips the master distortion, and everything else dips under it on each hit. New projects and the stock projects start with it on. Two more knobs change with it:
+
+- **BOOM** (SUB before, on the **SHAPE** page): a clean tone an octave above the kick's own, for the thump you hear on small speakers.
+- **RUMBLE** (CHORUS before, on the **SEND** page): a dark, distorted tail that fills the gaps between kicks.
+
+<img src="screens/kick_send.png" width="240" alt="The SEND page of the kick: RUMBLE, DELAY, REVERB and DUCK">
+
+At DUCK 0 it is a plain drum like the others.
 
 ## Effects (FX)
 
@@ -292,13 +303,13 @@ You don't need this to get started. Open a table to see what each knob does, fro
 | Group | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
 | **BODY** | TUNE: pitch | DECAY: how long the hit rings | P.AMT: how far the pitch drops | P.DEC: how long the drop takes |
-| **SHAPE** | HOLD: stays at full level this long before it decays | SUB: a sine an octave below | SNAP: a sharper start to the pitch drop | RES: resonance at the TONE cutoff (on GRIT) |
+| **SHAPE** | HOLD: stays at full level this long before it decays | SUB: a sine an octave below (BOOM on the [kick](#a-massive-kick)) | SNAP: a sharper start to the pitch drop | RES: resonance at the TONE cutoff (on GRIT) |
 | **FM** | RATIO: pitch of the modulator against the drum | INDEX: how much FM, from pure to metallic | FM.DEC: how fast the FM fades | FDBK: feedback, towards noise |
 | **NOISE** | NOISE: level | NZ.TYPE: WHITE, METAL or RING (and [TEETH](#teeth) on STMP) | NZ.DEC: how long it lasts | NZ.TONE: darker to the left, brighter to the right |
 | **HIT** | CLICK: a tick at the start | PUNCH: extra level while the pitch drops | ACCENT: how much harder accented steps hit | VARY: random pitch and level on each hit |
 | **DIRT** | DRIVE: how hard it's pushed | TYPE: SOFT, HARD, FOLD, RECT, FUZZ or RASP | SHAPE: changes the curve, differently for each type | BIAS: pushes the wave off centre |
 | **GRIT** | BITS: bit crush | RATE: sample-rate crush | TONE: low-pass cutoff | MIX: clean against distorted (DIRT) |
-| **SEND** | CHORUS | DELAY | REVERB | DUCK: how much the kick pushes this track down |
+| **SEND** | CHORUS (RUMBLE on the kick) | DELAY | REVERB | DUCK: how much the kick pushes this track down. On the kick: the whole mix |
 | **OUT** | LEVEL | PAN | CHOKE: tracks in the same group (G1–G3) cut each other off | GATE: cuts the hit off after this long |
 
 The two hats start in the same choke group, so a closed hat stops an open one.

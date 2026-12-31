@@ -255,10 +255,10 @@ int main(void)
         for (int q = 0; q < VS_PATTERNS; ++q) for (int t = 0; t < VS_TRACKS; ++t) for (int i = 0; i < VS_MAX_STEPS; ++i)
             hits += vs_state()->pattern[q].steps[t][i] & VS_STEP_ON;
         if (hits || !named() || vs_state()->song_len) { printf("FAIL: NEW PROJECT (%d hits)\n", hits); return 1; } }
-    {   /* ...with the tame kit: no FX sends, no ducking, no crush, no master dirt */
+    {   /* ...with the tame kit: no FX sends, no ducking but under the KICK, no crush, no master dirt */
         struct vs_state *st = vs_state();
         for (int t = 0; t < VS_TRACKS; ++t)
-            if (st->param[t][VS_CHO] || st->param[t][VS_DLY] || st->param[t][VS_VRB] || st->param[t][VS_DUCK] ||
+            if (st->param[t][VS_CHO] || st->param[t][VS_DLY] || st->param[t][VS_VRB] || !st->param[t][VS_DUCK] != (t != 0) ||
                 st->param[t][VS_BITS] || st->param[t][VS_RATE] || st->lfo[t][0][0] || st->lfo[t][1][0]) {
                 printf("FAIL: NEW PROJECT kit, track %d\n", t); return 1; }
         if (st->fx_on || st->mparam[VS_M_DRIVE] || vs_lock_count(0)) { printf("FAIL: NEW PROJECT master\n"); return 1; } }

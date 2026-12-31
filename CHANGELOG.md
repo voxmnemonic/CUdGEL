@@ -7,6 +7,13 @@ that heading to the version (`## v1.0.1`) and start a new empty one above it
 
 ## Unreleased
 
+- **A massive kick.** It no longer goes through the master distortion with everything else: it hits past it, and the whole mix dips under it.
+  On the kick's sound pages, DUCK sets how far, BOOM (SUB before) adds the thump that was missing, and the new RUMBLE (CHORUS before) fills the
+  gaps between hits with a dark, distorted tail.
+- The stock projects and new projects have the new kick. **Your own projects sound the same** until you turn up the kick's DUCK; if you had
+  turned it up before, when it did nothing, that kick changes now. Turn it back to 0 for the old sound.
+- Projects are saved as in v1.4.0 to v1.9.2. Projects from test builds older than v1.0.0 no longer load.
+
 ## v1.9.2
 
 - **A fresh project in two presses:** hold EDIT and press SAVE twice, on any page. It opens on an empty grid with a random brooding name,
