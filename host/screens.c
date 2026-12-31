@@ -57,7 +57,7 @@ static int link_on; static int fake_link(int go) { link_on ^= go; return link_on
 
 int main(void)
 {
-    vs_engine_init(); vs_engine_load_stock(2); vs_engine_apply_all();
+    vs_engine_init(); vs_engine_load_stock(3); vs_engine_apply_all();
     fake_used[0] = 1; fake_slot[0] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[0].name[k] = "GRINDER     "[k];
     fake_used[7] = 1; fake_slot[7] = *vs_state(); for (int k = 0; k < 12; ++k) fake_slot[7].name[k] = "RUST CHAPEL "[k];
     struct vs_ui_hooks h = { fake_save, fake_slot_save, fake_slot_load, fake_slot_erase, fake_slot_info, fake_link };

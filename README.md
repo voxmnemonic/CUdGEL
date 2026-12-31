@@ -65,7 +65,7 @@ Bluetooth. Hold **EDIT** and press **GLO** on CUdGEL, and wait for LINKED. [More
 - **Six kinds of distortion.** Then chorus, delay, a gated reverb, and two LFOs crawling under every track.
 - **Hold a key and it comes apart.** Stutter it, shatter it, let something else play it. Let go and it comes back in time.
 - **Leave it to rot.** CORRUPT eats a track one key at a time. Touch the key again and it forgets.
-- **Five stock projects,** already loud: BLACK MOTOR at 147 BPM, then slower and slower, down to DEAD WEIGHT at 80.
+- **Five stock projects,** from BLACK MOTOR's hard industrial to two of dark ambient, SLOW HAMMER and TAR ENGINE.
 - **MIDI clock,** for the rest of the congregation.
 
 **[How to play CUdGEL](docs/HOW-TO-PLAY.md)** tells you everything. Almost everything.

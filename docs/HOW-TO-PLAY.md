@@ -86,13 +86,13 @@ another name before you've played anything, make another new project. You can st
 
 Loading or starting a project replaces the one you're working on. The project you last saved or loaded opens the next time you switch on.
 
-| | Stock project | Speed | Patterns |
-|---|---|---|---|
-| S1 | **BLACK MOTOR** | 147 BPM | 3 |
-| S2 | **SLOW HAMMER** | 112 BPM | 3 |
-| S3 | **TAR ENGINE** | 100 BPM | 3 |
-| S4 | **COLD FURNACE** | 92 BPM | 2 |
-| S5 | **DEAD WEIGHT** | 80 BPM | 2 |
+| | Stock project | What it is | Speed | Patterns |
+|---|---|---|---|---|
+| S1 | **BLACK MOTOR** | Hard industrial | 147 BPM | 3 |
+| S2 | **SLOW HAMMER** | Dark ambient, muted drums | 112 BPM | 3 |
+| S3 | **TAR ENGINE** | Dark ambient, darker | 100 BPM | 3 |
+| S4 | **COLD FURNACE** | Slow industrial | 92 BPM | 2 |
+| S5 | **DEAD WEIGHT** | Slow industrial, heavier | 80 BPM | 2 |
 
 S1 to S5 are always there to play with, and nothing can save over them. If you change one and press SAVE on it, Files moves to your first empty slot; press SAVE again to keep your version there.
 
