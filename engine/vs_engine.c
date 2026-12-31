@@ -779,8 +779,9 @@ static const uint8_t default_master[VS_NMPARAM] = {
  * synth sibling, has the rest under the same names, with the same tempo, key
  * and pattern numbers.
  * One string per pattern, its tracks KICK SNAR PIPE HATC HATO TOM SLAB STMP
- * split by '|', each as long as the track (lengths differ on purpose; an empty
- * one keeps 16 empty steps): . off, x hit, X accent, r 2 hits, R 3 hits, W 4
+ * split by '|'. In BLACK MOTOR each is as long as the track (lengths differ on
+ * purpose). In the others every track is 64 steps: the string goes round and
+ * round, and what follows a '>' is its end. . off, x hit, X accent, r 2 hits, R 3 hits, W 4
  * hits accented, 0-9 a-f a note (scale degree), A-P an accented note.
  * TOM is a folded bass here, PIPE and SLAB are struck, never played as tunes. */
 #define VS_STOCK_PATS 13
@@ -796,29 +797,29 @@ static const char *const stock_pat[VS_STOCK_PATS] = {
     /* flat out */
     "X..xX..xX..xX.xxX..xX..xX.xxXRRW|....X.......X.RR|0A00B00A00E0|xrxxxrxxxrxxxrxr|..X...X...X...X.|.00.100..00.4001|A.......A.....0.|......X..r...XxW",
     /* SLOW HAMMER */
-    /* the hammer: BLACK MOTOR's clank, with room round it */
-    "X...X...X...X...X...X...X...X.xx|....X.......X...|A..0..B..0..|x.xxx.xxx.xxx.xr|..X...X...X...X.|0.00.00.0.00.01.0.00.00.0.00.4.1|........A.......................|......x......r",
-    /* the plate falls in with the snare */
-    "X...X...X...X.x.X...X..xX...X.xx|....X.......X..r|A.0..A.0..B.|x.x.xrx.x.x.x.xr|..X...X...X...X.|00..00..00..00.100..00..00..0414|....A.......A...|.x..x..x.r..",
+    /* the hammer */
+    "X...>X...X...X...X.x.|....X.......X...|A.....0.........B.....0.........|x.x.|..............X.|0..0..0.0...0...0..0..0.0...1...|.>A...............................|............................x...",
+    /* the plate in twelves */
+    "X...>X...X...X..xX...|....X.......X...|A....0......|x.x.|......X.......X.|0...0.0.....0...>0...0.0...1.4...|............................A...|...x......",
     /* all of it */
-    "X...X...X...X.xxX...X..xX.x.XRRW|....X.......X.rR|A00B00A00E0.|xrx.xrx.xrx.xrxr|..X...X...X...X.|0.000.000.000.110.000.000.444.11|A.......A.....0.|......X..r...XxW",
+    "X...>X...X...X.x.XxRW|....X...>....X.......X.rR|A..0..B..0......|x.xx|..X.|0..00...0..01...>0..00...4..41...|A...............................|......x...>......x.....r..W",
     /* TAR ENGINE */
     /* idling: one snare a bar */
-    "X...X...X...X..xX...X...X..xX.xx|............X...|A.....0..B..|x.x.x.x.x.x.x.xr|..X...X...X...X.|00.000.000.000.100.000.000.040.1|................A...............|.......x....r",
+    "X...>X...X...X..xX...|............X...|A.....0.....|x.x.|..............X.|00......00......>00......00..1...|.>A...............................|.......x............",
     /* in gear */
-    "X...X...X...X...X..xX...X..xX.xx|....X.......X...|0..A..0..A..0.B.|xxx.xxx.xxx.xxxr|......X.......X.|0..00..00..00.1.0..00..00..00.4.|..........A.....|x..x..x..r..",
+    "X...>X...X..xX...X.x.|....X.......X...|0..A......0.....|x.x.x.x.x.x.xxx.|......X.........|0..0....0..0....>0..0....1..4....|..........................A.....|x...........",
     /* boiling over */
-    "X..xX..xX..xX.xxX..xX..xX.xxXRRW|....X..x....X.rR|A0.A0.B0.A0.E0..|xrxxxrxxxrxxxrxr|..X...X...X...X.|00.100.100.100.400.100.100.144.1|A.......A.....|...X...x...r..xW",
+    "X...X..xX...X...>X...X..xX.x.XRRW|....X...>....X.......X.rR|A..0..B...0.....|x.xx|..X.|00..1...00..1...>00..1...44..1...|A...............|...x......>............r..W",
     /* COLD FURNACE */
     /* half-time snare, the kick goes on */
-    "X...X...X...X...X...X...X.x.X.xx|........X.......|A..A..0.....|x.xxx.xxx.xxx.xr|..X...X...X...X.|0000.000.000.0110000.000.000.044|A.......................|.....x.....r..",
+    "X...>X...X...X.....x.|........X.......|A..A............|x...x.x.|..............X.|0...0.0...0.....>0...0.0...0.1...|A...............................|....................x...",
     /* lit */
-    "X...X..xX...X.x.X...X..xX...XRRW|........X.....rR|A.0.B.0.0.|xrx.xrx.xrx.xrxr|..x...x...x...X.|0.0.00.10.0.00.10.0.00.44.4.11.1|A.......0.......|x..X..x..r.X",
+    "X...X..xX...X...>X...X..xX...XRRW|........X.......>........X.....rR|A...0.....|x.x.|..X.|0.0...1.0.......>0.0...4.4...1...|A...............0...............|x...........",
     /* DEAD WEIGHT */
     /* dragged */
-    "X...X...X...X...X...X...X...X.xR|........X.......|A.....0...B.|x.x.x.x.x.x.x.xr|......X.......X.|0.00..00..00..1.0.00..00..00..41|A...............|....x..x......r.",
+    "X...>X...X...X...X..x|........X.......|A.........0.....|x.x.|......X.........|0..0....0.......>0..0....0...1...|.>A...............................|....x...............",
     /* dropped */
-    "X.x.X...X.x.X..xX.x.X...X.x.XRRW|........X..x..rR|A..0..A..0..B..0|xxxrxxxrxxxrxxxR|..X...X...X...X.|000.000.000.000.111.111.000.4441|A.....A.....B...|..x..r..x..W",
+    "X.x.X...X...X...>X.x.X...X...XRRW|........X.......>........X..x..rR|A.....0.....|x.x.x.x.x.x.x.xx|..X.|000.....0.......>000.....444.1...|A.......................|..x.............>..x.........W...",
 };
 /* What is different from the shipped kit: patterns (a bit each), track (8 the
  * effects, 9 the LFOs: track * 8 + which * 4 + DEST RATE DEPTH SHAPE), parameter, value. */
@@ -900,29 +901,34 @@ static const uint8_t stock_locks[][4] = {
     DL(0, 0, 31, VS_TUNE, 44), DL(0, 2, 6, VS_HOLD, 114), DL(0, 5, 14, VS_SHAPE, 127), DL(0, 1, 12, VS_NZDEC, 92),
     DL(1, 0, 14, VS_TUNE, 40), DL(1, 0, 31, VS_TUNE, 50), DL(1, 1, 31, VS_TUNE, 76), DL(1, 2, 5, VS_HOLD, 65), DL(1, 5, 15, VS_DTYPE, 100),
     DL(2, 0, 29, VS_TUNE, 34), DL(2, 0, 30, VS_TUNE, 44), DL(2, 0, 31, VS_TUNE, 56), DL(2, 2, 10, VS_DECAY, 100), DL(2, 7, 15, VS_BITS, 116),
-    DL(3, 0, 31, VS_TUNE, 44), DL(3, 2, 6, VS_HOLD, 114), DL(3, 5, 31, VS_SHAPE, 127), DL(3, 1, 12, VS_NZDEC, 92),
-    DL(4, 0, 14, VS_TUNE, 40), DL(4, 0, 31, VS_TUNE, 44), DL(4, 1, 15, VS_TUNE, 76), DL(4, 2, 10, VS_HOLD, 114), DL(4, 5, 31, VS_SHAPE, 127),
-    DL(5, 0, 29, VS_TUNE, 34), DL(5, 0, 30, VS_TUNE, 44), DL(5, 0, 31, VS_TUNE, 56), DL(5, 2, 9, VS_DECAY, 100), DL(5, 7, 15, VS_BITS, 116),
-    DL(6, 0, 31, VS_TUNE, 44), DL(6, 1, 12, VS_VRB, 100), DL(6, 2, 9, VS_HOLD, 114), DL(6, 5, 31, VS_SHAPE, 127),
-    DL(7, 0, 31, VS_TUNE, 50), DL(7, 1, 12, VS_NZDEC, 100), DL(7, 2, 14, VS_HOLD, 65), DL(7, 7, 9, VS_RATE, 90),
-    DL(8, 0, 29, VS_TUNE, 34), DL(8, 0, 30, VS_TUNE, 44), DL(8, 0, 31, VS_TUNE, 56), DL(8, 1, 15, VS_TUNE, 80), DL(8, 2, 12, VS_DECAY, 100), DL(8, 7, 15, VS_BITS, 116),
-    DL(9, 0, 0, VS_DECAY, 108), DL(9, 0, 31, VS_TUNE, 44), DL(9, 1, 8, VS_VRB, 100), DL(9, 5, 31, VS_SHAPE, 127),
-    DL(10, 0, 29, VS_TUNE, 32), DL(10, 0, 30, VS_TUNE, 40), DL(10, 0, 31, VS_TUNE, 50), DL(10, 1, 8, VS_VRB, 100), DL(10, 1, 15, VS_TUNE, 80), DL(10, 2, 4, VS_HOLD, 114),
-    DL(11, 0, 0, VS_DECAY, 110), DL(11, 0, 31, VS_TUNE, 44), DL(11, 1, 8, VS_VRB, 110), DL(11, 2, 10, VS_HOLD, 114),
-    DL(12, 0, 29, VS_TUNE, 34), DL(12, 0, 30, VS_TUNE, 44), DL(12, 0, 31, VS_TUNE, 56), DL(12, 1, 8, VS_VRB, 110), DL(12, 1, 15, VS_TUNE, 80), DL(12, 6, 12, VS_HOLD, 38), DL(12, 7, 11, VS_BITS, 116),
+    DL(3, 0, 62, VS_TUNE, 44), DL(3, 1, 60, VS_NZDEC, 92), DL(3, 2, 16, VS_HOLD, 114), DL(3, 5, 60, VS_SHAPE, 127),
+    DL(4, 0, 59, VS_TUNE, 40), DL(4, 1, 60, VS_NZDEC, 92), DL(4, 2, 24, VS_HOLD, 114), DL(4, 5, 60, VS_SHAPE, 127),
+    DL(5, 0, 61, VS_TUNE, 34), DL(5, 0, 62, VS_TUNE, 44), DL(5, 0, 63, VS_TUNE, 56), DL(5, 1, 63, VS_TUNE, 76), DL(5, 2, 54, VS_DECAY, 100), DL(5, 7, 63, VS_BITS, 116),
+    DL(6, 0, 59, VS_TUNE, 44), DL(6, 1, 60, VS_VRB, 100), DL(6, 2, 24, VS_HOLD, 114), DL(6, 5, 60, VS_SHAPE, 127),
+    DL(7, 0, 62, VS_TUNE, 50), DL(7, 1, 60, VS_NZDEC, 100), DL(7, 2, 51, VS_HOLD, 65), DL(7, 7, 48, VS_RATE, 90),
+    DL(8, 0, 61, VS_TUNE, 34), DL(8, 0, 62, VS_TUNE, 44), DL(8, 0, 63, VS_TUNE, 56), DL(8, 1, 63, VS_TUNE, 80), DL(8, 2, 54, VS_DECAY, 100), DL(8, 7, 63, VS_BITS, 116),
+    DL(9, 0, 0, VS_DECAY, 108), DL(9, 0, 62, VS_TUNE, 44), DL(9, 1, 56, VS_VRB, 110), DL(9, 5, 60, VS_SHAPE, 127),
+    DL(10, 0, 61, VS_TUNE, 32), DL(10, 0, 62, VS_TUNE, 40), DL(10, 0, 63, VS_TUNE, 50), DL(10, 1, 56, VS_VRB, 100), DL(10, 1, 63, VS_TUNE, 80), DL(10, 2, 20, VS_HOLD, 114),
+    DL(11, 0, 0, VS_DECAY, 110), DL(11, 0, 63, VS_TUNE, 44), DL(11, 1, 56, VS_VRB, 110), DL(11, 2, 48, VS_HOLD, 114),
+    DL(12, 0, 61, VS_TUNE, 34), DL(12, 0, 62, VS_TUNE, 44), DL(12, 0, 63, VS_TUNE, 56), DL(12, 1, 56, VS_VRB, 110), DL(12, 1, 63, VS_TUNE, 80), DL(12, 6, 48, VS_HOLD, 38), DL(12, 7, 60, VS_BITS, 116),
 };
 #undef DL
 /* the punch-in lane: pattern << 2 | row (SWARM RELAPSE RUPTURE), steps 1-8, steps 9-16 */
 static const uint8_t stock_punch[][3] = {
-    { 2 << 2 | 2, 0, 0xc0 }, { 5 << 2 | 2, 0, 0xc0 }, { 8 << 2 | 2, 0, 0xc0 }, { 10 << 2 | 1, 0, 0x60 }, { 12 << 2 | 2, 0, 0xc0 },
+    { 2 << 2 | 2, 0, 0xc0 },
 };
 /* One pattern from its string; a track with nothing in it keeps its 16 empty steps */
-VS_CTRL static void read_pattern(unsigned q, const char *c)
+VS_CTRL static void read_pattern(unsigned q, const char *c, unsigned len)
 {
     for (unsigned t = 0; t < VS_TRACKS; ++t, ++c) {
-        unsigned n = 0;
-        for (; *c && *c != '|'; ++c, ++n) {
-            char ch = *c; uint8_t v = 0;
+        const char *a = c, *b;
+        while (*c && *c != '|' && *c != '>') ++c;
+        const unsigned la = (unsigned)(c - a);
+        b = c;
+        if (*c == '>') for (b = ++c; *c && *c != '|';) ++c;
+        const unsigned lb = (unsigned)(c - b), n = len && la ? len : la;
+        for (unsigned i = 0; i < n; ++i) {
+            char ch = i < n - lb ? a[i % la] : b[i - (n - lb)]; uint8_t v = 0;
             if (ch == 'x') v = ON;
             else if (ch == 'X') v = ACC;
             else if (ch == 'r') v = R2;
@@ -931,7 +937,7 @@ VS_CTRL static void read_pattern(unsigned q, const char *c)
             else if (ch >= '0' && ch <= '9') v = N(ch - '0');
             else if (ch >= 'a' && ch <= 'f') v = N(ch - 'a' + 10);
             else if (ch >= 'A' && ch <= 'P') v = NA(ch - 'A');
-            st.pattern[q].steps[t][n] = v;
+            st.pattern[q].steps[t][i] = v;
         }
         if (n) st.pattern[q].length[t] = (uint8_t)n;
     }
@@ -991,7 +997,7 @@ VS_CTRL void vs_engine_load_stock(unsigned n)
     for (unsigned q = 0; q < pats; ++q) {
         const unsigned at = first + q;
         struct vs_kit *k = &st.kit[q];
-        read_pattern(q, stock_pat[at]);
+        read_pattern(q, stock_pat[at], n ? VS_MAX_STEPS : 0);
         for (unsigned i = 0; i < sizeof stock_set / sizeof stock_set[0]; ++i) {
             const uint8_t *l = stock_set[i];
             if (!((l[0] | (unsigned)l[1] << 8) >> at & 1u)) continue;

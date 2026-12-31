@@ -290,6 +290,8 @@ int main(void)
         for (unsigned q = 0; q < 8; ++q) {
             unsigned hits = 0;
             for (unsigned t = 0; t < VS_TRACKS; ++t) for (unsigned k = 0; k < st->pattern[q].length[t]; ++k) hits += st->pattern[q].steps[t][k] & VS_STEP_ON;
+            for (unsigned t = 0; i && hits && t < VS_TRACKS; ++t)
+                if (st->pattern[q].length[t] != 64) { printf("FAIL: stock %u pattern %u track %u is %u steps\n", i, q + 1, t + 1, st->pattern[q].length[t]); return 1; }
             if (!hits != (q >= (i < 3 ? 3u : 2u))) { printf("FAIL: stock %u pattern %u has %u hits\n", i, q + 1, hits); return 1; }
         }
         for (unsigned q = 0; q < VS_PATTERNS; ++q) for (unsigned k = 0; k < VS_LOCKS; ++k) {
